@@ -197,7 +197,7 @@ PORT(800454bc) void clear_move(void) {
         kill_all(0x4e, 0xffff);
         give_points(self, self->hits * 2 & 0xfffe);
         if (S32(0x800d7dc4) < table<s16>(0x800ad200)[level]) {
-            proc *p = spawn(0x4e, r80080d1c);
+            proc *p = spawn(0x4e, show_two_counts);
             p->a9 = self->hits;
             p->a8 = self->f3c6;
         }

@@ -23,7 +23,7 @@ PORT(80051e50) void keep_over_place(void) {
 
 static void splinter(s32 colours, s32 x, s32 last) {
     x += give_or_take(15) << 8;
-    r8007c7a8(3, colours, x, hero_obj->y + (give_or_take(15) << 8), 0, last);
+    show_burst(3, colours, x, hero_obj->y + (give_or_take(15) << 8), 0, last);
 }
 NOT_TRIED(80051f5c, it ends in a new life. port.py compare goes through it)
 PORT(80051f5c) void fall_to_death(void) {
@@ -143,17 +143,17 @@ PORT(800570b0) void be_cut_to_pieces(void) {
     self->a9 = half + (both >> 2);
     S32(0x800d7da0) = hero->ground;
     self->a8 = hero_obj->x - 0x1400;
-    spawn(ANYBODY, r8007b684);
+    spawn(ANYBODY, fly_as_limb_2);
     self->a8 = hero_obj->x + 0x1400;
-    spawn(ANYBODY, r8007b684);
+    spawn(ANYBODY, fly_as_limb_2);
     self->a9 -= half;
     self->a8 = hero_obj->x - 0x1400;
-    spawn(ANYBODY, r8007bfcc);
+    spawn(ANYBODY, fly_as_limb_1);
     self->a8 = hero_obj->x + 0x1400;
-    spawn(ANYBODY, r8007bfcc);
+    spawn(ANYBODY, fly_as_limb_1);
     self->a8 = hero_obj->x;
     self->a9 = top_edge(hero_obj);
-    spawn(ANYBODY, r8007bccc);
+    spawn(ANYBODY, fly_as_bit);
     sleep(60);
     lose_life();
 }
@@ -202,7 +202,7 @@ PORT(800572b0) void swing_blades(void) {                        // a8: a list of
                 self->a1 = right_edge(hero_obj);
                 self->a2 = top_edge(hero_obj);
                 self->a3 = bottom_edge(hero_obj);
-                spawn(ANYBODY, r8007dd4c)->me = hero_obj;
+                spawn(ANYBODY, shed_blood)->me = hero_obj;
                 send(hero, AT(be_cut_to_pieces));
             } else {
                 take_health(hero, &hurts);

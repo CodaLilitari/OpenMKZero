@@ -82,7 +82,7 @@ PORT(8005548c) void run_cloud(void) {                           // a process: a0
             u16 &page = textures[pictures[n]].page;
             page = (page & ~0x60) | S32(0x800d7a98) << 5;
         }
-        if (--until_next < 0) {
+        if (until_next-- < 0) {
             for (s32 n = c->at_once - 1; n != -1; n--) {
                 if (c->chance < dice(10)) continue;
                 if (!idle) break;

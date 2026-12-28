@@ -124,10 +124,10 @@ PORT(800613a8) void spray(void) {                               // a process: wh
     U16(0x800d7af4) = 0;
     self->a0 = self->a1 = o->flags & MIRRORED ? o->x - 0x5000 : o->x + 0x3200;
     self->a2 = self->a3 = o->y + 0x5000;
-    spawn(ANYBODY, r8007dd4c);
+    spawn(ANYBODY, shed_blood);
     sleep(2);
     U16(0x800d7af4) = 16;
-    spawn(ANYBODY, r8007dd4c);
+    spawn(ANYBODY, shed_blood);
     sleep(2);
     U16(0x800d7af4) = 0;
     leave();

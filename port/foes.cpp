@@ -863,7 +863,7 @@ PORT(8001ea88) void circle_hero(void) {
             self->a2 = self->me->z;
             wait = 64;
             self->a3 = self->me->speed >> 3;
-            spawn(0x15, r8007ad2c);
+            spawn(0x15, throw_bomb);
         }
     }
 }

@@ -6,7 +6,7 @@
 TRY_AS(1, 3)
 
 enum : u32 { NOTHING = 0x800acb80 };                            // for hero_may
-enum { GUST = 4, SHAPE_IN_EARTH = 11, WIND_GOD = 8, FIRE_GOD = 12, SCORPION_ = 18, QUAN_CHI = 27, SHINNOK_ = 28, BIG_ONE = 29 };
+enum { GUST = 4, WATER_GOD = 11, WIND_GOD = 8, FIRE_GOD = 12, SCORPION_ = 18, QUAN_CHI = 27, SHINNOK_ = 28, BIG_ONE = 29 };
 enum { IS_HEAVY = 0x200 };                                      // proc::state
 
 PORT(80060bfc) u16 is_played(void) { return self->f3be & 1 ? YES : NO; }
@@ -20,7 +20,7 @@ PORT(800627b0) void sound_of_fall(void) { either(37); }
 PORT(80062800) void hero_cries(void) { either(39); }
 PORT(800628f0) void sound_of_block(void) { sound(0x49); }
 PORT(8005f0d0) void thud(void) {
-    if (self->me->chr == SHAPE_IN_EARTH || self->me->chr == BIG_ONE) return;
+    if (self->me->chr == WATER_GOD || self->me->chr == BIG_ONE) return;
     sound(0x10);
     play_voice(10, 0, my_side(), self->me->chr);
 }
@@ -46,7 +46,7 @@ static void become_another(obj *o, u32 file, s32 chr, s32 what, u32 from, s32 ho
     o->shown = self->script;
     self->a8 = self->me->x;
     self->a9 = self->me->y;
-    proc *p = spawn(ANYBODY, r8007b958);
+    proc *p = spawn(ANYBODY, fly_off_him);
     p->f388 = what;
     p->f384 = U32(from);
     p->each_frame = how;
@@ -276,7 +276,7 @@ PORT(8005d724) void be_pushed_off(void) {                       // whoever strik
     end_move(o);
 }
 PORT(8005cf50) void push_foe_off(u16 after) {
-    if (wall_behind(self, self->me->chr == SHAPE_IN_EARTH ? 260 : 130) == YES && self->hits >= after) send(self->foe, AT(be_pushed_off));
+    if (wall_behind(self, self->me->chr == WATER_GOD ? 260 : 130) == YES && self->hits >= after) send(self->foe, AT(be_pushed_off));
 }
 PORT(8005d704) void push_foe_off_1(void) { push_foe_off(1); }
 PORT(80060a80) void push_after_blocks(u16 after) {
@@ -413,7 +413,7 @@ PORT(8005ce18) void be_struck_in_air(void) {
 static void bleed(s32 lower = 0) {
     at_me();
     self->a9 += lower;
-    spawn(ANYBODY, r8007c5ac);
+    spawn(ANYBODY, bleed_out);
 }
 
 // ---- blows that make him reel ---------------------------------------------------------------------------------------------------------------------
@@ -465,10 +465,10 @@ PORT(8005ccac) void take_punch(void) {
     his_voice(19, 2);
     voice(4, 2);
     take_hit(HIT, AT(be_struck_in_air), 1, AT(enough_5_3));
-    if (self->me->chr == SHAPE_IN_EARTH) {
+    if (self->me->chr == WATER_GOD) {
         at_me();
         self->a9 = self->me->y + 0x3c00;
-        spawn(ANYBODY, r80080374);
+        spawn(ANYBODY, splash);
     }
     bool low = is_low() == YES;
     play_script(low ? 3 : 4, low ? 7 : 29);
@@ -481,7 +481,7 @@ PORT(8005c750) void take_body_blow(void) {
     if (self->f3ca >= 3) drop_load(self->me);
     take_hit(HIT, AT(be_struck_in_air), 1, AT(enough_6_4));
     at_me();
-    r80080310();
+    bleed_or_splash();
     play_script(4, 28);
     end_move(self->me);
 }
@@ -513,7 +513,7 @@ PORT(80058aec) void take_kick(void) {
     obj *o = self->me;
     self->script.at = foe_on_right(self);
     at_place(o);
-    r80080310();
+    bleed_or_splash();
     sound(0x14);
     voice(2, 2);
     take_hit(HIT, AT(drop_all_and_fall), 2, 0);
@@ -594,11 +594,11 @@ PORT(8005bb0c) void lie_for_good(void) {
 }
 
 // ---- blows that throw him down -----------------------------------------------------------------------------------------------------------------------
-PORT(8005ac28) void blood_or_earth(void) {
-    if (self->me->chr == SHAPE_IN_EARTH) {
+PORT(8005ac28) void blood_or_water(void) {
+    if (self->me->chr == WATER_GOD) {
         at_me();
         self->a9 = self->me->y + 0x1900;
-        spawn(ANYBODY, r80080374);
+        spawn(ANYBODY, splash);
     } else if (self->me->chr != FIRE_GOD) bleed();
 }
 PORT(8005a8d8) void be_thrown_down(void) {
@@ -612,7 +612,7 @@ PORT(8005a8d8) void be_thrown_down(void) {
 PORT(8005ad00) void fly_high(void) {
     play_voice(16, 0, my_side(), self->foe_obj->chr);
     voice(6, 2);
-    blood_or_earth();
+    blood_or_water();
     shed();
     self->me->look |= 0x800;
     take_hit(HIT, 0, 4, 0);
@@ -622,7 +622,7 @@ PORT(8005ad00) void fly_high(void) {
 PORT(8005ae20) void take_uppercut_bleeding(void) {
     his_voice(13, 3);
     voice(6, 2);
-    blood_or_earth();
+    blood_or_water();
     shed();
     self->me->look |= 0x800;
     become(take_uppercut);
@@ -631,9 +631,9 @@ PORT(8005ae20) void take_uppercut_bleeding(void) {
 // Frozen, and the hero has learnt enough: he breaks into pieces.
 static bool shatters(bool from_below) {
     if (self->action != FROZEN || S32(0x800d7b00) || self == hero || U8(0x800ae38c + self->me->chr) != 1) return false;
-    if (!(moves_for(points) >= 6 && self->f3b8 > 0) && self->me->chr != SHAPE_IN_EARTH) return false;
+    if (!(moves_for(points) >= 6 && self->f3b8 > 0) && self->me->chr != WATER_GOD) return false;
     self->a8 = guest_of((proc *)self);
-    spawn(ANYBODY, r8007f168);
+    spawn(ANYBODY, fall_to_pieces);
     standings[self->me->ff8].now--;
     ptr<s32> script = self->script;
     self->script.at = 0xf74;
@@ -642,7 +642,7 @@ static bool shatters(bool from_below) {
     S32(0x800d8218) = self->me->x;
     S32(0x800d8224) = self->me->y;
     if (from_below) S32(0x800d8228) = self->me->z;
-    spawn(ANYBODY, r8007e300);
+    spawn(ANYBODY, burst_open);
     self->script = script;
     sleep(1);
     if (!from_below) S32(0x800d7dcc) = 64;
@@ -657,9 +657,9 @@ static bool shatters(bool from_below) {
     self->a4 = 0;
     self->a6 = 64;
     self->a2 = self->me->z;
-    spawn(ANYBODY, r8007eca8);
+    spawn(ANYBODY, spread_upright_ring);
     if (from_below) self->a6 = a6;
-    if (self->me->chr == SHAPE_IN_EARTH) {
+    if (self->me->chr == WATER_GOD) {
         own_colours();
         step_back();
         sleep(150);
@@ -674,7 +674,7 @@ PORT(8005af68) void take_uppercut(void) {
     enum { NO_PUSH = 0xedb00, PRISONER = 15 };
     shed();
     if (!U8(0x800d7ad0)) {
-        if (self->me->chr == SHAPE_IN_EARTH) play_voice(16, 0, my_side(), self->me->chr);
+        if (self->me->chr == WATER_GOD) play_voice(16, 0, my_side(), self->me->chr);
         else if (self->foe_obj->chr == PRISONER) one_sound(0x185, 3);
         else play_voice(16, 0, my_side(), self->foe_obj->chr);
     }
@@ -684,7 +684,7 @@ PORT(8005af68) void take_uppercut(void) {
     shatters(true);
     take_hit(HIT, 0, 2, self->a8 == NO_PUSH ? 0 : AT(push_foe_off_1));
     at_me();
-    if (self->me->chr != SHAPE_IN_EARTH) spawn(ANYBODY, r8007d390);
+    if (self->me->chr != WATER_GOD) spawn(ANYBODY, bleed_both_ways);
     fly_off(0x1cccc, -0xf0a3d, 0x8ee1, 4);
     land_on_back();
 }
@@ -694,7 +694,7 @@ PORT(8005d0fc) void take_roundhouse(void) {
     voice(6, 2);
     shatters(false);
     at_me();
-    r80080310();
+    bleed_or_splash();
     take_hit(HIT, 0, 2, AT(push_foe_off_1));
     fly_off(0x56666, -0x875c2, 0x8ee1);
     lie_and_get_up();
@@ -730,7 +730,7 @@ PORT(8005bbc0) void fly_off_far(void) {
 PORT(8005c474) void take_throw(void) {
     shed();
     at_me();
-    r80080310();
+    bleed_or_splash();
     sound(0x14);
     voice(2, 2);
     take_hit(HIT, AT(drop_all_and_fall), 2, 0);
@@ -758,7 +758,7 @@ PORT(8005c04c) void be_swept(void) {
     become(fall_from_sweep);
 }
 PORT(8005c2e0) void fall_from_sweep(void) {
-    if (self->me->chr == SHAPE_IN_EARTH) {
+    if (self->me->chr == WATER_GOD) {
         s16 slot = reserve_slot(64, 64);
         if (slot > 0) {
             self->a0 = self->me->x;
@@ -768,16 +768,16 @@ PORT(8005c2e0) void fall_from_sweep(void) {
             self->a5 = 1;
             self->a6 = slot;
             self->a2 = self->me->z;
-            spawn(0x100, r80080800);
+            spawn(0x100, splash_there);
             self->a3 = 0;
-            spawn(0x100, r80080800);
+            spawn(0x100, splash_there);
         }
     }
     play_script(5, 31);
     thud();
     if (is_played() == NO) {
         self->f3a4 = 0;
-        if (self->me->chr == SHAPE_IN_EARTH) { play_on(3); end_move(self->me); }
+        if (self->me->chr == WATER_GOD) { play_on(3); end_move(self->me); }
         for (int i = 0; i < 3; i++) { react(); sleep(1); }
     } else play_on(4);
     see_if_beaten();
@@ -817,7 +817,7 @@ PORT(80058990) void be_swept_from_edge(void) {
 static void before_smash(s32 first, s32 count) {
     his_voice(first, count);
     voice(2, 2);
-    blood_or_earth();
+    blood_or_water();
     shake_a_little();
     take_hit(HIT, AT(be_kicked_in_air), 2, 0);
     self->me->look |= 4;
@@ -834,7 +834,7 @@ static void double_up(void) {
 }
 PORT(8005faa8) void double_up_sliding(void) { set_speed_from(self, self->me, 0x2b333); double_up(); }
 PORT(8005f5a0) void take_knee(void) {
-    blood_or_earth();
+    blood_or_water();
     shake_a_little();
     his_voice(17, 2);
     voice(2, 2);
@@ -847,7 +847,7 @@ PORT(8005f810) void take_smash_too(void) { before_smash(13, 3); become(double_up
 PORT(8005f948) void take_smash_loudly(void) {
     if (self->foe_obj->chr == QUAN_CHI) one_sound(0x185, 3); else sound(0x14);
     voice(2, 2);
-    blood_or_earth();
+    blood_or_water();
     shake_a_little();
     take_hit(HIT, AT(be_kicked_in_air), 2, 0);
     self->me->look |= 4;
@@ -857,7 +857,7 @@ PORT(8005fb48) void take_smash_down(void) { before_smash(13, 3); become(fall_far
 PORT(8005fc80) void take_smash_down_loudly(void) {
     if (self->foe_obj->chr == QUAN_CHI) one_sound(0x185, 3); else sound(0x14);
     voice(6, 2);
-    blood_or_earth();
+    blood_or_water();
     shake_a_little();
     take_hit(HIT, AT(be_kicked_in_air), 2, AT(push_foe_off_1));
     self->me->look |= 4;
@@ -869,7 +869,7 @@ PORT(8005fde4) void fall_far(void) {
     lie_and_get_up();
 }
 PORT(8005fe50) void take_last_blow(void) {
-    blood_or_earth();
+    blood_or_water();
     shake_a_little();
     his_voice(13, 3);
     voice(6, 2);
@@ -885,7 +885,7 @@ PORT(8005fff4) void take_last_kick(void) {
     become(fly_farthest);
 }
 PORT(800600c8) void fly_farthest(void) {
-    blood_or_earth();
+    blood_or_water();
     shake_a_little();
     his_voice(17, 2);
     voice(6, 2);
@@ -1130,7 +1130,7 @@ PORT(8006412c) void big_one_reels(void) {
     obj *o = self->me;
     take_hit(HIT, 0, 0, AT(enough_6_4));
     at_me();
-    r80080310();
+    bleed_or_splash();
     set_speed_from(self, o, 0x1cccc);
     play_script(4, 28);
     end_move(o);
@@ -1139,7 +1139,7 @@ PORT(800641e4) void big_one_slides(void) {
     obj *o = self->me;
     self->script.at = foe_on_right(self);
     at_place(o);
-    r80080310();
+    bleed_or_splash();
     take_hit(HIT, 0, 0, 0);
     set_speed_from(self, o, 0x4f333);
     set_script(0, 28);
@@ -1231,7 +1231,7 @@ static void be_cut(s32 noise, s32 speed) {
     self->me->look |= stays;
     at_back(o);
     self->a0 = self->me->z;
-    spawn(ANYBODY, r8007c5ac);
+    spawn(ANYBODY, bleed_out);
     sound(noise);
     if (self != hero) sound_of_blow(); else hero_cries();
     shed();
@@ -1260,7 +1260,7 @@ PORT(80059174) void be_cut_by_pendulum(void) { be_cut(0xa3, 0x2b333); }
 static void bleed_flying(void) {
     self->script.at = self->me->speed;
     at_place(self->me);
-    spawn(ANYBODY, r8007c5ac);
+    spawn(ANYBODY, bleed_out);
 }
 static void land_or_drown(void) {
     if (S32(0x800d7670)) spawn(ANYBODY, r800891fc);
@@ -1304,7 +1304,7 @@ PORT(800596b0) void be_smashed_down(void) {
     self->a1 = right_edge(hero_obj);
     self->a2 = top_edge(hero_obj) + part;
     self->a3 = bottom_edge(hero_obj) - part;
-    spawn(ANYBODY, r8007dd4c);
+    spawn(ANYBODY, shed_blood);
     set_script(0, 30);
     self->script += 3;
     set_rate(1);
@@ -1332,7 +1332,7 @@ PORT(80059910) void be_blown_up(void) {
         self->a4 = o->z;
         self->a5 = 15;
         box_of(o);
-        spawn(ANYBODY, r8007dd4c);
+        spawn(ANYBODY, shed_blood);
     } else bleed_flying();
     fly_off(13, -0xb47ae, 0x8ee1, 4);
     land_or_drown();
@@ -1350,13 +1350,13 @@ PORT(80059b0c) void be_struck_hard(void) {                      // a9: by what
     if (plain) {
         at_back(o);
         self->a0 = self->me->z;
-        spawn(ANYBODY, r8007c5ac);
+        spawn(ANYBODY, bleed_out);
     } else
         for (int i = 0; i < 4; i++) {
             at_back(o);
             self->a1 = dice(7) << 16;
             self->a2 = give_or_take(5) << 16;
-            spawn(ANYBODY, r8007c5f4);
+            spawn(ANYBODY, bleed_as_told);
         }
     fly_off(13, (s16)by == BY_FIST ? -0xb47ae : -0xc3851, 0x8ee1, 4);
     land_on_back();
@@ -1370,7 +1370,7 @@ PORT(80059d4c) void bleed_in_turns(void) {                      // a process: a0
         self->a8 = o->flags & MIRRORED ? o->x - 0xa00 : o->x + 0xa00;
         self->a1 = dice(7) << 16;
         self->a2 = give_or_take(5) << 16;
-        spawn(ANYBODY, r8007c5f4);
+        spawn(ANYBODY, bleed_as_told);
         if (wait) {                                             // as long as the one who holds him has him
             if (S32(U32(0x800d8314) + 0x44) == 19 || hero->action == DEAD) break;
             sleep(wait);
@@ -1401,7 +1401,7 @@ PORT(80059eb0) void be_pierced(void) {
         self->a5 = 18;
         self->a4 = hero_obj->z;
         box_of(hero_obj);
-        spawn(ANYBODY, r8007dd4c);
+        spawn(ANYBODY, shed_blood);
         become(be_cut_to_pieces);
     }
     if (how >= DEEP) {
@@ -1424,7 +1424,7 @@ PORT(8005a464) void be_hit_from(void) {                         // from the side
     self->a0 = o->z;
     self->a1 = 0;
     self->a2 = 0;
-    spawn(ANYBODY, r8007c5f4);
+    spawn(ANYBODY, bleed_as_told);
     if (in_air) { fly_off(13, -0x5a3d7, 0x7851); lie_and_get_up(); }
     else play_script(4, 32);
     end_move(o);
@@ -1502,7 +1502,7 @@ PORT(80061a78) void be_beaten(void) {
     if (self == last_foe) last_foe = nullptr;
     switch (self->me->chr) {
     case FIRE_GOD: become(r80068e24);
-    case SHAPE_IN_EARTH: become(r80066468);
+    case WATER_GOD: become(r80066468);
     case WIND_GOD: become_at(0x801375e4);
     case QUAN_CHI: become(r8006cd3c);
     }
@@ -1518,7 +1518,7 @@ PORT(80061a78) void be_beaten(void) {
 PORT(80061dbc) void fall_beaten(void) {
     shed();
     take_hit(HIT, AT(drop_all_and_fall), 1, 0);
-    if (self->me->chr == SHAPE_IN_EARTH) { count_beaten(); become(be_beaten); }
+    if (self->me->chr == WATER_GOD) { count_beaten(); become(be_beaten); }
     play_script(5, 30);
     count_beaten();
     thud();
