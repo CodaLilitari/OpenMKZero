@@ -44,6 +44,15 @@ GLOBAL(ptr<proc>, dazed_one, 0x800d7e50);
 GLOBAL(ptr<obj>, his_head, 0x800d7d68);
 inline void play_song(s32 number) { guest<>(0x800a350c, number, 1, 0x800ecb28); }
 
+struct request {                // what the sound driver is asked for, beside the number
+    s32 which;                  // 11: all three
+    u8 loud, side;
+    u16 f06;
+    s16 pitch;
+    u8 f0a, f0b;
+};
+GLOBAL(request, last_request, 0x800f9178);
+
 // The things he carries: a number for each, or -1
 enum thing : s32 { NOTHING_ = -1, POTION = 1, HERBS = 4, HEALER = 12, FIRST_FIRE_ICON = 23, FIRST_FORTRESS_ICON = 29 };
 TABLE(s32, things, 0x800ace28, 10);

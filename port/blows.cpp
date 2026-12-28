@@ -166,7 +166,7 @@ static bool feels_nothing(const proc *p, const obj *striker) {
 }
 static u16 strike_foes(addr which, const blow *b, u16 how) {
     enum { ICE = 0x700, FACES = 0x50, STEAL = 0x619, NEVER_FAR = 0x2fffff };
-    if (S32(0x800d7670) && r80086b8c(which) == YES) return YES;
+    if (S32(0x800d7670) && strike_giant(which) == YES) return YES;
     if (S32(0x800d7674) && r8008c3d8(which) == YES) return YES;
     if (U8(0x800d7eee) && guest<u32>(0x801363f0, which) == YES) return YES;
     const obj *striker = self->me;

@@ -1,5 +1,5 @@
 // Sounds by number, with how loud, which side and how high. The driver that plays them is in driver.cpp.
-#include "mkz.h"
+#include "play.h"
 
 struct sound {                  // as the game lists them
     u16 number;                 // the driver's
@@ -8,14 +8,6 @@ struct sound {                  // as the game lists them
 };
 TABLE(sound, sound_list, 0x800ba314, 1);
 
-struct request {                // what the driver wants to know
-    s32 which;                  // 11: all three
-    u8 loud, side;
-    u16 f06;
-    s16 pitch;
-    u16 f0a;
-};
-GLOBAL(request, last_request, 0x800f9178);
 
 static u8 some_loudness(const sound &s) { return s.loud + give_or_take(s.loud_spread); }
 static s16 some_pitch(const sound &s) { return s.pitch + give_or_take(s.pitch_spread); }
@@ -52,13 +44,14 @@ PORT(80083930) void stop_number(u32 number) { r800abc1c(number); }
 PORT(80084864) void stop_sound(s32 n) { fast_stack here; stop_number(sound_list[n].number); }
 PORT(800849c8) s32 end_sound(s32 n) { return r800ab940((u32)sound_list[n].number); }
 
+LIMITS(800847f8, 0: 0..500, 1: 0..8)
 PORT(800847f8) void play_one_of(s32 first, s32 count, s32 how, s32 side) {
     s32 v = dice(count);
     play_sound(v == count ? first : first + v, how, side);
 }
 
 // ---- a character's own voice ---------------------------------------------------------------------------------
-LIMITS(800845d4, 0: 0..20, 3: 0..34)
+LIMITS(800845d4, 0: 0..15, 3: 0..34)
 PORT(800845d4) void play_voice(s32 n, s32 how, s32 side, s32 chr) {
     u32 list = table<u32>(0x800bbc38)[chr];
     if (!list) return;
@@ -69,7 +62,7 @@ PORT(800845d4) void play_voice(s32 n, s32 how, s32 side, s32 chr) {
     u16 number = table<u16>(list)[n];
     if (number) play_sound(number, how, side);
 }
-LIMITS(80084674, 0: 0..20, 1: 0..4, 4: 0..34)
+LIMITS(80084674, 0: 0..12, 1: 0..4, 4: 0..34)
 PORT(80084674) void play_one_voice(s32 first, s32 count, s32 how, s32 side, s32 chr) {
     s32 v = dice(count);
     play_voice(first + (v == count ? 0 : v), how, side, chr);

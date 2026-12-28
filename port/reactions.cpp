@@ -1262,7 +1262,7 @@ static void bleed_flying(void) {
     spawn(ANYBODY, bleed_out);
 }
 static void land_or_drown(void) {
-    if (S32(0x800d7670)) spawn(ANYBODY, r800891fc);
+    if (S32(0x800d7670)) spawn(ANYBODY, dust_where_he_lands_again);
     land_on_back();
 }
 PORT(80059404) void be_struck_by_stone(void) {

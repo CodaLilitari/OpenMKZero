@@ -1,10 +1,10 @@
 // The gauges at the top of the picture: his health, the power for his ice, his lives, and the health of a
 // foe who has a gauge of his own.
 #include "play.h"
+#include "giants.h"
 
 enum { BAR_ART = 17, LEFT_ART, MIDDLE_ART, RIGHT_ART, FACE_ART, POWER_ART, ART_COLOURS = 0x90 };          // in video memory
 enum { MOST_HEALTH = 166, MOST_POWER = 166, PARTS = 8, HERO_X = 35, FOE_X = 195, DOWN = 20 };
-TABLE(s16, health_at_first, 0x800ac8f8, 40);                    // by character
 GLOBAL(ptr<picture>, bar_art, 0x800d7bcc);
 GLOBAL(ptr<picture>, left_art, 0x800d7bd0);
 GLOBAL(ptr<picture>, middle_art, 0x800d7bd4);
