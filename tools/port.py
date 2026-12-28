@@ -389,6 +389,7 @@ def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=
     choices(work)
     if folder != work / "checks/images":
         (folder / "arguments.txt").write_bytes((work / "checks/images/arguments.txt").read_bytes())
+    limits(folder)
     if files:
         only = ",".join(name for name, _, f in definitions().values() if f.rpartition(".")[0] in files.split(","))
     boot, disc = prepare_psx(work)
@@ -427,6 +428,21 @@ def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=
         print("  never:", " ".join(r[2] for r in never[:40]))
     remember(work, [results / f"trials-{part}.tsv.blocks" for part in range(jobs)])
     return any(r[5] != "0" for r in rows)
+
+
+def limits(folder):
+    """What the sources say about arguments (LIMITS), for the trials."""
+    found = definitions()
+    level = {address: module for module, address in found}
+    lines = []
+    for path in sorted(PORT.glob("*.cpp")):
+        for m in re.finditer(r"^LIMITS\((?:(\w+), )?([0-9a-f]{8}), (.*)\)$", path.read_text(encoding="utf-8"), re.M):
+            for item in m.group(3).split(", "):
+                n, _, span = item.partition(": ")
+                low, _, high = span.partition("..")
+                module = ("main", *LEVELS).index(m.group(1) or level[int(m.group(2), 16)])
+                lines.append(f"L {module:x} {int(m.group(2), 16):x} {int(n)} {int(low, 0) & 0xffffffff:x} {int(high, 0) & 0xffffffff:x}")
+    (folder / "limits.txt").write_text("\n".join(lines) + "\n")
 
 
 def blocks_of(work):

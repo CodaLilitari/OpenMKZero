@@ -129,6 +129,62 @@ static_assert(sizeof(obj) == 0x118 && offsetof(obj, x) == 0x2c && offsetof(obj, 
 enum { MIRRORED = 0x10, UPSIDE_DOWN = 0x20 };                  // obj::flags
 enum { HIDDEN = 0x20 };                                        // obj::look
 
+// ---- the picture ----------------------------------------------------------------------------------------
+// A packet for the graphics unit: a quad with a picture and a colour for each corner. Shorter ones use the
+// first fields.
+struct packet {
+    u8 link[3], length;
+    u8 r0, g0, b0, code;
+    s16 x0, y0; u8 u0, v0; u16 clut;
+    u8 r1, g1, b1, p1;
+    s16 x1, y1; u8 u1, v1; u16 page;
+    u8 r2, g2, b2, p2;
+    s16 x2, y2; u8 u2, v2; u16 pad2;
+    u8 r3, g3, b3, p3;
+    s16 x3, y3; u8 u3, v3; u16 pad3;
+};
+static_assert(sizeof(packet) == 0x34, "packet");
+
+// One of the two pictures that are drawn in turn: its settings, its ordering tables and its packets
+struct frame {
+    u8 draw[0x5c], show[0x14];
+    u32 order[1000];            // 0070
+    u32 order2[1000];           // 1010
+    u8 packets[0xfa70 - 0x1fb0];
+    ptr<packet> next;           // fa70: where the next packet goes
+};
+static_assert(offsetof(frame, next) == 0xfa70, "frame");
+
+// A picture in video memory, and a palette
+struct texture {
+    u16 page;
+    u8 u, v;
+    s16 x, y, w, h;             // in video memory
+    s16 users, used;
+};
+struct colours {
+    s16 row;
+    u16 clut;
+    s16 kind, users;
+};
+GLOBAL(ptr<frame>, drawing, 0x800d8130);
+TABLE(texture, textures, 0x80129ee8, 1300);
+TABLE(colours, palettes, 0x801288e8, 704);      // an object's palette counts from the 128th
+
+inline packet *new_packet(void) {
+    packet *p = drawing->next;
+    drawing->next = p + 1;
+    return p;
+}
+// Puts a packet in front of what an entry of an ordering table has already
+inline void link_in(u32 &entry, packet *p) {
+    u32 word;
+    memcpy(&word, p, 4);
+    word = (word & 0xff000000) | (entry & 0xffffff);
+    memcpy(p, &word, 4);
+    entry = (entry & 0xff000000) | (guest_of(p) & 0xffffff);
+}
+
 // ---- variables everybody knows -------------------------------------------------------------------------
 GLOBAL(ptr<proc>, self, 0x800d8118);            // whose turn it is
 GLOBAL(ptr<proc>, first_process, 0x800d7e94);
@@ -167,6 +223,10 @@ inline s32 whole(s32 fixed) { return fixed >> 8; }
 [[noreturn]] void become_at(addr func);
 #define become(routine) become_at(AT(routine))                 // go on in another routine, for good
 #define spawn(pid, routine) spawn_at(pid, AT(routine))         // start a process
+
+// library.cpp
+void load_image(s32 x, s32 y, s32 w, s32 h, u32 from);          // into video memory
+void clear_image(s32 x, s32 y, s32 w, s32 h);
 
 // The next word of a script
 inline s32 next_word(proc *p) { return *p->script++; }

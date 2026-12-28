@@ -77,6 +77,15 @@ static void read_choices(const char *path) {
     if (f) fclose(f);
 }
 
+static struct limit { u32 module, address, argument; s32 low, high; } *limits;
+static u32 limit_count;
+static void read_limits(const char *path) {
+    FILE *f = fopen(path, "r");
+    limit l;
+    while (f && fscanf(f, " L %x %x %u %x %x", &l.module, &l.address, &l.argument, (u32 *)&l.low, (u32 *)&l.high) == 5) add(limits, limit_count, l);
+    if (f) fclose(f);
+}
+
 static const choices *choices_of(const routine &r) {
     static const choices none = {};
     for (u32 i = 0; i < known_count; i++)
@@ -319,8 +328,12 @@ static void choose(const routine &r, const choices &c, u64 seed) {
     now.process = some_process();
     now.argument_count = r.argument_count < ARGUMENTS ? r.argument_count : ARGUMENTS;
     for (u32 i = 0; i < now.argument_count; i++) now.arguments[i] = some_argument(c, r.arguments[i], i);
-    if (r.address == 0x8009f31c || r.address == 0x8009f32c) now.arguments[2] = (s16)now.arguments[2] >> 3;
-    if (r.address == 0x80099e28) now.arguments[0] &= 0x7fffffff;      // a square root wants no less than 0
+    for (u32 i = 0; i < limit_count; i++) {
+        const limit &l = limits[i];
+        if (l.module != r.module || l.address != r.address) continue;
+        u32 &a = now.arguments[l.argument];
+        if ((s32)a < l.low || (s32)a > l.high) a = l.low + (s32)roll(l.high - l.low + 1);
+    }
     now.sleeps_allowed = roll(4) == 0 ? 0 : 1 + roll(40);
     // What a pointer to data leads to: numbers of every size, in halves or words.
     for (u32 i = 0, style = 0, range = 1; i < sizeof spare / 4; i++) {
@@ -438,6 +451,8 @@ static void run_all(const char *folder) {
     char path[1000];
     snprintf(path, sizeof path, "%s/arguments.txt", folder);
     read_choices(path);
+    snprintf(path, sizeof path, "%s/limits.txt", folder);
+    read_limits(path);
     char *images[400];
     u32 image_count = host_files(folder, ".ram", images, 400);
     u32 wrong = 0;

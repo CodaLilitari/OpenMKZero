@@ -101,6 +101,7 @@ PORT(80099cc4) s32 catan(s32 a) {
 // A square root from the number's top 8 bits
 static s32 leading(u32 v) { return v ? __builtin_clz(v) : 32; }
 
+LIMITS(80099e28, 0: 0..0x7ffffffe)
 PORT(80099e28) s32 SquareRoot0(s32 a) {
     if (a <= 0) return 0;
     s32 shift = leading(a) & ~1, top = (u32)a << shift >> 24;
@@ -231,8 +232,6 @@ PORT(800998c0) void SetFogNearFar(s32 near_, s32 far_, s32 h) {
 }
 
 // ---- packets for the picture ------------------------------------------------------------------------------
-struct packet { u8 link[3], length; u8 r, g, b, code; };
-
 PORT(8009bdc4) void SetPolyF4(packet *p) { p->length = 5; p->code = 0x28; }
 PORT(8009bdd8) void SetPolyFT4(packet *p) { p->length = 9; p->code = 0x2c; }
 PORT(8009bdec) void SetPolyG4(packet *p) { p->length = 8; p->code = 0x38; }
@@ -246,7 +245,7 @@ PORT(8009bd24) void SetSemiTrans(packet *p, s32 on) { p->code = on ? p->code | 2
 PORT(8009bf48) void SetDrawTPage(packet *p, s32 on_screen, s32 dither, s32 page) {
     u32 word = 0xe1000000 | (dither ? 0x200 : 0) | (on_screen ? 0x400 : 0) | (page & 0x9ff);
     p->length = 1;
-    memcpy(&p->r, &word, 4);
+    memcpy(&p->r0, &word, 4);
 }
 
 PORT(8009bb44) u16 GetTPage(s32 colours, s32 blend, s32 x, s32 y) {
@@ -255,11 +254,34 @@ PORT(8009bb44) u16 GetTPage(s32 colours, s32 blend, s32 x, s32 y) {
 PORT(8009bb80) u16 GetClut(s32 x, s32 y) { return y << 6 | (x >> 4 & 0x3f); }
 
 // ---- the C library ------------------------------------------------------------------------------------------
+LIMITS(8009f31c, 2: -5..0x800)
 PORT(8009f31c) void *copy_bytes(u8 *to, const u8 *from, s32 count) {
     if (!to) return nullptr;
     for (s32 i = 0; i < count; i++) to[i] = from[i];
     return to;
 }
+LIMITS(8009f32c, 2: -5..0x800)
 PORT(8009f32c) void *fill_bytes(u8 *to, u8 value, s32 count) {
     return to && count > 0 ? memset(to, value, count) : nullptr;
+}
+
+// ---- pictures into video memory ------------------------------------------------------------------------------
+// The rectangle has to be in the game's memory for whoever reads it there.
+struct in_ram { rect *r; in_ram(s32 x, s32 y, s32 w, s32 h) {
+    cpu->r[29] -= 16;
+    r = at_address<rect>(cpu->r[29]);
+    *r = {(s16)x, (s16)y, (s16)w, (s16)h};
+} ~in_ram() { cpu->r[29] += 16; } };
+
+void load_image(s32 x, s32 y, s32 w, s32 h, u32 from) { in_ram where(x, y, w, h); guest<>(0x8009c9bc, where.r, from); }
+void clear_image(s32 x, s32 y, s32 w, s32 h) { in_ram where(x, y, w, h); guest<>(0x8009c88c, where.r, 0, 0, 0); }
+
+PORT(8009aec4) u16 LoadClut(u32 from, s32 x, s32 y) {
+    load_image(x, y, 256, 1, from);
+    return GetClut(x, y);
+}
+LIMITS(8009add8, 1: 0..2, 5: 0..1024)
+PORT(8009add8) u16 LoadTPage(u32 from, s32 colours, s32 blend, s32 x, s32 y, s32 w, s32 h) {
+    load_image(x, y, colours == 0 ? w >> 2 : colours == 1 ? w >> 1 : w, h, from);
+    return GetTPage(colours, blend, x, y);
 }

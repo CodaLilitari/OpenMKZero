@@ -128,3 +128,4 @@ template <auto F> inline constexpr u32 at = known_address(F);
 template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no address: is it marked PORT?"); return A; }
 #define AT(routine) (checked<at<&routine>>())
 #define PORT(...)            /* PORT(address) or PORT(level, address): tools/port.py reads these */
+#define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
