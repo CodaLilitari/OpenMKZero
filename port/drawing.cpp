@@ -22,7 +22,6 @@ GLOBAL(s32, mesh_draws, 0x800d7df8);
 GLOBAL(s32, faces_seen, 0x800d80d4);
 GLOBAL(s32, quad_depth, 0x800d7b40);
 GLOBAL(s32, turned_view, 0x800d763c);                           // the camera does not look straight ahead
-GLOBAL(s16, stage, 0x800d8074);
 
 static u8 lit(u32 colour, s32 light) { return (s32)colour * light / 128; }
 static s32 light_of(s32 palette) { return brightness[palettes[palette].row]; }

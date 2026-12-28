@@ -69,9 +69,8 @@ PORT(80026f94) void draw_background(void) {
     if (S32(0x800d7a9c) > 0 && (level == 5 || level == 2)) return;
     SetPolyG4((packet *)&upper);
     SetPolyG4((packet *)&lower);
-    u16 mode = U16(0x800d7eea);
-    u32 &entry = drawing->order[FARTHEST];
-    if (!S16(0x800d81f0) && (mode == 2 || mode == 25 || mode == 27) && level == 1) {
+        u32 &entry = drawing->order[FARTHEST];
+    if (!S16(0x800d81f0) && (game_mode == 2 || game_mode == 25 || game_mode == 27) && level == 1) {
         s32 up = S32(0x800d769c);
         band(upper, 0, 136 - up, 0, 0x10161c);
         link_in(entry, &upper);

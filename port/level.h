@@ -36,7 +36,8 @@ struct walkway {                // a curve through points, for levels that turn
     s32 pace[45];               // from speed to parts of the way between two points
     s32 there;
     u32 kind;
-    u8 f250[0x1c];
+    s32 number;                 // 250: of those the camera takes, one after the other
+    u8 f254[0x18];
     s32 start;
 };
 static_assert(sizeof(mesh) == 0x48 && sizeof(wall) == 0x3c && sizeof(platform) == 0xb8 && sizeof(rope) == 0xb8 &&

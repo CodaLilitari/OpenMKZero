@@ -2,7 +2,6 @@
 // length, and its kind in the top byte.
 #include "mkz.h"
 
-GLOBAL(u32, unpacked_end, 0x800d7df0);         // unpacked pictures go here, one behind the other
 
 // ---- kind 1: halves, and runs of one colour below 64 -------------------------------------------------
 NOT_TRIED(80021140, its input is a packed picture)

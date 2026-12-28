@@ -14,12 +14,10 @@ struct shared { s32 source; u16 users; s16 palette; };           // a palette th
 TABLE(shared, shared_palettes, 0x800d8a30, 64);
 GLOBAL(s32, last_row, 0x800d8030);
 
-GLOBAL(s32, blending, 0x800d75f0);
 GLOBAL(s32, packed_palettes, 0x800d75e0);      // several short palettes share a row
 GLOBAL(s32, last_width, 0x800d806c);
 GLOBAL(s32, last_page, 0x800d8098);
 GLOBAL(s32, next_slot, 0x800d7d34);
-GLOBAL(s32, next_palette, 0x800d765c);
 
 static s32 cells(s32 size) { return (size >> 5) + ((size & 31) != 0); }
 static s32 page_x(s32 page) { return page % 6 * 128; }

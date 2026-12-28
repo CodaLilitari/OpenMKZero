@@ -243,7 +243,12 @@ inline s32 whole(s32 fixed) { return fixed >> 8; }
 #define become(routine) become_at(AT(routine))                 // go on in another routine, for good
 #define spawn(pid, routine) spawn_at(pid, AT(routine))         // start a process
 
+// files.cpp
+u32 load_file(s32 file);                                       // into memory taken for it
+void load_file_for(u32 variable, s32 file);                    // which keeps where it is
+
 // library.cpp
+void wait_for_event(u32 where);                                // inside a loop that waits for an interrupt
 void load_image(s32 x, s32 y, s32 w, s32 h, u32 from);          // into video memory
 void clear_image(s32 x, s32 y, s32 w, s32 h);
 
@@ -254,6 +259,35 @@ struct fast_stack {
     fast_stack() : was(cpu->r[29]) { U32(0x1f8003fc) = was; cpu->r[29] = 0x1f8003f8; }
     ~fast_stack() { cpu->r[29] = was; }
 };
+
+// The camera follows the hero, at some distance and with some patience.
+struct lens {
+    s32 calm_x, calm_y;         // 000: how far he may go before it moves
+    s32 off_x, off_y, off_z, f14;
+    s32 pace, pace_step;        // 018: of 1024
+    s32 left, right, limited;   // 020: and whether these two count
+    s32 top, bottom, f34;
+    s32 least_angle, most_angle;
+    s32 stopped;                // 040
+    s32 path_number, path;
+    ptr<struct walkway> on;
+    s32 along;                  // 050
+    s32 x, y, z;                // 054
+    s32 f60[5];
+    s32 to_x, to_y, to_z, f80;  // 074
+    svec way;                   // 084
+};
+GLOBAL(lens, eye, 0x800f8fd8);
+GLOBAL(svec, eye_angles, 0x800d75f4);
+static_assert(offsetof(lens, x) == 0x54 && offsetof(lens, to_x) == 0x74 && offsetof(lens, way) == 0x84, "lens");
+GLOBAL(s32, eye_height, 0x800d767c);            // how far the camera stands above the hero's feet
+GLOBAL(s32, eye_distance, 0x800d7e70);
+GLOBAL(s16, stage, 0x800d8074);                 // of a level
+GLOBAL(u16, game_mode, 0x800d7eea);             // what the game is at: 2 is play
+GLOBAL(u16, pad_now, 0x800d7f6c);
+GLOBAL(s32, next_palette, 0x800d765c);
+GLOBAL(s32, blending, 0x800d75f0);              // of the pages that are loaded next
+GLOBAL(u32, unpacked_end, 0x800d7df0);          // unpacked pictures go here, one behind the other
 
 // Things for some length of time on the original's stack: for what a routine that is not native yet is to fill in
 template <class T> struct on_stack {

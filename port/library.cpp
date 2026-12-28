@@ -285,3 +285,9 @@ PORT(8009add8) u16 LoadTPage(u32 from, s32 colours, s32 blend, s32 x, s32 y, s32
     load_image(x, y, colours == 0 ? w >> 2 : colours == 1 ? w >> 1 : w, h, from);
     return GetTPage(colours, blend, x, y);
 }
+
+// ---- waiting ------------------------------------------------------------------------------------------------
+extern "C" {
+#include "hooks.h"
+}
+void wait_for_event(u32 where) { mkz_spins = 0; psx_wait_event(cpu, where); }
