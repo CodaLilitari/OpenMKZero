@@ -223,6 +223,9 @@ GLOBAL(ptr<obj>, scene, 0x800f9310);            // objects to draw, back to fron
 GLOBAL(s32, fighters_depth, 0x800d7e2c);
 GLOBAL(ptr<u16>, hero_may, 0x800d8258);         // what a button may start just now, by button
 GLOBAL(ptr<u16>, foe_may, 0x800d8260);
+GLOBAL(s32, hero_waits, 0x800d8084);            // the player cannot do anything
+GLOBAL(s16, show_loading, 0x800d81f0);
+GLOBAL(s16, demo, 0x800d77f2);                  // 1: a recorded one plays
 GLOBAL(s16, busy, 0x800d81de);                  // no button may interrupt this
 
 // Memory without a name yet

@@ -4,10 +4,7 @@
 #include "level.h"
 
 enum { ANYBODY = 0x15 };
-GLOBAL(s16, demo, 0x800d77f2);
 GLOBAL(s32, picture_time, 0x800d76cc);
-GLOBAL(s32, hero_waits, 0x800d8084);
-GLOBAL(s16, show_loading, 0x800d81f0);
 GLOBAL(s32, show_objects, 0x800d76d4);
 GLOBAL(s32, view_x, 0x800d76a0);                                // for the sky: how far it is turned
 GLOBAL(s32, highest_eye, 0x800d7698);
@@ -184,6 +181,41 @@ static void move_camera(void) {
     view->t[2] = -(eye.z >> 8);
     S16(0x800d7e00) = eye.x >> 8;
     S16(0x800d7e02) = eye.y >> 8;
+}
+
+// Keeps the hero and whoever he fights in the picture together. For big ones.
+PORT(800335b0) void show_both(void) {
+    GLOBAL(s32, first_pace, 0x800d781c);
+    GLOBAL(s32, first_reach, 0x800d7820);
+    s32 least = self->f380, most = self->f384, far_ = least;
+    proc *other = find_process(2, 0xffff);
+    if (!other) other = find_process(3, 0xffff);
+    eye.limited = 1;
+    S16(0x800d7a94) = 1;
+    auto left_one = [&] { return hero->me->x < other->me->x ? (s32)hero->me->x : (s32)other->me->x; };
+    s32 x = left_one() + absolute(hero->me->x - other->me->x) / 2;
+    bool first = true;                                          // until it has to come nearer
+    do {
+        s32 apart = absolute(hero->me->x - other->me->x), want = apart >> 8, middle = (apart >> 1) + left_one();
+        want = want < least ? least : want;
+        want = want > most ? most : want;
+        if (want < far_) { want = far_ - ((far_ - want) >> 3); first = false; }
+        else if (want > far_) want = far_ + ((want - far_) >> (first ? first_pace : 3));
+        s32 pace = first ? first_pace : 3;
+        if (middle < x) middle = x - ((x - middle) >> pace);
+        else if (middle > x) middle = x + ((middle - x) >> pace);
+        s32 reach = want << (first ? first_reach : 7);
+        if (middle < hero->me->x - reach) middle = hero->me->x - reach;
+        else if (middle > hero->me->x + reach) middle = hero->me->x + reach;
+        if (level == 9 && stage >= 8) middle = middle < -0x4c500 ? -0x4c500 : middle > 0x4c500 ? 0x4c500 : middle;
+        x = eye.left = eye.right = middle;
+        far_ = eye_distance = want;
+        sleep(1);
+    } while (other->health);
+    eye_distance = least;
+    S16(0x800d7a94) = 0;
+    eye.limited = 0;
+    leave();
 }
 
 // ---- buttons --------------------------------------------------------------------------------------------------------------

@@ -6,7 +6,6 @@
 
 TRY_AS(2, 3)
 
-GLOBAL(s16, demo, 0x800d77f2);
 GLOBAL(u8, foes_rest, 0x800d812a);              // they only stand there
 GLOBAL(u16, still_waiting, 0x800d7dec);
 
@@ -781,7 +780,7 @@ PORT(8001b730) void take_abilities(void) {
     self->state |= U32(0x800abe7c + self->me->chr * 4);
 }
 static void two_in_view(s32 least, s32 most) {                  // a camera that keeps both of them in the picture
-    proc *p = spawn(0x51, r800335b0);
+    proc *p = spawn(0x51, show_both);
     p->f380 = least;
     p->f384 = most;
 }

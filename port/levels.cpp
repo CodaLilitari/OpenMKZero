@@ -7,13 +7,10 @@ enum { ANYBODY = 0x15, PLACER = 0x70 };                         // pids
 enum { TEMPLE, WIND, WATER, EARTH, PRISON, FIRE, ARENA = 7, BRIDGE, FORTRESS, OPPONENTS, ENDING };
 GLOBAL(s32, loaded, 0x800d7f68);                                // what all stages of the level share is in memory
 GLOBAL(u8, skip_scene, 0x800d8110);                             // no film and no menu before it
-GLOBAL(s16, demo, 0x800d77f2);
 GLOBAL(s32, picture_time, 0x800d76cc);                          // pictures to come before the screen shows them
 GLOBAL(ptr<obj>, last_object, 0x800d7ef8);
 GLOBAL(s16, keeps_health, 0x800d806a);                          // the hero goes on with what he had
-GLOBAL(s32, hero_waits, 0x800d8084);
 GLOBAL(s16, may_begin, 0x800d8082);
-GLOBAL(s16, show_loading, 0x800d81f0);
 GLOBAL(u32, shared_end, 0x800d82fc);                            // of the memory that stays from stage to stage
 GLOBAL(u32, unpack_to, 0x800d8078);
 GLOBAL(s32, show_objects, 0x800d76d4);
