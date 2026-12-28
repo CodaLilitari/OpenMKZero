@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob:; media-src blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>OpenMKZero · Compare enhancements</title>
+<style>
+*{box-sizing:border-box} :root{color-scheme:dark;--ice:#71e8fb;--ink:#081627;--line:#294259;--muted:#a4bdd1}
+body{margin:0;background:radial-gradient(ellipse at 70% -18%,#154566,transparent 56%),#050f1c;color:#edf8ff;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{margin:auto;width:min(1400px,96vw);padding:22px 12px 26px}
+header,nav,.legend,.foot,.scale{display:flex;align-items:center;gap:10px 16px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid var(--line);padding:0 0 16px}
+h1{font-size:clamp(20px,2.5vw,32px);font-weight:500;line-height:1.25;margin:0}
+h1 em{font-weight:890;letter-spacing:-.7px;color:var(--ice);padding-right:.7em}
+small,.foot{font-size:14px;color:var(--muted)}
+nav{margin:16px 0;gap:6px}
+button,a{color:#cce3f4}a:hover{color:white}
+button{border:1px solid var(--line);background:#0a1d30;padding:9px 16px;font-family:inherit;font-size:15px;font-weight:600;line-height:1.35;cursor:pointer;border-radius:5px}
+button:hover{border-color:#69bace}button[aria-pressed=true]{background:#123745;color:#91f0ff;border-color:var(--ice)}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:4px}
+.scale{margin-left:auto;color:var(--muted);font-size:14px;gap:8px}
+#zoom{width:114px;accent-color:var(--ice);margin-right:4px}
+.legend,.foot{justify-content:space-between}.legend{gap:6px;padding-bottom:8px;font-weight:600}.legend span:first-child{color:#d0e5f6}.legend span:last-child{color:var(--ice);text-align:right}
+#stage{position:relative;width:min(100%,126vh);aspect-ratio:16/9;overflow:hidden;background:#000;border:1px solid var(--line);isolation:isolate;margin:auto;touch-action:pan-y;--point:50%;--zoom:1;--x:50%;--y:50%}
+#stage.poses{width:min(100%,68vh);aspect-ratio:512/496}
+#stage.film{width:min(100%,91vh);aspect-ratio:4/3}
+img,#right,#split{position:absolute;inset:0;width:100%;height:100%}
+img{display:block;transform-origin:var(--x) var(--y);transform:scale(var(--zoom));max-width:none;pointer-events:none}
+img.pixels{image-rendering:pixelated}
+#right{clip-path:inset(0 0 0 var(--point))}
+#split{appearance:none;margin:0;opacity:0;cursor:ew-resize;background:transparent;z-index:2}
+#split::-webkit-slider-thumb{appearance:none;width:1px;height:100%;background:none}
+#split::-moz-range-thumb{width:1px;height:100%;background:none}
+#stage:focus-within{outline:2px solid var(--ice)}
+#handle{position:absolute;height:100%;width:2px;background:var(--ice);left:var(--point);transform:translateX(-50%);box-shadow:0 0 5px #000;pointer-events:none}
+#handle:after{content:"◀  ▶";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:11px/35px "Segoe UI";width:39px;height:37px;text-align:center;background:#091829dd;border:1px solid var(--ice);border-radius:50%;color:var(--ice)}
+p{margin:10px 0 9px;max-width:1080px;color:#c9dfef}.foot{border-top:1px solid var(--line);padding:12px 0}
+#error{display:none;color:#ffcf85}.broken #error{display:block}.broken #stage{display:none}
+@media(max-width:800px){main{padding:12px 6px}.scale{margin:4px 0}button{font-size:14px;padding:7px 9px}.legend{font-size:14px}nav{margin:12px 0}small{font-size:12px}}
+
+#listening{display:none}.sound-view #listening{display:block}.sound-view .legend,.sound-view #stage,.sound-view #caption,.sound-view .scale,.sound-view #reset,.sound-view .foot{display:none}
+footer{padding:12px 0;color:var(--muted);font-size:13px}
+h2{font-size:22px;margin:25px 0 4px;font-weight:600}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;margin:24px 0 15px}
+article{padding:18px;border:1px solid var(--line);background:#0b1f32;border-radius:6px}
+article div{display:flex;justify-content:space-between;margin-bottom:14px;align-items:center}article b{color:var(--ice)}
+audio{width:100%;height:42px}
+</style></head><body>
+<main>
+<header><h1><em>OPENMKZERO</em>Compare enhancements</h1><small><span id="version"></span> &nbsp; / &nbsp; PRIVATE REPLAY</small></header>
+<nav aria-label="Comparison">
+<button data-id="temple">Temple</button><button data-id="source">Fighter poses</button><button data-id="edges">Edge refinement</button><button data-id="cinema">Cinematic</button><button data-id="sounds">Sounds</button>
+<label class="scale">Zoom <input type="range" min="1" max="5" value="1" step="0.25" id="zoom"><output id="amount">1×</output></label>
+<button id="reset">Reset</button>
+</nav>
+<section id="listening">
+<h2>Temple voices and effects</h2>
+<p>Hear the <strong>original</strong>, a 0.45 second pause and the <strong>sound pack</strong>. The dry voice test plays individual cues at pitches observed during the fight replay. Both sides use the same test envelope and matched listening levels. Begin at low volume.</p>
+<div class="grid" id="templeSounds"></div>
+<section id="paired" hidden>
+<h2>Cartridge sound comparison</h2>
+<p>First hear <strong>Disc only</strong>, then <strong>Best match</strong>. These controlled tests use a fixed pitch of 1024 for three later cues. Those stages still need gameplay testing.</p>
+<div class="grid" id="cartSounds"></div>
+</section>
+<h2>Full Temple mix</h2>
+<p id="audioCheck"></p>
+<small>Only the listening copies have matched levels. Your game keeps the mix set by the player and its packs.</small>
+</section>
+<div class="legend"><span id="before"></span><span id="after"></span></div>
+<div id="stage">
+<img id="first" alt=""><div id="right"><img id="second" alt=""></div>
+<div id="handle"></div>
+<input type="range" id="split" min="0" max="100" step="0.1" value="50" aria-label="Drag to compare. Home shows all of the right image. End shows all of the left image.">
+</div>
+<p id="error">A local sample could not be decoded. Run the pack check again to refresh this report.</p>
+<p id="caption" aria-live="polite"></p>
+<div class="foot">
+<span>Drag to compare. Double-click to zoom at a point. Use Home or End for the whole frame.</span>
+<span><a id="leftFile">Save left PNG</a> &nbsp; · &nbsp; <a id="rightFile">Save right PNG</a></span>
+</div>
+<footer>This file contains pictures and sounds from your media. Keep it private. Run the pack check again after changing sources.</footer>
+</main>
+<script id="report" type="application/json">@REPORT@</script>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const report=JSON.parse(el('report').textContent);
+el('report').remove();
+
+function asset(data,type){
+    const raw=atob(data);
+    const bytes=new Uint8Array(raw.length);
+    for(let i=0;i<bytes.length;i++) bytes[i]=raw.charCodeAt(i);
+    return URL.createObjectURL(new Blob([bytes],{type}));
+}
+
+const pictures={};
+for(const [id,encoded] of Object.entries(report.pictures)){
+    pictures[id]=asset(encoded,'image/png');
+}
+delete report.pictures;
+el('version').textContent='v'+report.version+'   /   '+report.driver.toUpperCase();
+const pairs={
+    temple:['Original assets','All packs + edge refinement','temple-original','temple-edges',
+        'Temple, frame 3,650. Both sides use the same widescreen projection and inputs at '+report.width+' × '+report.height+'.'],
+    source:report.paired?
+        ['Disc only · 4×','Cartridge · 4×','pose-original','pose-active',
+        'These two poses matched live uploads at frame 3,650. The left side uses the disc with the same filter. The right side shows the actual textures from the installed pack.']:
+        ['Disc pixels','Filtered disc · 4×','pose-original','pose-active',
+        'The left side shows the original palette pixels. The right side shows the matching textures from the installed pack. Both poses appeared in the Temple replay.'],
+    edges:['Enhanced textures','Same textures + edge refinement','temple-enhanced','temple-edges',
+        'Check the diagonals, silhouettes and health bar. The filter preserves the upper-left HUD. Both sides use the same texture source.'],
+    cinema:['Disc frame · 320 × 240','Restored frame · 960 × 720','cinema-original','cinema-enhanced',
+        'Temple cinematic, frame 3,540. Nearest-neighbor scaling shows the original pixels. The right side uses the 3× movie profile. Both keep the 4:3 composition.']
+};
+
+function add(parent,tag,label){
+    const node=document.createElement(tag);
+    if(label) node.textContent=label;
+    parent.append(node);
+    return node;
+}
+
+for(const sample of report.samples){
+    const cart=sample.paired;
+    if(cart) el('paired').hidden=false;
+    const block=add(el(cart?'cartSounds':'templeSounds'),'article');
+    const label=add(block,'div');
+    add(label,'b',sample.bank+'   /   '+sample.cue);
+    add(label,'small','Pitch '+sample.pitch);
+    const audio=add(block,'audio');
+    const kind=cart?'Disc then cartridge':'Original then enhanced';
+    audio.controls=true;
+    audio.preload='metadata';
+    audio.setAttribute('aria-label',sample.bank+' sample '+sample.cue+'. '+kind);
+    audio.src=asset(sample.wav,'audio/wav');
+    add(block,'small',kind+'   ·   '+(sample.frames/44100).toFixed(2)+' s each');
+}
+delete report.samples;
+const mix=report.audio;
+el('audioCheck').textContent='The replay compared '+mix.frames.toLocaleString('en-US')+
+    ' stereo frames with '+mix.hits+' replacements. '+mix.changed.toLocaleString('en-US')+
+    ' frames changed. Both runs ended on the same cycle. The test discarded the full mixes.';
+
+const stage=el('stage'),split=el('split'),zoom=el('zoom');
+const clips=Array.from(document.querySelectorAll('audio'));
+function ready(){
+    const loaded=document.body.classList.contains('sound-view')?
+        clips.every(a=>a.readyState>=1 && a.duration>1):
+        ['first','second'].every(id=>el(id).complete && el(id).naturalWidth>0);
+    document.body.dataset.ready=String(loaded);
+}
+function failed(){
+    document.body.classList.add('broken');
+    ready();
+}
+for(const id of ['first','second']){
+    el(id).onload=ready;
+    el(id).onerror=failed;
+}
+for(const clip of clips){
+    clip.addEventListener('play',()=>{for(const other of clips)if(other!==clip)other.pause()});
+    clip.addEventListener('loadedmetadata',ready);
+    clip.addEventListener('error',failed);
+}
+function draw(){
+    stage.style.setProperty('--point',split.value+'%');
+    stage.style.setProperty('--zoom',zoom.value);
+    el('amount').textContent=zoom.value+'×';
+}
+function reset(){
+    stage.style.setProperty('--x','50%');
+    stage.style.setProperty('--y','50%');
+    split.value=stage.classList.contains('poses')?25:50;
+    zoom.value=1;
+    draw();
+}
+function choose(id){
+    if(id!=='sounds'&&!Object.hasOwn(pairs,id))id='temple';
+    document.body.classList.toggle('sound-view',id==='sounds');
+    document.body.classList.remove('broken');
+    document.body.dataset.mode=id;
+    for(const clip of clips){
+        clip.pause();
+        if(clip.readyState>0)clip.currentTime=0;
+    }
+    for(const button of document.querySelectorAll('button[data-id]')){
+        button.setAttribute('aria-pressed',String(button.dataset.id===id));
+    }
+    if(id==='sounds'){ready();return}
+    const [left,right,a,b,description]=pairs[id];
+    document.body.dataset.ready='false';
+    el('before').textContent=left;
+    el('after').textContent=right;
+    el('caption').textContent=description;
+    el('first').alt=left;
+    el('second').alt=right;
+    el('first').src=el('leftFile').href=pictures[a];
+    el('second').src=el('rightFile').href=pictures[b];
+    el('leftFile').download=a+'.png';
+    el('rightFile').download=b+'.png';
+    stage.classList.toggle('film',id==='cinema');
+    stage.classList.toggle('poses',id==='source');
+    el('first').classList.toggle('pixels',id==='cinema'||id==='source');
+    el('second').classList.toggle('pixels',id==='source');
+    reset();
+    ready();
+}
+for(const button of document.querySelectorAll('button[data-id]')){
+    button.onclick=()=>{
+        if(location.hash.slice(1)===button.dataset.id)choose(button.dataset.id);
+        else location.hash=button.dataset.id;
+    };
+}
+stage.ondblclick=event=>{
+    if(+zoom.value>1){reset();return}
+    const r=stage.getBoundingClientRect();
+    stage.style.setProperty('--x',(event.clientX-r.left)/r.width*100+'%');
+    stage.style.setProperty('--y',(event.clientY-r.top)/r.height*100+'%');
+    zoom.value=3;
+    draw();
+};
+split.oninput=draw;
+zoom.oninput=draw;
+el('reset').onclick=reset;
+window.onhashchange=()=>choose(location.hash.slice(1));
+choose(location.hash.slice(1));
+</script>
+</body>
+</html>

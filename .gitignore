@@ -33,6 +33,10 @@ SLUS_*
 *.dxil
 *.ico
 openmkzero.mcp.json
+checks/enhanced/
+checks/gui/
+*.html
+!tools/compare.html
 *.bmp
 *.tim
 *.mdec

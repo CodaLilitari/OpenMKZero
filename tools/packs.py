@@ -1,6 +1,7 @@
 """Build independent presentation packs from verified local media. No network or Python wheels."""
 from __future__ import annotations
 
+from array import array
 from collections import Counter
 import ctypes as ct
 import json
@@ -15,6 +16,7 @@ import zlib
 
 from work import ROOT, MEDIA, WINDOWS, atomic, compiler, digest, files_id, image, run, save, sha, verified
 import pixels
+import soundbank
 
 RECIPE = ROOT / "recipes/us-v1.json"
 FILTERS = ROOT / "recipes/filters.c"
@@ -25,7 +27,10 @@ ATLAS = "openmkzero.txp"
 
 
 def key(kind, paired):
-    return digest((kind + files_id([RECIPE, FILTERS, Path(__file__), ROOT / "tools/pixels.py"]) +
+    sources = [RECIPE, FILTERS, Path(__file__), ROOT / "tools/pixels.py"]
+    if kind == "sounds" and paired:
+        sources.append(ROOT / "tools/soundbank.py")
+    return digest((kind + files_id(sources) +
                    MEDIA["psx"]["sha256"] + (MEDIA["n64"]["sha256"] if paired else "")).encode())
 
 
@@ -48,6 +53,8 @@ class Filters:
         lib.mkz_key.restype = ct.c_uint64
         lib.mkz_scale.argtypes = [ct.c_char_p, ct.c_char_p, ct.c_int, ct.c_int, ct.c_int, ct.c_void_p]
         lib.mkz_sound.argtypes = [ct.c_char_p, ct.c_int, ct.c_void_p, ct.POINTER(ct.c_double)]
+        lib.mkz_dense.argtypes = [ct.c_char_p, ct.c_int, ct.c_int, ct.c_int,
+                                  ct.c_void_p, ct.c_void_p, ct.c_int]
         self.lib = lib
 
     def hash(self, raw):
@@ -71,6 +78,17 @@ class Filters:
         if n != frames or not n:
             raise ValueError("Invalid ADPCM recording")
         return buf.raw, gain.value
+
+    def resample(self, wave, num, den, capacity):
+        if wave.typecode != "h" or not 0 < capacity <= 524288:
+            raise ValueError("Invalid sample buffer")
+        aligned = array("f", [0])*capacity
+        high = array("f", [0])*capacity
+        n = self.lib.mkz_dense(wave.tobytes(), len(wave), num, den,
+                               aligned.buffer_info()[0], high.buffer_info()[0], capacity)
+        if not 0 < n <= capacity:
+            raise ValueError("Cannot align dense waveform")
+        return aligned[:n], high[:n]
 
 
 class Atlas:
@@ -205,10 +223,11 @@ def recordings(wmd, bank):
         raise ValueError("Unaccounted bytes in sound bank")
 
 
-def sounds(folder, disc, entries, _cart, filters):
+def sounds(folder, disc, entries, cart, filters):
     meta = disc.read_file(entries["/LSDS/SUBZERO.WMD"])
     recipe = SPEC["sounds"]
     rate = recipe["reference_hz"]
+    alternate = soundbank.Bank(cart.read_bytes(), recipe["cartridge"]) if cart else None
     banks = loops = frames = 0
     cues, seen = {}, set()
     for path, e in entries.items():
@@ -225,15 +244,20 @@ def sounds(folder, disc, entries, _cart, filters):
                 loops += 1
                 continue
             pcm, gain = filters.sound(data)
+            choice = dict(source="disc")
+            if alternate and index in alternate.candidates:
+                pcm, choice = alternate.compare(index, pcm, gain, filters)
             with wave.open(str(folder/name), "wb") as target:
                 target.setparams((1, 2, rate*recipe["oversample"], 0, "NONE", "uncompressed"))
                 target.writeframes(pcm)
-            cues[name] = dict(bank=path, id=index, frames=len(pcm)//2, gain=round(gain, 6))
+            cues[name] = dict(bank=path, id=index, frames=len(pcm)//2, gain=round(gain, 6), **choice)
             frames += len(pcm)//2
     if not cues or banks != recipe["banks"]:
         raise ValueError("Incomplete effects inventory")
     save(folder/"sources.json", cues)
-    return dict(count=len(cues), banks=banks, preserved_loops=loops, pcm_frames=frames)
+    return dict(count=len(cues), banks=banks, preserved_loops=loops, pcm_frames=frames,
+                compared=sum("wave" in c for c in cues.values()),
+                cartridge=sum(c["source"]=="cartridge" for c in cues.values()))
 
 
 def profile(reader, entry):
@@ -334,12 +358,12 @@ def build(work, which="all", source="auto", force=False):
     base.mkdir(exist_ok=True, parents=True)
     kinds = KINDS if which == "all" else (which,)
     cart = None
-    if "textures" in kinds and source != "psx" and (work/"inputs"/MEDIA["n64"]["filename"]).exists():
+    if which != "movies" and source != "psx" and (work/"inputs"/MEDIA["n64"]["filename"]).exists():
         cart = image(work, "n64")
     with Disc(str(path)) as disc:
         entries = {e.path: e for e in disc.entries() if not e.is_dir}
         for kind in kinds:
-            paired = kind == "textures" and cart is not None
+            paired = kind in ("textures", "sounds") and cart is not None
             token = key(kind, paired)
             destination = base/(kind+"-"+token[:16])
             pointer = base/(kind+".json")

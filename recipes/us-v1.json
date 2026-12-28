@@ -20,10 +20,22 @@
   },
   "sounds": {
     "label": "Voices and effects",
-    "recipe": "Read WMD lengths and LCD indices. Decode non-looping SPU ADPCM, render four phases with a windowed sinc and preserve relative peak levels. Exclude music banks, CD audio and looped cues.",
+    "recipe": "Read WMD lengths and LCD indices. Reconstruct non-looping one-shots on the four-phase SPU clock. Compare aligned, denser SN64 effects when both images are supplied. Exclude music banks, CD audio and loops.",
     "oversample": 4,
     "reference_hz": 44100,
     "taps": 160,
-    "banks": 21
+    "banks": 21,
+    "cartridge": {
+      "bank": "0x947c80", "data": "0x9b0650", "end": "0xd2da50",
+      "lead": 28,
+      "candidates": [
+        {"samples": [53], "offset": 0, "ratio": [2, 1]},
+        {"samples": [281, 282, 283, 284, 285, 286, 287, 289, 291, 292, 293, 294], "offset": -10, "ratio": [11025, 5512]},
+        {"samples": [250, 251, 295, 296, 297, 298, 299, 300, 301, 302, 303, 304, 305, 306, 307, 308, 309, 310, 311, 312, 313], "offset": -10, "ratio": [11025, 7795]}
+      ],
+      "min_correlation": 0.98, "min_quarter": 0.95,
+      "min_extra_db": -34, "min_contrast_db": 12,
+      "max_level_db": 1, "max_length_error": 32
+    }
   }
 }

@@ -1,4 +1,4 @@
-# Building Preview 1 on Windows
+# Building Preview 2 on Windows
 
 Users of the [Windows kit](../README.md) do not need this procedure. Maintainers can rebuild it from the reviewed Git tree with initialized submodules. Only the specified toolkit commits are read. The runtime package excludes screenshots, game images, game-derived builds, reports, saved settings and asset packs. The source archive includes both toolkits, notices, tests and the six documentation images.
 
@@ -20,7 +20,7 @@ Run from a clean, committed checkout. Choose a new output directory each time. F
 
 ```powershell
 python -B -m unittest discover -s tests -v
-python -B tools/package.py --out E:\out\preview-1 `
+python -B tools/package.py --out E:\out\preview-2 `
   --python E:\deps\python-3.13.15-embed-amd64.zip `
   --compiler E:\deps\llvm-mingw-20261215-ucrt-x86_64.zip `
   --sdl E:\deps\SDL3-devel-3.4.2-VC.zip
@@ -29,10 +29,12 @@ python -B tools/package.py --out E:\out\preview-1 `
 Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing dual-edition library and complete packs.
 
 ```powershell
-python -B tests/gui_smoke.py --work E:\checks\preview-1 `
-  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.1 `
-  --psx E:\media\disc.bin --n64 E:\media\cart.z64
+python -B tests/gui_smoke.py --work E:\checks\preview-2 `
+  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.2 `
+  --psx E:\media\disc.bin --n64 E:\media\cart.z64 --compare
 ```
+
+The `--compare` option tests the disc alone, adds the cartridge, rebuilds, checks the sound source switch and repeats the presentation test. This extended install check needs a Direct3D 12 device. The two HTML outputs under `checks/gui` embed local game assets. Keep them private. Omit the option for the shorter install check.
 
 Use the released CLI in a separate work folder to run the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download.
 

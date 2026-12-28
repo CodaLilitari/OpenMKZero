@@ -49,6 +49,29 @@ Widening the GTE projection can change arithmetic seen by the game. The wide rou
 
 The separate audio comparison runs in 4:3 without a card. Both mixes produced 3,701,120 stereo frames at 44.1 kHz, with 456 voices keyed on. Of those frames 367,434 changed. The enhanced mix peaked at 15,609 in signed 16-bit units with no clipping. Timing remained at 2,842,470,285 cycles. The test discards both temporary WAVs.
 
+### Cartridge sound comparisons
+
+Preview 2 adds a [cartridge comparison](sound-sources.md) to the PlayStation sound recipe. A controlled probe loads each original VAG into the same SPU implementation used by the player. It checks the dry voice before stereo panning and reverb. Only the event scheduler and interrupt line are stubbed.
+
+```powershell
+python -B tests/sound_smoke.py --work E:\OpenMKZero-work
+```
+
+Supply an external library with both US images. The test builds two disposable packs without modifying the active pointers. The report at `checks/sound-smoke.json` covers these cases.
+
+| Test | Observed |
+| --- | --- |
+| Disc and paired inventory | 428 WAVs each, identical names and lengths, 404 byte-identical, 24 changed |
+| Baseline cases | All 428 at pitch 2002 |
+| Additional cases | All 24 selected cues at pitches 1024 and 4096 |
+| Voice runs | 476 each for stock, Disc only and Best match, 1,428 total |
+| Paired playback | Only the intended 72 cases changed relative to the disc pack, peak magnitude 27,660 |
+| Timing | Original hardware voice samples remained identical. ENDX and the replacement envelope ended at the predicted frame for every test. |
+
+The 25 live hits in the Temple replay above come from disc sounds. The 24 cartridge substitutions come from later banks. The probe verifies lookup, output and voice timing for those sounds independently of the game. It does not establish that later rooms or encounters work.
+
+The private comparison page uses independent dry probes. Six examples use observed Temple cue IDs and pitch values. Three additional pairs use a fixed pitch for cartridge comparisons when available. They keep their own test envelope and matched listening levels. The page never embeds the full game mix. The separate `psx_audio` MCP call produced the same Temple measurements and left a paused session at frame 3,650 and cycle 2,066,722,832.
+
 ## Nintendo 64
 
 [The cartridge map](../config/n64-us.json) covers a resident image and eight interchangeable programs, in slots 127 through 134. Together the generator reports 202,973 distinct word locations across nine address maps, 36,492 basic blocks and 186 unresolved indirect jump sites. Some instructions have multiple meanings across different banks. Detection can include data or miss code. Unknown execution stops instead of switching to an interpreter.

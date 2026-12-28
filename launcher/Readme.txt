@@ -1,4 +1,4 @@
-OpenMKZero  |  Windows x64  |  Preview 1
+OpenMKZero  |  Windows x64  |  Preview 2
 
 Extract the entire folder. Open "OpenMKZero Launcher.exe" as a normal user.
 Windows 10 or 11 with .NET Framework 4.8 is recommended. The archive includes
@@ -13,7 +13,7 @@ Python, the C compiler and SDL3. Setup and play can run offline.
    fullscreen. A gamepad can be connected before launch.
 3. Optional PlayStation enhancements are under Enhancements. Build all,
    then switch on just the ones you want. Install both images before
-   building textures to let Best match compare fighter poses. If you add
+   building to let Best match compare fighter poses and effects. If you add
    the cartridge later, use Build all again. No games or packs are bundled.
 4. The PlayStation 4K preset selects D3D12, 9x, fullscreen, edge refinement,
    true color and expanded 16:9 during gameplay. Return to Original 4:3 if a scene
@@ -27,6 +27,9 @@ folder outside any Git checkout before starting the launcher. Reuse that
 folder across upgrades. Back up play\OpenMKZero.mcd before moving saves.
 
 Test lab runs replays from boot without loading the user's memory card.
+Run All three packs, then click Compare to see and hear the differences.
+The local comparison page contains pictures and cues from your own game.
+After updating from Preview 1, build the packs again to use the new recipe.
 Save config writes openmkzero.mcp.json to the work folder. Enable it only
 in a trusted local client. MCP images can contain original game graphics.
 "OpenMKZero CLI.cmd" --help lists the same controls for terminal use.

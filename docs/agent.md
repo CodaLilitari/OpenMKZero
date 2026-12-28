@@ -22,12 +22,13 @@ The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP st
 
 | Name | Arguments | Result |
 | --- | --- | --- |
-| `status` | None | Installed builds, pack counts and paused state |
+| `status` | None | Installed builds, pack counts, cartridge sound count (`cart_sounds`), comparison availability and paused state |
 | `psx_start` | `scene` can be `boot`, `title`, `mission`, `temple`, `encounter` or `damage`. `pad` is `reference` or `native`. | New session from boot, with input-only replay, a checked digest and a PNG for selected checkpoints |
 | `psx_step` | `frames` from 1 through 3600, optional `buttons` list | New frame, virtual cycles and held buttons. An empty list releases all buttons. |
 | `psx_state` | None | Current state without stepping |
 | `psx_capture` | None | Current PNG and original framebuffer digest |
 | `psx_stop` | None | Close the paused run |
+| `psx_audio` | None | Fresh Temple stereo mixes with and without the installed sound pack. Returns frame counts, peak, digests and hits. Temporary recordings are discarded. |
 | `psx_render` | `scene` is `temple`, `fight` or `cinema`. `scale` is 4, 6 or 9. `driver` is `direct3d12` or `vulkan`. `packs` and `edges` are booleans. | Independent wide GPU replay, PNG and receipt. All three local packs are required if `packs` is true. |
 | `n64_replay` | `scene` is `boot`, `title`, `temple`, `still` or `move`. Optional `sdl` checks a hidden window. | Fresh verified cartridge replay, graphics task and timing counts, skipped audio tasks and PNG |
 | `n64_play` | `start` is `boot` or `temple`. `holds` is a list of up to 96 consecutive button combinations totaling at most 1,800 frames. | Fresh silent cartridge replay with the requested input and final PNG |

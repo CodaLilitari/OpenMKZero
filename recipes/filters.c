@@ -167,3 +167,53 @@ API int mkz_sound(const uint8_t *vag, int bytes, int16_t *out, double *gain) {
     free(mix);
     return count*4;
 }
+
+/* Sample an independently decoded cartridge voice on the four-phase SPU
+ * timeline. The high-pass signal is used only to qualify the candidate.
+ * Rates are a ratio to one decoded disc sample, never the game's pitch. */
+API int mkz_dense(const int16_t *wave, int frames, int num, int den,
+                  float *aligned, float *high, int capacity) {
+    enum { BINS=1024, TAPS=160, HALF=TAPS/2 };
+    const double pi=3.14159265358979323846;
+    if (!wave || !aligned || !high || frames<2*HALF || frames>131072 ||
+        den<1 || den>65536 || num<=den || num>3*den || capacity<1 || capacity>524288) return 0;
+    int n=(int)((int64_t)frames*4*den/num);
+    if (n>capacity) n=capacity;
+    float (*kernel)[TAPS]=malloc(BINS*sizeof(*kernel));
+    if (!kernel) return 0;
+    for (int k=0; k<BINS; k++) {
+        double sum=0;
+        for (int j=0; j<TAPS; j++) {
+            double x=pi*(j-HALF+1-(double)k/BINS), t=x/HALF;
+            double w=(x==0 ? 1 : sin(x)/x)*(0.42+0.5*cos(t)+0.08*cos(2*t));
+            kernel[k][j]=(float)w;
+            sum+=w;
+        }
+        for (int j=0; j<TAPS; j++) kernel[k][j]/=(float)sum;
+    }
+    for (int i=0; i<n; i++) {
+        int64_t index=((int64_t)i*num*BINS+2*den)/(4*den);
+        int first=(int)(index/BINS)-HALF+1;
+        const float *weights=kernel[index%BINS];
+        double total=0;
+        for (int j=first<0 ? -first : 0; j<TAPS && first+j<frames; j++)
+            total+=wave[first+j]*weights[j];
+        aligned[i]=(float)total;
+    }
+    free(kernel);
+    /* The old Nyquist frequency is 1/8 cycle per sample here. Place the
+     * analysis filter 8% above it to reduce leakage from the shared band. */
+    double lp[TAPS+1], norm=0;
+    for (int j=-HALF; j<=HALF; j++) {
+        double x=j*pi, t=x/HALF;
+        lp[j+HALF]=(j ? sin(0.27*x)/x : 0.27)*(0.42+0.5*cos(t)+0.08*cos(2*t));
+        norm+=lp[j+HALF];
+    }
+    for (int i=0; i<n; i++) {
+        double sum=0;
+        for (int j=i<HALF ? -i : -HALF; j<=HALF && i+j<n; j++)
+            sum+=aligned[i+j]*lp[j+HALF];
+        high[i]=aligned[i]-(float)(sum/norm);
+    }
+    return n;
+}

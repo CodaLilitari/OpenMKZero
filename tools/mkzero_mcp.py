@@ -60,6 +60,7 @@ TOOLS = [
     tool("psx_state", "Read the current frame number, virtual cycles and held buttons."),
     tool("psx_capture", "Return the current unscaled PS1 frame as a PNG plus its PPM digest. No frame advance."),
     tool("psx_stop", "Stop and discard the paused run. Start again to replay a checkpoint."),
+    tool("psx_audio", "Run the original and enhanced Temple mixes, validate timing, and return peak, frame counts and digests. Requires a sound pack. Discards audio."),
     tool("psx_render", "Run an independent widescreen GPU replay. Optional packs require all three to be installed. Returns a PNG and timing receipt.",
          schema({"scene":choice(enhanced.SCENES), "driver":choice(enhanced.DRIVERS),
                  "scale":{"type":"integer", "enum":list(enhanced.SCALES)}, "packs":{"type":"boolean"},
@@ -224,6 +225,8 @@ class Session:
                     raise
                 return dict(self.state(),scene=scene,sha256_ppm=sha),png
             return self.state(),None
+        if name=="psx_audio":
+            return enhanced.audio_check(self.work),None
         if name=="psx_render":
             driver = args.get("driver","direct3d12" if os.name=="nt" else "vulkan")
             return enhanced.render(self.work, args.get("scene","temple"), driver,

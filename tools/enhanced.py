@@ -147,7 +147,10 @@ def audio_check(work):
     player = psx.names(work)[0]
     psx.validate_build(work, [player], False)
     pin = json.loads((ROOT/"checks/temple.json").read_bytes())
-    info = {}
+    installed = packs.available(work, "sounds", verify=True)
+    require(installed, "Build the sound pack before comparing audio")
+    info = dict(cues=installed[1]["count"], cart_sounds=installed[1]["cartridge"])
+    (work/"checks").mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=work/"checks") as d:
         root = Path(d)
         for k in ("original", "sounds"):
@@ -185,6 +188,9 @@ def audio_check(work):
 
 
 def check(work, driver, scale):
+    import compare
+    require(all(packs.available(work,k) for k in packs.KINDS), "Build all three packs first")
+    generation = library.pack_fingerprints(work)
     dst = work/"checks/enhanced"
     dst.mkdir(parents=True, exist_ok=True)
     receipt = dst/f"{driver}-{scale}x.json"
@@ -214,5 +220,11 @@ def check(work, driver, scale):
                             "GPU drivers disagree at "+label)
     audio = audio_check(work)
     print("Audio OK",audio["frames"],"frames,",audio["hits"],"replacements,",audio["changed"],"frames changed",flush=True)
-    save(receipt, dict(images=images, audio=audio, disc=MEDIA["psx"]["sha256"]))
+    require(generation == library.pack_fingerprints(work), "Packs changed during the replay")
+    print("Building private comparison",flush=True)
+    viewer = compare.write(work, drivers[0], scale, images, audio)
+    require(generation == library.pack_fingerprints(work), "Packs changed during comparison")
+    save(dst/"compare.json", dict(viewer, packs=generation, version=library.VERSION))
+    save(receipt, dict(images=images, audio=audio, disc=MEDIA["psx"]["sha256"], comparison=viewer))
+    print("Compare",dst/"compare.html")
     print("Passed",receipt)

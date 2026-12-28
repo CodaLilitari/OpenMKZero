@@ -29,6 +29,30 @@ static void sample(void) {
     assert(!mkz_sound(vag,15,pcm,&gain));
 }
 
+static void dense(void) {
+    int16_t input[1024];
+    float aligned[2048], high[2048];
+    for (int i=0; i<1024; ++i) input[i]=400;
+    assert(!mkz_dense(input,1024,1,1,aligned,high,2048));
+    assert(!mkz_dense(input,1024,2,0,aligned,high,2048));
+    assert(!mkz_dense(input,150,2,1,aligned,high,2048));
+    assert(mkz_dense(input,1024,2,1,aligned,high,2048)==2048);
+    for (int i=256; i<1792; ++i) {
+        assert(fabsf(aligned[i]-400.0f)<0.01f);
+        assert(fabsf(high[i])<0.01f);
+    }
+    /* Alternating groups of high frequency impulses survive analysis.
+     * Whole phases on the denser grid must reproduce the source exactly. */
+    for (int i=0; i<1024; ++i) input[i]=(i%3==0 ? 600 : -300);
+    assert(mkz_dense(input,1024,2,1,aligned,high,2048)==2048);
+    for (int i=150; i<850; ++i) {
+        assert(fabsf(aligned[i*2]-input[i])<0.01f);
+        assert(fabsf(high[i*2])>299.0f);
+    }
+    assert(mkz_dense(input,1024,11025,7795,aligned,high,2048)==2048);
+    assert(mkz_dense(input,1024,11025,5512,aligned,high,2048)==2047);
+}
+
 static void movie(void) {
     assert(!mkz_open_profile(NULL));
     mkz_film *m=(mkz_film *)calloc(1,sizeof(*m));
@@ -57,6 +81,7 @@ static void movie(void) {
 int main(void) {
     texture();
     sample();
+    dense();
     movie();
     return 0;
 }

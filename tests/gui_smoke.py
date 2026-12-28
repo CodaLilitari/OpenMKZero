@@ -16,8 +16,9 @@ def main():
     p.add_argument("--kit",type=Path,help="extracted directory containing the portable launcher")
     p.add_argument("--psx",type=Path)
     p.add_argument("--n64",type=Path)
+    p.add_argument("--compare",action="store_true",help="verify both report variants during a fresh install")
     args = p.parse_args()
-    if (args.psx or args.n64) and not (args.psx and args.n64 and args.kit):
+    if (args.psx or args.n64 or args.compare) and not (args.psx and args.n64 and args.kit):
         p.error("Full install test requires --kit, --psx and --n64")
     work = workspace(args.work)
     out = work/"checks/gui"
@@ -36,6 +37,8 @@ def main():
         argv = [exe,root,python,out,tmp/"preferences"]
         if args.psx:
             argv += [args.psx.resolve(strict=True),args.n64.resolve(strict=True)]
+            if args.compare:
+                argv += ["--compare"]
         subprocess.run(argv,cwd=tmp,env=dict(os.environ,OPENMKZERO_WORK=str(library)),check=True,timeout=1500)
 
 

@@ -16,7 +16,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("OpenMKZero")]
 [assembly: AssemblyTitle("OpenMKZero Launcher")]
 [assembly: AssemblyCopyright("Copyright 2026 Andrei Kiralv")]
-[assembly: AssemblyVersion("0.1.0.0")]
+[assembly: AssemblyVersion("0.1.0.2")]
 
 namespace OpenMKZero {
     sealed class Library {
@@ -25,6 +25,8 @@ namespace OpenMKZero {
         public string n64 { get; set; }
         public string version { get; set; }
         public bool paired { get; set; }
+        public bool comparison { get; set; }
+        public int cart_sounds { get; set; }
         public int textures { get; set; }
         public int movies { get; set; }
         public int sounds { get; set; }
@@ -256,6 +258,23 @@ namespace OpenMKZero {
             Run("Compiling "+(Cart?"Nintendo 64":"PlayStation"),Cart?"build-n64":"build","Local build complete.");
         }
 
+        string ComparisonPath() {
+            return Path.Combine(lib.work,"checks","enhanced","compare.html");
+        }
+        async void OpenComparison() {
+            StartTask("Checking comparison");
+            try {
+                Library next=await System.Threading.Tasks.Task.Run<Library>(()=>ReadLibrary());
+                Adopt(next,false);
+                if(!next.comparison) {
+                    Notice("Run All three packs again to update your comparison.",true);
+                    return;
+                }
+                Process.Start(new ProcessStartInfo(ComparisonPath()){UseShellExecute=true});
+            } catch(Exception e) { Notice(e.Message,true); }
+            finally { FinishTask(); }
+        }
+
         void Activate(string key) {
             if(busy || String.IsNullOrEmpty(key)) return;
             message="";failed=false;
@@ -295,7 +314,8 @@ namespace OpenMKZero {
             else if(key=="gpu") Run("Comparing GPU output","check-gpu --driver "+(cfg.driver=="auto"?"direct3d12":cfg.driver),
                     "GPU readback matches the 4x Temple reference.");
             else if(key=="hd") Run("Verifying enhancements","check-packs --scale "+(cfg.scale>=9?9:cfg.scale>=6?6:4)+
-                    " --driver "+(cfg.driver=="auto"?"direct3d12":cfg.driver),"Verified graphics, movie and sound replacements.");
+                    " --driver "+(cfg.driver=="auto"?"direct3d12":cfg.driver),"Packs verified. Open Compare to see and hear the differences.");
+            else if(key=="compare") OpenComparison();
             else if(key=="mcp") Run("Testing local MCP","mcp --smoke","MCP handshake and available player tools passed.");
             else if(key=="config") Run("Preparing MCP config","mcp --write-config","Saved openmkzero.mcp.json in the work folder. No global settings changed.");
             else if(key=="refresh") RefreshGame(false);
@@ -456,7 +476,7 @@ namespace OpenMKZero {
                 TextAt(g,"Runs directly from your cartridge build.",19,light,421,356,627,36,true);
                 TextAt(g,"Native display-list renderer with SDL3 output. Audio tasks are skipped.",15,text,421,397,627,28);
                 TextAt(g,"This edition keeps its original framing and does not load PlayStation packs.",15,text,421,428,627,28);
-                TextAt(g,"The cartridge can also supply matching poses for the PlayStation player.",15,text,421,459,627,28);
+                TextAt(g,"The cartridge can supply poses and effects for the PlayStation player.",15,text,421,459,627,28);
                 Bar(g,421,507,627);
                 TextAt(g,"Keyboard controls",17,light,421,517,240,30,true);
                 TextAt(g,"Enter   Start          Z / X   A / B          I J K L   C buttons          Shift   Z trigger",15,text,421,557,627,26);
@@ -487,7 +507,7 @@ namespace OpenMKZero {
         void PacksPage(Graphics g) {
             TextAt(g,"Local enhancements",21,light,32,272,288,40,true);
             string source=!lib.Has("psx")?"Add a PlayStation disc to build packs.":!lib.Has("n64")?
-                "PlayStation only. Add a cartridge to compare poses.":"PlayStation player   /   Choose the texture source";
+                "Add a cartridge to compare poses and effects.":"PlayStation player   /   Texture and sound source";
             TextAt(g,source,14,text,32,309,483,26);
             Options(g,512,288,348,new[]{"source.auto","source.psx"},new[]{"Best match","Disc only"},"source."+cfg.source);
             Button(g,"pack.all","Build all",880,285,194,41,false,lib.Has("psx"),true);
@@ -495,7 +515,8 @@ namespace OpenMKZero {
             string[] detail={"Up to 4× with protected silhouettes and palette matching.",
                 "3× reconstruction during playback, with scene-cut detection.",
                 "4× oversampling for one-shots. Loops and music stay original."};
-            string[] units={lib.paired?"keys   ·   Disc + cart":"keys   ·   Disc only","movie profiles","cues"};
+            string[] units={lib.paired?"keys   ·   Disc + cart":"keys   ·   Disc only","movie profiles",
+                lib.cart_sounds>0?"cues   ·   "+lib.cart_sounds+" from cart":"cues   ·   Disc only"};
             for(int i=0;i<3;i++) {
                 string k=Kinds[i]; int y=351+i*106, count=lib.Count(k);
                 Box(g,block,new Rectangle(30,y,1044,94));
@@ -513,7 +534,8 @@ namespace OpenMKZero {
         }
         void LabPage(Graphics g) {
             TextAt(g,"Replay checks",21,light,32,278,340,35,true);
-            TextAt(g,"Start each check from boot. Your memory card stays untouched.",14,text,32,313,680,24);
+            TextAt(g,"Run All three packs to build a private comparison. Checks leave your memory card untouched.",14,text,32,313,710,24);
+            Button(g,"compare","Compare",756,287,146,36,false,lib.comparison,true);
             Button(g,"checks","Open reports",914,287,160,36);
             string[] items={"PlayStation","Nintendo 64","GPU readback","All three packs","Test MCP","MCP configuration"};
             string[] hints={"Compare standard and native input","Check title, Temple and movement",

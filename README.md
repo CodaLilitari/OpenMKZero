@@ -1,6 +1,6 @@
 # OpenMKZero
 
-**[Download Preview 1 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.1/OpenMKZero-v0.1.0-preview.1-windows-x64.zip)** · [Release notes and checksums](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.1) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.1/OpenMKZero-v0.1.0-preview.1-source.zip)
+**[Download Preview 2 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.2/OpenMKZero-v0.1.0-preview.2-windows-x64.zip)** · [Release notes and checksums](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.2) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.2/OpenMKZero-v0.1.0-preview.2-source.zip)
 
 OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two independent static recompilations. **Bring your own US disc or cartridge.** The launcher builds the corresponding SDL3 player on your computer. The PlayStation player supports sound and optional visual upgrades. The Nintendo 64 preview is silent.
 
@@ -23,7 +23,7 @@ The launcher keeps files under `%USERPROFILE%\OpenMKZero-work` by default. Set `
 
 ## Optional enhancements
 
-Open **Enhancements**, click **Build all** and switch on the packs you want. **Best match** compares eligible fighter poses if both editions are installed. **Disc only** builds the whole set from PlayStation data. If you install a cartridge later, click **Build all** again. The original images remain unchanged.
+Open **Enhancements**, click **Build all** and switch on the packs you want. **Best match** compares fighter poses and one-shot sounds if both editions are installed. The verified US pair supplies 258 cartridge poses and [24 cartridge cues](docs/sound-sources.md) for the PlayStation player. **Disc only** builds the whole set from PlayStation data. If you install a cartridge later, click **Build all** again. The original images remain unchanged.
 
 | Fighters and scenery | Cinematics | Voices and effects |
 | --- | --- | --- |
@@ -35,6 +35,8 @@ Open **Enhancements**, click **Build all** and switch on the packs you want. **B
 | --- | --- |
 | [![Enabled texture, movie and sound packs](docs/screenshots/enhancements.png)](docs/screenshots/enhancements.png) | [![Input replays, graphics tests and MCP tools](docs/screenshots/test-lab.png)](docs/screenshots/test-lab.png) |
 | [Restored cinematic, 960×720](docs/screenshots/cinema.png) | [Nintendo 64 preview, 320×240](docs/screenshots/n64.png) |
+
+To compare results, go to **Test lab → All three packs → Run**. After the replay, choose **Compare**. Drag the divider across the Temple, fighter poses and cinematic, or listen to matched sound pairs. This private report stays in `checks/enhanced/compare.html`. Run the check again after a pack change.
 
 Read [how the recipes select and process material](docs/enhancements.md) or [set up the local testing MCP](docs/agent.md). No game image, asset pack, generated game code or prebuilt game is distributed.
 

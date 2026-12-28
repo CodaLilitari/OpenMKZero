@@ -38,16 +38,39 @@ namespace OpenMKZero {
                 bmp.Save(Path.Combine(dir,name+".png"),ImageFormat.Png);
             }
         }
+        void ComparePacks(string output,string name) {
+            TestPress("tab.2");
+            TestPress("hd");
+            if(!lib.comparison || !File.Exists(ComparisonPath())) throw new Exception("Missing comparison");
+            using(Bitmap bmp=new Bitmap(W,H))
+            using(Graphics g=Graphics.FromImage(bmp)) PaintAll(g,1);
+            if(!hits.Any(hit=>hit.key=="compare")) throw new Exception("Inactive comparison");
+            File.Copy(ComparisonPath(),Path.Combine(output,name+".html"),true);
+        }
         public void TestUI(string output,string temp,string[] media) {
             if(!IsHandleCreated) CreateHandle();
             Library state=ReadLibrary();
-            if(media.Length==2) {
+            bool compare=media.Length==3 && media[2]=="--compare";
+            if(media.Length==2 || compare) {
                 if(state.psx!="missing" || state.n64!="missing") throw new Exception("Expected a clean test library");
                 Adopt(state,true);
                 View(output,"empty");
                 Install(media[0]); WaitForResult();
+                if(compare) {
+                    TestPress("tab.1"); TestPress("pack.all");
+                    if(lib.paired || lib.cart_sounds!=0 || lib.sounds!=428 || lib.n64!="missing")
+                        throw new Exception("Expected disc-only library");
+                    ComparePacks(output,"disc");
+                    TestPress("tab.0");
+                }
                 TestPress("n64"); Install(media[1]); WaitForResult();
                 TestPress("psx"); TestPress("tab.1"); TestPress("pack.all");
+                if(!lib.paired || lib.cart_sounds!=24 || lib.comparison) throw new Exception("Expected mixed sources");
+                TestPress("source.psx"); TestPress("pack.sounds");
+                if(lib.cart_sounds!=0 || lib.sounds!=428 || !lib.paired) throw new Exception("Disc-only sound pack");
+                TestPress("source.auto"); TestPress("pack.sounds");
+                if(lib.cart_sounds!=24 || lib.sounds!=428) throw new Exception("Rebuild paired sound pack");
+                if(compare) ComparePacks(output,"paired");
                 TestPress("tab.2"); TestPress("config"); TestPress("mcp");
                 if(!File.Exists(Path.Combine(lib.work,"openmkzero.mcp.json"))) throw new Exception("Missing client file");
                 state=ReadLibrary();

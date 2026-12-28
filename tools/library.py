@@ -6,7 +6,7 @@ import os
 
 import packs
 import psx
-from work import MEDIA, ROOT, image
+from work import MEDIA, ROOT, image, sha
 
 VERSION = json.loads((ROOT / "config/release.json").read_bytes())["version"]
 
@@ -44,9 +44,24 @@ def presentation(work, names="", fullscreen=False, edges=False):
     return args, env
 
 
+def pack_fingerprints(work):
+    return {k:sha(work/"assets/packs"/(k+".json")) for k in packs.KINDS}
+
+
+def comparison(work):
+    root = work/"checks/enhanced"
+    path = root/"compare.html"
+    try:
+        state = json.loads((root/"compare.json").read_bytes())
+        return (state["version"] == VERSION and path.resolve() == path and
+                state["packs"] == pack_fingerprints(work) and state["sha256"] == sha(path))
+    except (OSError,ValueError,KeyError,TypeError):
+        return False
+
+
 def status(work):
     import cartridge
-    info = dict(version=VERSION, work=str(work), paired=False)
+    info = dict(version=VERSION, work=str(work), paired=False, cart_sounds=0)
     for key, spec in MEDIA.items():
         valid = False
         state = "missing"
@@ -72,6 +87,9 @@ def status(work):
             if result and key == "textures":
                 meta = json.loads((result[0] / "pack.json").read_bytes())
                 info["paired"] = bool(meta["paired"])
+            if result and key == "sounds":
+                info["cart_sounds"] = result[1].get("cartridge", 0)
         except (ValueError, OSError, KeyError, TypeError):
             info[key] = -1
+    info["comparison"] = all(info[k]>0 for k in packs.KINDS) and comparison(work)
     return info

@@ -1,6 +1,6 @@
 # Picture and sound
 
-Open **Enhancements** in the Windows launcher and choose **Best match** or **Disc only** for textures. **Build all** verifies and reuses good caches. Each **Rebuild** button regenerates just that pack. Turn on the switches you want, return to **Play** and launch the PlayStation build. All enhancements start off. Changes take effect the next time you run the game. The cartridge preview stays independent.
+Open **Enhancements** in the Windows launcher and choose **Best match** or **Disc only** for textures and sound. **Build all** verifies and reuses good caches. Each **Rebuild** button regenerates just that pack. Turn on the switches you want, return to **Play** and launch the PlayStation build. All enhancements start off. Changes take effect the next time you run the game. The cartridge preview stays independent.
 
 [![Three installed packs on the Enhancements page](screenshots/enhancements.png)](screenshots/enhancements.png)
 
@@ -19,7 +19,7 @@ The 4K preset was tested with an RTX 5070 Ti. The [validation runs](verification
 
 ## What the recipes build
 
-The [recipe settings](../recipes/us-v1.json), [offline filtering code](../recipes/filters.c) and [pack builder](../tools/packs.py) use the verified US disc. The N64 cartridge can improve particular fighter poses. It is optional. The launcher never downloads replacement media, model weights or commercial plugins.
+The [recipe settings](../recipes/us-v1.json), [offline filtering code](../recipes/filters.c) and [pack builder](../tools/packs.py) use the verified US disc. The N64 cartridge can supply matching fighter poses and one-shot sounds. It is optional. The launcher never downloads replacement media, model weights or commercial plugins.
 
 **Textures.** The builder reads 4,716 single-part type 5 pose records from the PlayStation banks and tests scenery tile and palette combinations across 12 level sheets. It builds a compressed file with 13,108 candidate keys for this edition. A key includes size, bit depth and every original color word, including transparency information. Some candidates may never appear during play. The GPU uploads a replacement only on a matching key. Unknown or unsupported tiles use the original.
 
@@ -33,6 +33,15 @@ Stage tiles and the shared hero bank are enlarged 4×. Other poses use 2×. The 
 
 **Voices and effects.** WMD metadata gives the recording lengths in 21 LCD banks. There are 487 unique recordings after removing duplicate entries and end padding. The recipe leaves 59 looped cues on the original path. It reconstructs the other 428 with a four-phase, 160-tap Blackman-windowed sinc filter. Peak protection only attenuates when an interpolated value would overflow. The 176,400 Hz intermediate is four times the nominal 44,100 Hz SPU reference. The game still controls pitch and produces a 44,100 Hz stereo mix. Oversampling improves interpolation between samples. It cannot recover lost high-frequency content. Music banks and XA streams are excluded.
 
+**Best match** also compares 34 explicitly mapped cartridge cues with the disc. On the verified US pair it selects 24, retaining 404 from the disc. This uses additional source samples beyond what oversampling alone can provide. The [selection report](sound-sources.md) details the checks on timing, similarity, level and high-frequency energy.
+
+## Compare the results
+
+1. Build the three packs. Choose a graphics driver and scale on **Play**. Use **Test lab → All three packs → Run**. It always compares both states, even when the pack switches are off.
+2. Click **Compare** to open the last verified report in your default browser. The file is self-contained and works offline. Drag across a picture to compare, double-click a detail to zoom or use Home and End on the divider. **Fighter poses** compares two actual uploads to disc originals. With a paired texture pack, both sides get the same 4× filter to isolate the source choice.
+3. Open **Sounds**. Listen to six one-shot pairs from the Temple banks. With a paired sound pack there are three more from later banks. These are controlled mono voice tests. The separate stereo test reports the results for the full Temple replay.
+4. Keep `checks/enhanced/compare.html` private. It embeds pictures and effects from your media. The launcher checks the file and its pack references before opening it. Rerun the test if the installed packs change.
+
 ## Design references
 
 The [OpenMKSF launcher](https://github.com/CodaLilitari/OpenMKSF/tree/859d34d7197b045639b17ed6e5f26eb08f771450/launcher) informed offline setup, source verification and testing. [OpenMKGold's HD packs](https://github.com/CodaLilitari/OpenMKGold/blob/coda/native-game/docs/hd-packs.md) informed the independent switches, local pack generation and playback-time cinematic filtering. Earlier low-resolution cinematic restoration experiments informed the cut and motion checks. This implementation uses the PlayStation clocks, original palette masks and title-specific sound tables.
@@ -43,6 +52,8 @@ The [OpenMKSF launcher](https://github.com/CodaLilitari/OpenMKSF/tree/859d34d719
 python -B tools/openmkzero.py packs all
 python -B tools/openmkzero.py packs textures --source psx
 python -B tools/openmkzero.py packs textures --source auto
+python -B tools/openmkzero.py packs sounds --source psx
+python -B tools/openmkzero.py packs sounds --source auto
 python -B tools/openmkzero.py play --packs textures,sounds -- --res-scale 6 --widescreen
 python -B tools/openmkzero.py play --packs all --edges --fullscreen -- --renderer gpu --gpu-driver direct3d12 --res-scale 9 --widescreen --true-color
 python -B tools/openmkzero.py check-packs --driver both --scale 9

@@ -21,6 +21,7 @@ KIT = "llvm-mingw-20261215-ucrt-x86_64"
 PROJECTS = ("psyq-recomp","r4300-recomp")
 NOTICES = ("LICENSE", "LICENSE-ADDENDUM.md", "NOTICE")
 FORBIDDEN = {".bin",".cue",".chd",".zip",".iso",".z64",".v64",".n64",".ovr",".str",".ram",".mcd",
+             ".txp",".mkz",".htm",
              ".sav",".sra",".ppm",".bmp",".tim",".wav",".mp3",".srm",".dll",".exe",".o",".obj",".pyc"}
 SCREENS = {"launcher.png","enhancements.png","test-lab.png","temple.png","cinema.png","n64.png"}
 
@@ -62,6 +63,9 @@ def collect():
                                                          path.name not in SCREENS))):
                     raise ValueError("Unexpected file in source package: "+name)
                 source[name] = z.read(item)
+                if path.suffix.lower()==".html" and (name!="tools/compare.html" or
+                        len(source[name])>65536 or source[name].count(b"@REPORT@")!=1):
+                    raise ValueError("Only the empty comparison template can be packaged")
     for file in ("tools/package.py","tools/gui.py","tools/psx.py","tools/work.py"):
         if source[file]!=(ROOT/file).read_bytes():
             raise ValueError("Commit the packaging tools before assembling the release")
