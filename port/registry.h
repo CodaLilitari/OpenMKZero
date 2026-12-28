@@ -15,6 +15,7 @@ extern const routine routines[];
 extern const unsigned routine_count;
 
 bool port_native(void);                       // whether the native routines are in use
+bool port_leftover(u32 at);                   // a word where the original leaves something of its registers
 void port_waits(u32 where);                   // a routine is about to wait: a comparison cannot follow it there
 void port_trace(u32 process, u32 function);   // a process has had its turn
 

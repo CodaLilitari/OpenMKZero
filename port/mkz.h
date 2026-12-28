@@ -102,7 +102,7 @@ struct obj {
     ptr<picture> pic;           // 07c
     u16 clut, f82;
     s32 f84;
-    u16 scale_x, scale_y;       // 088: 256 is life size
+    s16 scale_x, scale_y;       // 088: 256 is life size
     u16 flags, f8e;             // 08c: MIRRORED and so on
     s32 f90, f94;
     ptr<s32> file;              // 098: its character's file: animations, then pictures
@@ -170,9 +170,26 @@ struct colours {
     u16 clut;
     s16 kind, users;
 };
+// The same without a picture (the first four corners' fields), and a plain sprite
+struct plain_quad {
+    u8 link[3], length;
+    u8 r0, g0, b0, code; s16 x0, y0;
+    u8 r1, g1, b1, p1; s16 x1, y1;
+    u8 r2, g2, b2, p2; s16 x2, y2;
+    u8 r3, g3, b3, p3; s16 x3, y3;
+};
+struct sprite {
+    u8 link[3], length;
+    u8 r, g, b, code;
+    s16 x, y; u8 u, v; u16 clut;
+    s16 w, h;
+};
 GLOBAL(ptr<frame>, drawing, 0x800d8130);
 TABLE(texture, textures, 0x80129ee8, 1300);
 TABLE(colours, palettes, 0x801288e8, 704);      // an object's palette counts from the 128th
+TABLE(u16, brightness, 0x8012e6a0, 65);         // of what a row of palettes colours: 128 leaves it as it is
+TABLE(matrix, view, 0x800ac178, 1);             // the way the camera looks. Where it stands:
+TABLE(vec, camera, 0x80130334, 1);
 
 inline packet *new_packet(void) {
     packet *p = drawing->next;
@@ -180,7 +197,7 @@ inline packet *new_packet(void) {
     return p;
 }
 // Puts a packet in front of what an entry of an ordering table has already
-inline void link_in(u32 &entry, packet *p) {
+template <class T> inline void link_in(u32 &entry, T *p) {
     u32 word;
     memcpy(&word, p, 4);
     word = (word & 0xff000000) | (entry & 0xffffff);
@@ -236,6 +253,15 @@ struct fast_stack {
     u32 was;
     fast_stack() : was(cpu->r[29]) { U32(0x1f8003fc) = was; cpu->r[29] = 0x1f8003f8; }
     ~fast_stack() { cpu->r[29] = was; }
+};
+
+// Things for some length of time on the original's stack: for what a routine that is not native yet is to fill in
+template <class T> struct on_stack {
+    T *there;
+    on_stack() { cpu->r[29] -= (sizeof(T) + 7) & ~7u; there = (T *)host_of(cpu->r[29]); }
+    ~on_stack() { cpu->r[29] += (sizeof(T) + 7) & ~7u; }
+    operator T *() const { return there; }
+    T *operator->() const { return there; }
 };
 
 // The next word of a script

@@ -342,7 +342,7 @@ static bool agrees(bool loud) {
         if (!memcmp(want, got, PAGE)) continue;
         for (unsigned o = 0; o < PAGE; o += 4) {
             u32 at = 0x80000000u + p * PAGE + o, x, y, w;
-            if (at >= STACK - 0x2000 && at < STACK) continue;
+            if ((at >= STACK - 0x2000 && at < STACK) || port_leftover(at)) continue;
             memcpy(&x, want + o, 4); memcpy(&y, got + o, 4); memcpy(&w, base + p * PAGE + o, 4);
             if (x == y || (x - 0x80000000u < 0x800000u && y - 0x80000000u < 0x800000u && !((x ^ y) & 0x1fffff))) continue;
             char where[60] = "";
@@ -410,7 +410,9 @@ static void choose(const routine &r, const choices &c, u64 seed) {
             owner = p && in_ram(p->me.at) && roll(3) ? p->me.at : guest_of(hero_obj);
             for (u32 i = 0; i < now.argument_count; i++) if (r.arguments[i] == ARG_OBJ && roll(2)) owner = now.arguments[i];
         }
-        if (owner) change(owner + f.at, f.at == 0x78 ? roll(35) : some_number(c), f.size);      // and 35 characters
+        // There are 35 characters, 32 bands of depth and so many walkways.
+        u32 value = f.at == 0x78 ? roll(35) : f.at == 0x5c || f.at == 0xec ? roll(32) : f.at == 0xdc ? roll(S32(0x800d810c) + 1) : some_number(c);
+        if (owner) change(owner + f.at, value, f.size);
     }
     // How far the two are apart decides most of what a fighter does.
     if (hero && roll(3) == 0) {
