@@ -116,7 +116,7 @@ static void set_colour(obj *o, u8 r, u8 g, u8 b) {
 // stays behind as the new one.
 static void new_part(obj *o) {
     obj *part;
-    addr was = r80046f70(self->me->file);
+    addr was = make_part(self->me->file);
     part = self->me;
     self->a8 = guest_of(part);
     part->slot = 0x24;

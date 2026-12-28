@@ -596,6 +596,7 @@ def find(work, route):
     whole = compare(work, [route], quiet=True)
     if whole is None:
         return
+    route = route.partition(":")[0] + f":{turns(work / 'checks/port' / route.replace(':', '-') / 'original.turns')[whole][1] + 3}"
     kernel = {n for n, _, f in definitions().values() if f == "process.cpp"}
     suspects = [n for n in names if n not in kernel]
     while len(suspects) > 1:

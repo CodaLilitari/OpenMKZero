@@ -227,5 +227,13 @@ inline s32 whole(s32 fixed) { return fixed >> 8; }
 void load_image(s32 x, s32 y, s32 w, s32 h, u32 from);          // into video memory
 void clear_image(s32 x, s32 y, s32 w, s32 h);
 
+// The original moves its stack to the scratchpad for some long calculations. Until what it calls is native
+// too, that goes on: some of it reads its own stack before writing there.
+struct fast_stack {
+    u32 was;
+    fast_stack() : was(cpu->r[29]) { U32(0x1f8003fc) = was; cpu->r[29] = 0x1f8003f8; }
+    ~fast_stack() { cpu->r[29] = was; }
+};
+
 // The next word of a script
 inline s32 next_word(proc *p) { return *p->script++; }

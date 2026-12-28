@@ -178,12 +178,15 @@ static bool differs(const routine &r, u32 low, u32 high, const psx_cpu &start, c
 static void compare(psx_cpu *c, psx_func original, unsigned n) {
     const routine &r = routines[n];
     static psx_cpu start, finish, native;
+    static u8 fast[0x400], fast_after[0x400];
     sync_before();
+    memcpy(fast, scratchpad, sizeof fast);
     start = *c;
     next_event = psx_next_event;
     psx_next_event = ~(u64)0;
     if (setjmp(gave_up)) {                                    // it waits, so it cannot be repeated
         put_back();
+        memcpy(scratchpad, fast, sizeof fast);
         *cpu = start;
         psx_next_event = next_event;
         comparing = IDLE;
@@ -204,6 +207,8 @@ static void compare(psx_cpu *c, psx_func original, unsigned n) {
             memcpy(after + p * PAGE, psx_ram + p * PAGE, PAGE);
             memcpy(psx_ram + p * PAGE, before + p * PAGE, PAGE);
         }
+    memcpy(fast_after, scratchpad, sizeof fast);
+    memcpy(scratchpad, fast, sizeof fast);
     *c = start;
     comparing = NATIVE;
     r.call(c);
@@ -217,6 +222,7 @@ static void compare(psx_cpu *c, psx_func original, unsigned n) {
         const u8 *want = changed[p] ? after + p * PAGE : before + p * PAGE;
         if (memcmp(want, psx_ram + p * PAGE, PAGE)) memcpy(psx_ram + p * PAGE, want, PAGE);
     }
+    memcpy(scratchpad, fast_after, sizeof fast);
     *c = finish;
     psx_next_event = next_event;
     comparing = IDLE;
@@ -247,8 +253,10 @@ psx_func port_original(const routine &r) {
 static void enter_trial(psx_cpu *c, psx_func original, u32 entry, unsigned module) {
     if (entry == 0x800389b8u) { trial_sleep((s16)c->r[4]); return; }
     if (entry == 0x800386f8u) trial_over(LEFT, 0);
-    if (transfers(entry)) trial_over(WENT_ON, c->r[5]);
-    const routine *r = native_side ? find(module, entry) : nullptr;
+    if (transfers(entry)) trial_over(WENT_ON, 0);
+    const routine *r = find(module, entry);
+    if (!r) trial_call(entry, c->r[4], c->r[5]);
+    if (!native_side) r = nullptr;
     if (r) r->call(c);
     else original(c);
 }
@@ -280,7 +288,8 @@ void call_address(u32 address, const u32 *arguments, unsigned count) {
     psx_cpu *c = cpu;
     u32 kept[32];
     memcpy(kept, c->r, sizeof kept);
-    u32 room = 4 * (count < 4 ? 4 : count);
+    // On the scratchpad the callee begins where the original's would: what it finds in its frame may matter.
+    u32 room = count <= 4 && c->r[29] == 0x1f8003f8u ? 0 : 4 * (count < 4 ? 4 : count);
     c->r[29] = (c->r[29] - room) & ~7u;
     for (unsigned i = 0; i < count; i++) {
         if (i < 4) c->r[4 + i] = arguments[i];

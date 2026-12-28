@@ -214,8 +214,8 @@ PORT(800389b8) void sleep(s16 frames) {
 }
 
 // Goes on in another function with a fresh stack, and never comes back. The process has pc and sp set.
-PORT(800382b0) void restart(addr *, addr func) {
-    if (trying) trial_over(WENT_ON, func);
+PORT(800382b0) void restart(addr *, addr) {
+    if (trying) trial_over(WENT_ON, 0);
     thread_of(self).again = true;
     to_kernel();
     port_stop(0x800382b0, "a process that had gone on elsewhere came back");

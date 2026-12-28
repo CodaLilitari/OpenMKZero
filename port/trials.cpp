@@ -164,13 +164,18 @@ static struct trial {
 
 static struct run {
     ending how;
-    u32 detail, answer, sleeps, note_count;
+    u32 detail, answer, sleeps, note_count, call_count;
+    struct { u32 entry, a, b; } calls[NOTES];
     u64 notes[NOTES];
     char text[200];
 } runs[2], *running;
 
 static jmp_buf out;
 static u32 unit[2][32];
+
+static void called(u32 entry, u32 x, u32 y) {
+    if (running->call_count < NOTES) running->calls[running->call_count++] = {entry, x, y};
+}
 
 static void note(u64 what) {
     if (running->note_count < NOTES) running->notes[running->note_count++] = what;
@@ -233,6 +238,7 @@ static void waits(uint32_t entry) { if (trying) trial_over(WAITED, entry); }
 static void begin(void) {
     memcpy(psx_ram + (SPARE & 0x1fffff), spare, sizeof spare);
     for (u32 i = 0; i < now.change_count; i++) put(now.changes[i].at, now.changes[i].value, now.changes[i].size);
+    memset(scratchpad, 0, 0x400);                               // some routines read there before they write
     static psx_cpu fresh;
     fresh.r[28] = 0x800d75ac;
     fresh.r[29] = STACK - 0x40;
@@ -251,7 +257,7 @@ static void begin(void) {
 
 static bool one(bool native) {
     running = &runs[native];
-    running->sleeps = running->note_count = 0;
+    running->sleeps = running->note_count = running->call_count = 0;
     running->text[0] = 0;
     begin();
     if (!_setjmp(out)) {
@@ -298,6 +304,7 @@ static bool agrees(bool loud) {
         if (b.text[0]) say("it says: %s", b.text);
     }
     u32 mask = now.r->result == RESULT_BYTE ? 0xff : now.r->result == RESULT_HALF ? 0xffff : 0xffffffff;
+    if (a.answer - 0x80000000u < 0x800000u && b.answer - 0x80000000u < 0x800000u) mask &= 0x1fffff;      // a mirror of RAM
     if (a.how == RETURNED && b.how == RETURNED && now.r->result != RESULT_NONE && ((a.answer ^ b.answer) & mask))
         say("answer: the original %08x, native %08x", a.answer & mask, b.answer & mask);
     for (u32 i = 0; i < (a.note_count > b.note_count ? a.note_count : b.note_count); i++)
@@ -306,6 +313,16 @@ static bool agrees(bool loud) {
                 (unsigned long long)(i < a.note_count ? a.notes[i] : 0), (unsigned long long)(i < b.note_count ? b.notes[i] : 0));
             break;
         }
+    // What else they called, for a look at where they part
+    for (u32 i = 0; loud && !good && i < a.call_count + b.call_count; i++) {
+        bool x = i < a.call_count, y = i < b.call_count;
+        if (x && y && a.calls[i].entry == b.calls[i].entry && a.calls[i].a == b.calls[i].a) continue;
+        for (u32 k = i < 3 ? 0 : i - 3; k < i + 4; k++) {
+            if (k < a.call_count) say("call %u: the original %08x(%x, %x)", k, a.calls[k].entry, a.calls[k].a, a.calls[k].b);
+            if (k < b.call_count) say("call %u: native       %08x(%x, %x)", k, b.calls[k].entry, b.calls[k].a, b.calls[k].b);
+        }
+        break;
+    }
     if (b.how >= STOPPED) return good;
     for (u32 i = 0; i < 31 && now.r->address >= 0x80090e70 && now.r->module == MAIN; i++)
         if (unit[0][i] != unit[1][i]) say("the geometry unit's register %u: the original %08x, native %08x", i, unit[0][i], unit[1][i]);
@@ -361,7 +378,7 @@ static void choose(const routine &r, const choices &c, u64 seed) {
     };
     for (u32 n = c.global_count ? roll(5) : 0; n; n--) {
         const look &g = c.globals[roll(c.global_count)];
-        change(g.at, some_number(c), g.size);
+        change(g.at, g.at == 0x800d76a8 ? roll(12) : some_number(c), g.size);      // there are 12 kinds of level
     }
     // An address that is null now stays null.
     static const u16 addresses[] = {0x33c, 0x340, 0x344, 0x348, 0x350, 0x38c, 0x398, 0x3e0, 0x3e4, 0x3f0,
@@ -380,7 +397,7 @@ static void choose(const routine &r, const choices &c, u64 seed) {
             owner = p && in_ram(p->me.at) && roll(3) ? p->me.at : guest_of(hero_obj);
             for (u32 i = 0; i < now.argument_count; i++) if (r.arguments[i] == ARG_OBJ && roll(2)) owner = now.arguments[i];
         }
-        if (owner) change(owner + f.at, some_number(c), f.size);
+        if (owner) change(owner + f.at, f.at == 0x78 ? roll(35) : some_number(c), f.size);      // and 35 characters
     }
     // How far the two are apart decides most of what a fighter does.
     if (hero && roll(3) == 0) {
@@ -412,6 +429,8 @@ static int level_in(void) {
     trying = false;
     longjmp(trials::out, 1);
 }
+
+void trial_call(u32 entry, u32 a, u32 b) { trials::called(entry, a, b); }
 
 void trial_sleep(s16 frames) {
     trials::note(0x51EE9000000ull | (u16)frames);
