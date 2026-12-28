@@ -119,7 +119,8 @@ struct obj {
     s16 fec, fee;
     s32 ff0;
     ptr<obj> ff4;
-    u16 ff8, ffa;
+    s16 ff8;                    // 0f8: his place in the level's list of foes
+    u16 ffa;
     s16 tint_r, tint_g, tint_b, f102;
     s16 f104, f106;
     picture own;                // 108

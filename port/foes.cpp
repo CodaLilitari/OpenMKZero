@@ -716,7 +716,7 @@ PORT(800163d0) void what_next(void) {
     }
     begin_again();
     first_moves();
-    r8005e98c();
+    see_if_beaten();
     react();
     stand();
     if (!(hero->state & OUT_OF_IT) && faces_hero() == NO) become(turn_and_think);

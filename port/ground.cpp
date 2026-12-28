@@ -30,6 +30,7 @@ PORT(80036934) void bezier_weights(s32 *out) { memcpy(out, bezier, sizeof bezier
 PORT(8003698c) void b_spline_weights(s32 *out) { memcpy(out, b_spline, sizeof b_spline); }
 PORT(800369ec) void curve_weights(s32 *out) { memcpy(out, through, sizeof through); }
 
+PORT(80037cc4) s32 on_line(const s32 *from, const s32 *slope, s32 at) { return ((at - from[1]) * *slope >> 12) + from[0]; }
 PORT(80036a50) void row_by_matrix(const s32 *row, const s32 *m, s32 *out) {
     for (int column = 0; column < 4; column++) {
         s32 sum = 0;
@@ -349,6 +350,7 @@ PORT(80035074) s32 wall_between(obj *a, obj *b) {
 
 // ---- ropes ----------------------------------------------------------------------------------------------------------------
 TRY_WITH(catch_rope, 0, guest_of(&ropes[any(rope_count)]))
+TRY_WHEN(catch_rope, find_process(argument(cpu, 2) + 0x180, 0xffff))
 PORT(80035634) s32 catch_rope(rope *r, obj *o, s32 n, proc *p) {
     if (!r->there) return 0;
     s32 x = o->x >> 8, y = o->y >> 8, was_x = o->was_x >> 8;
@@ -357,8 +359,9 @@ PORT(80035634) s32 catch_rope(rope *r, obj *o, s32 n, proc *p) {
     if (p->action - 0x200u < 0x100 && p->action != 0x202) return 0;
     if (p->action != 0x30a && r->kind & ROPE_NEEDS_A_JUMP) return 0;
     s32 way = (o->x - o->was_x) >> 8, here;
-    if (r->y + r->points[1].y < y) here = r->x + r->points[1].x;
-    else here = ((y - r->y) * find_process(n + 0x180, 0xffff)->f370 >> 17) + r->x;
+    const rope &drawn = drawn_ropes[n];
+    if (drawn.y + drawn.points[1].y < y) here = drawn.x + drawn.points[1].x;
+    else here = ((y - drawn.y) * find_process(n + 0x180, 0xffff)->f370 >> 17) + drawn.x;
     bool near_it = absolute(x - here) < 32, passes = !(r->kind & ROPE_NEEDS_A_JUMP);
     if (!(way >= 0 && (near_it || (passes && here >= was_x && x >= here))) &&
         !(way <= 0 && (near_it || (passes && was_x >= here && here >= x)))) return 0;
@@ -373,7 +376,7 @@ PORT(80035634) s32 catch_rope(rope *r, obj *o, s32 n, proc *p) {
     it->f364 = (o->y >> 8) - 24 - h;
     it->f374 = 4096;
     it->f370 = 0;
-    it->f368 = it->f36c = it->f364 - (r->y + r->points[0].y) + 24 + h;
+    it->f368 = it->f36c = it->f364 - (ropes[n].y + ropes[n].points[0].y) + 24 + h;
     o->x = o->was_x = here << 8;
     o->gravity = o->speed = o->fall = 0;
     o->fec = 0;
@@ -390,8 +393,8 @@ PORT(80034f18) void lose_footing(void) {
     self->action = 0x30a;
     self->a6 = 0;
     own_colours();
-    r8006206c(self->me);
-    r80062244(self->me);
+    drop_load(self->me);
+    drop_form(self->me);
     if (self->state & 0x10) jump(self->me, KEEP, KEEP, 0x7851, 4, 0);
     else {
         set_script(0, 22);
@@ -462,4 +465,26 @@ PORT(80034c64) void light_object(obj *o) {
     memset(o->r, (rest * a.r >> 8) + (part * b.r >> 8), 4);
     memset(o->g, (rest * a.g >> 8) + (part * b.g >> 8), 4);
     memset(o->b, (rest * a.b >> 8) + (part * b.b >> 8), 4);
+}
+
+// ---- what is near -------------------------------------------------------------------------------------------------
+PORT(80047668) s32 is_within(const obj *o, const spot *s) {
+    s32 x = o->x >> 8, y = o->y >> 8, half = s->w >> 1;
+    return x >= s->x - half && x <= s->x + half && y <= s->y && y >= s->y - s->h;
+}
+PORT(8004770c) s32 is_as_high_as(s32 y, const spot *s) { y >>= 8; return y <= s->y && y >= s->y - s->h; }
+TRY_WHEN(room_beside, wall_count <= 200)
+PORT(800477a0) void room_beside(const obj *o, s32 *left, s32 *right) {      // to the nearest walls
+    enum { FAR = 100000 };
+    s32 to_left = FAR, to_right = FAR, x = o->x >> 8, y = o->y >> 8;
+    for (s32 n = 0; n < wall_count; n++) {
+        if (!wall_there[n]) continue;
+        const wall &w = walls[n];
+        if (y > w.y || y < w.y - w.h) continue;
+        s32 off = w.x - x, half = w.w >> 1;
+        if (off > 0) { if (off - half < to_right) to_right = off - half; }
+        else if (absolute(off + half) < to_left) to_left = absolute(off + half);
+    }
+    *left = to_left;
+    *right = to_right;
 }

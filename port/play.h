@@ -27,6 +27,17 @@ TABLE(s16, most_points, 0x800ad200, 10);                        // that count in
 GLOBAL(s32, special_moves, 0x800d830c);                         // the points have taught him
 enum : u16 { IN_MENU = 1, IN_PLAY = 2, NO_CREDIT = 23, BETWEEN = 26, IN_THINGS = 22, IN_DEMO = 25 };      // game_mode
 
+// Of each entry in a level's list of foes: how many are to come, and are there. obj::ff8 says which is his.
+struct standing { s16 left, together, now, wait; };
+TABLE(standing, standings, 0x80130348, 400);
+GLOBAL(ptr<proc>, last_foe, 0x800d8100);
+// Two of them do not just fall: they stand dazed, and the hero's next uppercut takes the head off.
+enum { DAZED = 2, FALLING = 1 };
+GLOBAL(s16, last_scene, 0x800d8282);
+GLOBAL(ptr<proc>, dazed_one, 0x800d7e50);
+GLOBAL(ptr<obj>, his_head, 0x800d7d68);
+inline void play_song(s32 number) { guest<>(0x800a350c, number, 1, 0x800ecb28); }
+
 // The things he carries: a number for each, or -1
 enum thing : s32 { NOTHING_ = -1, POTION = 1, HERBS = 4, HEALER = 12, FIRST_FIRE_ICON = 23, FIRST_FORTRESS_ICON = 29 };
 TABLE(s32, things, 0x800ace28, 10);

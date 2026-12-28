@@ -457,6 +457,10 @@ static int level_in(void) {
 }
 
 u32 any(u32 count) { return count ? trials::roll(count) : 0; }
+bool has_code_of(const char *a) {
+    const psx_overlay *o = psx_overlay_loaded(0x80130ff8);
+    return o && !strcmp(o->name, a);
+}
 
 [[noreturn]] void trial_over(ending how, u32 detail) {
     trials::running->how = how;

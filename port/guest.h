@@ -168,4 +168,5 @@ struct trial_gift {
     trial_gift(const char *routine, u32 n, u32 (*made)(void));
 };
 u32 any(u32 count);
+bool has_code_of(const char *level);                           // that level's own routines are in memory
 #define TRY_WITH(routine, n, ...) static const trial_gift gift_##n##_for_##routine(#routine, n, [] { return (u32)(__VA_ARGS__); });

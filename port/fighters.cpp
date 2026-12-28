@@ -215,7 +215,7 @@ PORT(800454bc) void clear_move(void) {
 }
 
 PORT(80045018) void end_move(obj *o) {
-    if (self->in_air) r8005e680();
+    if (self->in_air) drop_down();
     stop(o);
     clear_move();
     busy = 0;
@@ -225,8 +225,8 @@ PORT(80045018) void end_move(obj *o) {
         self->f3dc = 1;
         become(hero_control);
     }
-    r800617ac();
-    if (!self->health) { r80061dbc(); return; }
+    stand_dazed();
+    if (!self->health) { fall_beaten(); return; }
     become(what_next);
 }
 
@@ -512,7 +512,7 @@ PORT(8003d28c) void whirl(void) {
     play_sound(0x13, 0, my_side());
 }
 PORT(8003d1a0) void in_leap(void) {
-    if (r80060bfc() == NO) {
+    if (is_played() == NO) {
         if (self->f380) guest<>(self->f380);
         return;
     }
@@ -732,7 +732,7 @@ PORT(80045b64) void crouching_punch(void) {
     grunt();
     simple_attack(1, 0x103, 17, 0);
 }
-PORT(800457f4) void uppercut(void) {
+PORT(800457f4) void elbow(void) {
     obj *o = self->me;
     swish();
     grunt();

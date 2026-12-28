@@ -6,7 +6,6 @@ TRY_AS(0x180, 0x18f)
 
 // Each has a process, and a copy that is drawn. One that is a lift goes down with him and up again without,
 // and one or two weights behind the scene go the other way.
-TABLE(rope, drawn_ropes, 0x80108c58, 8);
 enum : u32 { IS_LIFT = 0x8000, PULLED = 0x4000, GOES_DOWN = 0x2000 };       // rope::kind
 struct weights { s32 count, wall, piece, second_wall, second_piece; };
 static const weights &weights_of(const rope &r) { return *(const weights *)r.f18; }

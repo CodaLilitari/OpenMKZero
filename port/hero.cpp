@@ -63,8 +63,8 @@ PORT(80041fd8) void stand_guarded(void) { find_picture_again(13); }
 
 static void die(obj *o) {
     if (self->action != 0x509) {
-        r8006206c(self->me);
-        r80062244(self->me);
+        drop_load(self->me);
+        drop_form(self->me);
         self->action = 0x502;
         stop(o);
         self->a5 = self->script.at;
@@ -654,7 +654,7 @@ PORT(80040150) u16 foe_near_for_throw(void) { return one_stands_near(); }
 GLOBAL(ptr<proc>, thrown, 0x800d80b4);
 
 PORT(80040270) u16 can_throw(obj *o, u16 within) {
-    if (U16(0x800d820c) || r8005cfe4(self, 200) == YES) return NO;
+    if (U16(0x800d820c) || wall_behind(self, 200) == YES) return NO;
     if (self != hero) {
         if (hero->f3d2 != self->f3d2) return NO;
         if (points_apart(self->me, hero->me) < within) { thrown = hero; return YES; }
@@ -680,7 +680,7 @@ PORT(80040270) u16 can_throw(obj *o, u16 within) {
 
 // Some of them are quicker, the more often the harder the game is.
 PORT(800405f8) void counter_throw(proc *p) {
-    if (!(p->state & 0x100) || chance(table<u16>(0x800acc74)[difficulty]) == NO || p->action == 0x610 || r8005cfe4(p, 200) == YES) return;
+    if (!(p->state & 0x100) || chance(table<u16>(0x800acc74)[difficulty]) == NO || p->action == 0x610 || wall_behind(p, 200) == YES) return;
     thrown = hero;
     make_do(AT(start_throw), p);
     sleep(8);
@@ -838,7 +838,7 @@ PORT(80038d64) void chain(link *l) {
     s32 wait;
     for (;;) {
         self->a0 = now->frames;
-        if (r80060bfc() == NO) sleep(4);
+        if (is_played() == NO) sleep(4);
         else {
             self->rate_left = self->a0;
             sleep(3);
@@ -865,7 +865,7 @@ PORT(80038d64) void chain(link *l) {
     }
     sleep(wait);
     start_part(now->after);
-    if (r8005d070(self, 210) == YES) become(r8005d724);
+    if (wall_between_us(self, 210) == YES) become(be_pushed_off);
     play_on(4);
     end_move(self->me);
 }

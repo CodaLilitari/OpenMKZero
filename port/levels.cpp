@@ -118,7 +118,7 @@ static void begin_loading(s32 which, s32 pictures) {
 }
 static void gauges(void) { spawn(ANYBODY, r80078b5c); }
 static void other_company(void) {
-    spawn(0x17, r80058100);
+    spawn(0x17, push_apart);
     spawn(ANYBODY, show_effects);
     difficulty = kept_difficulty;
 }

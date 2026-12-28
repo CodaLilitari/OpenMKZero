@@ -197,7 +197,7 @@ PORT(8004253c) u16 play(obj *o) {
         switch (word) {
         case JUMP: self->script.at = o->file.at + *self->script; break;
         case TURN: turn_round(o); break;
-        case STEP_SIDE: step(o, next_word(self) * 80 / 100, 0); break;
+        case STEP_SIDE: step(o, (s16)next_word(self) * 80 / 100, 0); break;
         case STEP: {
             s32 by = next_word(self);
             step(o, (s16)by * 80 / 100, (by >> 16) * 85 / 100);

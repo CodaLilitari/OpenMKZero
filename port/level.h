@@ -28,7 +28,7 @@ struct mesh {                   // quads that are drawn together
 struct wall { s32 x, y, z, w, h, f14; u32 kind; u8 f1c[0x20]; };                  // a block nobody gets into. y is its foot
 struct platform { s32 x, y, z, count; svec points[16]; s32 f90; u32 kind; s32 f98, f9c[4], camera_y, fb0, slack; };
 struct rope { s32 x, y, z, count; s16 band, there; u32 kind; u8 f18[0x20]; svec points[16]; };
-struct spot { u8 f00[0x3c]; };
+struct spot { s32 x, y, z, w, h; u8 f14[0x3c - 0x14]; };                          // y is its foot
 struct marker { s32 x, y, z, r, g, b; };                                         // the light around it
 struct walkway {                // a curve through points, for levels that turn
     s32 f000, count, x, y, z;
@@ -53,6 +53,7 @@ GLOBAL(s32, floor_count, 0x800d7f78);
 TABLE(u8, floor_there, 0x80128be8, 200);
 GLOBAL(ptr<rope>, ropes, 0x800d7da4);
 GLOBAL(s32, rope_count, 0x800d7e28);
+TABLE(rope, drawn_ropes, 0x80108c58, 8);                                          // as they hang just now
 GLOBAL(ptr<spot>, places, 0x800d7d7c);
 GLOBAL(s32, place_count, 0x800d82e0);
 GLOBAL(ptr<marker>, markers, 0x800d81e0);

@@ -1,9 +1,9 @@
 // The hero and his enemies come into being: where they stand when a level or a stage of it begins, and the
 // list that brings enemies in as he goes on.
 #include "mkz.h"
+#include "play.h"
 #include "level.h"
 
-GLOBAL(s16, keeps_health, 0x800d806a);
 GLOBAL(u16, hero_kind, 0x800d7f48);
 enum { HERO_SLOT = 32, FOE_SLOT = 33, HEALTH = 166 };
 
@@ -98,8 +98,6 @@ PORT(80040ae8) void make_hero(void) {
 enum order { COMES, COMES_HANGING, SET_2, TOGETHER, PAUSE, ONLY_IF = 6, SET_7, SET_8, UNLESS_OPEN, LIST_END = 0xffff };
 enum where { OUT_OF_SIGHT, NEAR, ANYWHERE };
 struct entry { s32 order, x, y, z, chr, count, where; };
-struct standing { s16 left, together, now, wait; };             // of each entry: how many are to come, and are there
-TABLE(standing, standings, 0x80130348, 400);
 GLOBAL(s16, most_foes, 0x800d7830);
 GLOBAL(s32, one_hangs, 0x800d7b24);
 GLOBAL(s32, next_x, 0x800d7b80);
