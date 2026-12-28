@@ -1,7 +1,6 @@
 // The picture as a whole: starting it, the two halves it is drawn in, and what is behind everything.
 #include "mkz.h"
 
-TABLE(frame, frames, 0x801093b0, 2);
 GLOBAL(plain_quad, upper, 0x800d8368);
 GLOBAL(plain_quad, lower, 0x800d838c);
 enum { WIDTH = 320, HEIGHT = 240 };

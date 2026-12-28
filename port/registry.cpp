@@ -343,11 +343,20 @@ static u64 checksum(u32 from, u32 to, u64 h) {
     return h;
 }
 
+// The second to fourth corner of a shaded quad keep an unused byte beside their colour. It comes from the
+// level's file, or, for a quad that a process has built on its stack, from whatever lay there.
+static void clear_unused_colours(void) {
+    for (frame *f = frames; f < frames + 2; f++)
+        for (packet *q = (packet *)f->packets; (u8 *)(q + 1) <= (u8 *)&f->next; q++)
+            if ((q->code & 0xfc) == 0x3c) q->p1 = q->p2 = q->p3 = 0;
+}
+
 // Two versions of the game are in step if their memory agrees, apart from what only the original uses:
 // each process's saved registers and stack, the scheduler's own, and the main program's stack.
 static u64 memory_checksum(void) {
     enum { PROCESSES = 0xF9428, SIZE = 0x420, COUNT = 60 };
     u32 kept[LEFTOVERS];
+    clear_unused_colours();
     for (int i = 0; i < LEFTOVERS; i++) { memcpy(&kept[i], host_of(leftovers[i]), 4); memset(host_of(leftovers[i]), 0, 4); }
     u64 h = checksum(0x10000, PROCESSES, 1);
     for (unsigned i = 0; i < COUNT; i++) {

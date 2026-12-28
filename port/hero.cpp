@@ -409,14 +409,8 @@ static state climb(s32 by, u16 button, u32 pictures, u16 *turned) {
             if (!*turned && b & TURN_BUTTON) return OTHER;
         }
     }
-    if (button == UP) {
-        if (n == 4) return DONE;
-        for (n = 4 - n - 1; n > 0; n--) play(self->me);
-        sleep(1);
-        return DONE;
-    }
     if (n == 4) return DONE;
-    for (n = 4 - n; n > 0; n--) picture_below(pictures);
+    for (n = 4 - n; n > 0; n--) { if (button == UP) play(self->me); else picture_below(pictures); }
     sleep(1);
     return DONE;
 }

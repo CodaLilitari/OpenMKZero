@@ -2,6 +2,7 @@
 // geometry unit, packets for the picture. Written from what they are documented to do, and tried
 // against the game's own copies (tools/port.py try library).
 #include "mkz.h"
+#include <math.h>
 
 // ---- angles: 4096 to the circle, and 4096 is 1 ----------------------------------------------------------
 // The matrices take sines from a quarter of the circle. The other quarters read it from the far end, one
@@ -61,6 +62,12 @@ PORT(8009ab98) matrix *RotMatrixZ(s32 angle, matrix *m) {                     //
     return m;
 }
 
+// The exact ones: the nearest 4096th. (No angle comes closer than 0.0005 to lying between two.)
+static s32 nearest(double v) { return v < 0 ? -(s32)(-v * 4096 + 0.5) : (s32)(v * 4096 + 0.5); }
+static double turn_of(s32 angle) { return (angle & 4095) * (3.14159265358979323846 / 2048); }
+PORT(80099754) s32 rsin(s32 angle) { return nearest(sin(turn_of(angle))); }
+PORT(80099820) s32 rcos(s32 angle) { return nearest(cos(turn_of(angle))); }
+
 // The compact ones take less room and are less exact. The camera's glide and the game's own arctangent
 // (geometry.cpp) go by them, so their answers are kept as measured: straight pieces for the sine ...
 PORT(80099a6c) s32 csin(s32 angle) {
@@ -101,9 +108,16 @@ PORT(80099cc4) s32 catan(s32 a) {
 // A square root from the number's top 8 bits
 static s32 leading(u32 v) { return v ? __builtin_clz(v) : 32; }
 
-LIMITS(80099e28, 0: 0..0x7ffffffe)
+// The square of something very far away runs over and comes out negative. The disc's copy then reads the sines
+// that lie in front of its roots, and the game goes by what it finds: a floor beyond the level may count as near.
+static s32 root_of_negative(s32 a) {
+    s32 shift = leading(~a) & ~1, place = shift < 24 ? a >> (24 - shift) : a * (1 << (shift - 24));
+    return rsin(place + 1006) << ((31 - shift) / 2) >> 12;
+}
+
 PORT(80099e28) s32 SquareRoot0(s32 a) {
-    if (a <= 0) return 0;
+    if (a == 0 || a == -1) return 0;
+    if (a < 0) return root_of_negative(a);
     s32 shift = leading(a) & ~1, top = (u32)a << shift >> 24;
     return (s32)(__builtin_sqrt(top / 64.0) * 4096) << ((31 - shift) / 2) >> 12;
 }

@@ -185,6 +185,7 @@ struct sprite {
     s16 w, h;
 };
 GLOBAL(ptr<frame>, drawing, 0x800d8130);
+TABLE(frame, frames, 0x801093b0, 2);
 TABLE(texture, textures, 0x80129ee8, 1300);
 TABLE(colours, palettes, 0x801288e8, 704);      // an object's palette counts from the 128th
 TABLE(u16, brightness, 0x8012e6a0, 65);         // of what a row of palettes colours: 128 leaves it as it is
