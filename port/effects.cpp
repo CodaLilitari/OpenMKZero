@@ -369,6 +369,22 @@ static void fly_as_limb(s32 place, s32 w, s32 h, bool either_way, s32 least_rise
 }
 PORT(8007bfcc) void fly_as_limb_1(void) { fly_as_limb(0xf84, 28, 32, true, 0x30000); }
 PORT(8007b684) void fly_as_limb_2(void) { fly_as_limb(0xf7c, 32, 34, false, 0x40000); }
+void fly_apart(obj *o, s32 ground, s32 rise) {
+    enum { ASIDE = 0x1400 };
+    s32 both = top_edge(o);
+    both += bottom_edge(o);
+    s32 half = both >> 1;
+    self->a0 = rise;
+    self->a9 = half + (both >> 2);
+    S32(0x800d7da0) = ground;
+    for (addr limb : each(AT(fly_as_limb_2), AT(fly_as_limb_1))) {
+        for (s32 aside : each(-ASIDE, ASIDE)) { self->a8 = o->x + aside; spawn_at(ANYBODY, limb); }
+        if (limb == AT(fly_as_limb_2)) self->a9 -= half;
+    }
+    self->a8 = o->x;
+    self->a9 = top_edge(o);
+    spawn(ANYBODY, fly_as_bit);
+}
 
 // ---- bursts: the pictures of explosions, out of the level's own file ----------------------------------------------------------
 static bool has_a_slot(void) { return (u16)self->me->slot < 1300; }
@@ -926,8 +942,9 @@ PORT(8007cf1c) void ice_on_floor(void) {                          // before self
     play(o); sleep(8);
     play(o); sleep(8);
     play(o);
+    bool melts = false;
     for (s32 n = 0; n < LONG;) {
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 4 && !melts; i++) {
             proc *p = find_process(2 + i, 0xffff);
             if (!p || p->action == SLIPS || p->action == REELS || p->action == FROZEN || p->action == DEAD || p->in_air) continue;
             if (p->me->chr == WATER_GOD || p->me->y != o->y - 0xd800 || absolute(o->x - p->me->x) >= WIDE) continue;
@@ -943,8 +960,10 @@ PORT(8007cf1c) void ice_on_floor(void) {                          // before self
                 flames->f380 = 8;
                 flames->f388 = -0x3c00;
                 flames->f384 = self.at;
+                melts = true;
             }
         }
+        if (melts) break;
         sleep(2);
         if (he && he->action != SLIPS) break;
         n++;
@@ -991,6 +1010,7 @@ PORT(8006f91c) void make_shot_here(u16 chr, s32 picture, s32 height, s16 w, s16 
     place_here(self->me);
     make_shot(chr, picture, height, w, h, slot, colours);
 }
+LIMITS(80075c6c, 1: 0..20)
 PORT(80075c6c) u16 hits_with(obj *o, u16 blow) { return strike(blow_of(o, blow), 0); }
 PORT(8006f980) void bob(s32 *speed, s32 y, s32 frames_) {       // up and down around y
     obj *o = self->me;
@@ -1058,4 +1078,19 @@ PORT(8007aa08) void dim(plain_quad *q, s32 part) {              // to so many 12
         u8 &v = ((u8 *)q)[4 + 8 * n + rgb];
         v = v * part / 128;
     }
+}
+
+// For some levels, a process: a0 how often an object (a1) shows two other palettes, one after the other, from the level's file
+void flash_in(s32 one_colour, s32 other_colour) {
+    s32 times = self->a0;
+    obj *o = at_address<obj>(self->a1);
+    s16 one = share_palette(U32(OWN) + one_colour, 256, 0), other = share_palette(U32(OWN) + other_colour, 256, 0), was = o->palette;
+    auto wear = [o](s16 palette) { o->palette = palette; const colours &c = palettes[128 + palette]; o->clut = c.clut; sleep(2); };
+    for (s32 n = 0; n < times; n++) { wear(one - 128); wear(was); wear(other - 128); }
+    drop_palette(one);
+    drop_palette(other);
+    o->palette = was;
+    const colours &c = palettes[128 + was];
+    o->clut = c.clut;
+    leave();
 }

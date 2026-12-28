@@ -6,7 +6,6 @@
 TRY_AS(2, 3)
 
 enum { HIS_LIGHT = 0x2e66c, TALL = 126, THROWS = 0x21, ARM = 0x40 };        // proc::action, obj::tag
-GLOBAL(s16, amulet_taken, 0x800d7ad6);
 static bool is_he(void) { return self->me->chr == SHINNOK && has_file(0x800d7fe8); }
 static s32 far_from(const obj *o) { return absolute(o->x - hero->me->x) >> 8; }
 
@@ -377,7 +376,7 @@ PORT(80071a9c) void wait_frozen(void) {
     kill_all(MUSIC_OF_FIGHT, 0xffff);
     eye_distance = 512;
     reaching = REACHES;
-    S16(0x800d7a94) = 0;
+    scene_has_camera = 0;
     eye.limited = 0;
     hero->f3dc = 0x16;
     send(hero, AT(hero_control));

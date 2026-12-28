@@ -104,7 +104,7 @@ static void burns_there(proc *p, s32 longer) {                  // the ice melts
     flames->f384 = guest_of(p);
     flames->f388 = -0x3c00;
 }
-static void may_nothing(const obj *who) { (guest_of(who) == hero_obj.at ? hero_may : foe_may).at = 0x800acb80; }
+static void may_nothing(const obj *who) { (guest_of(who) == hero_obj.at ? hero_may : foe_may).at = NOTHING; }
 
 static u16 strike_hero(const blow *b, u16 how) {
     enum { LEAPS = 0x302, ON_EDGE = 0x30d, ON_EDGE_TOO = 0x30f };

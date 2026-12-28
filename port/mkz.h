@@ -127,9 +127,12 @@ struct obj {
 };
 static_assert(sizeof(obj) == 0x118 && offsetof(obj, x) == 0x2c && offsetof(obj, look) == 0x64 &&
               offsetof(obj, pic) == 0x7c && offsetof(obj, file) == 0x98 && offsetof(obj, own) == 0x108, "obj");
+inline s16 &tilt(obj *o) { return ((s16 *)(s32 *)&o->turn_z)[1]; }
 
 enum { MIRRORED = 0x10, UPSIDE_DOWN = 0x20 };                  // obj::flags
-enum { HIDDEN = 0x20 };                                        // obj::look
+enum look : u32 {                                              // obj::look
+    ON_SCREEN = 1, SHOWN = 2, HAS_SHADOW = 0x10, HIDDEN = 0x20, CUT = 0x40, GLASS = 0x400, SHOWN_ANYWHERE = 0x1000, SEE_THROUGH = 0x2000
+};
 
 // ---- the picture ----------------------------------------------------------------------------------------
 // A packet for the graphics unit: a quad with a picture and a colour for each corner. Shorter ones use the
@@ -178,6 +181,10 @@ struct plain_quad {
     u8 r1, g1, b1, p1; s16 x1, y1;
     u8 r2, g2, b2, p2; s16 x2, y2;
     u8 r3, g3, b3, p3; s16 x3, y3;
+};
+struct flat_quad {              // and in one colour
+    u8 link[3], length;
+    u8 r, g, b, code; s16 x0, y0, x1, y1, x2, y2, x3, y3;
 };
 struct sprite {
     u8 link[3], length;

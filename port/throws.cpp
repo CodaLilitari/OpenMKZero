@@ -9,7 +9,7 @@ enum { HOLDS = 0x504, IS_THROWN = 0x304, OF_HERO = 38 };
 PORT(80078a38) void send_foe(u16 how, addr func) {
     if (how == 1) not_pushed = 64;
     stop(self->foe_obj);
-    set_may(self->foe_obj, 0x800acb80);
+    set_may(self->foe_obj, NOTHING);
     proc *he = self->foe;
     he->action = 0;
     he->f3be |= 4;
@@ -306,7 +306,7 @@ PORT(800729e8) void begin_special(obj *o) {
     o->look |= 4;
     go_in_front();
     self->f3be |= 0x10;
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
 }
 PORT(80072b14) void land_and_end(void) { land(); end_move(self->me); }
 PORT(80072a54) void drop_and_end(void) {

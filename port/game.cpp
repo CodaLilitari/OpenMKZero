@@ -191,7 +191,7 @@ PORT(800335b0) void show_both(void) {
     proc *other = find_process(2, 0xffff);
     if (!other) other = find_process(3, 0xffff);
     eye.limited = 1;
-    S16(0x800d7a94) = 1;
+    scene_has_camera = 1;
     auto left_one = [&] { return hero->me->x < other->me->x ? (s32)hero->me->x : (s32)other->me->x; };
     s32 x = left_one() + absolute(hero->me->x - other->me->x) / 2;
     bool first = true;                                          // until it has to come nearer
@@ -213,7 +213,7 @@ PORT(800335b0) void show_both(void) {
         sleep(1);
     } while (other->health);
     eye_distance = least;
-    S16(0x800d7a94) = 0;
+    scene_has_camera = 0;
     eye.limited = 0;
     leave();
 }

@@ -1,8 +1,7 @@
 // How the hero comes to a bad end: a long fall, and what stands below.
 #include "level.h"
-#include "play.h"
+#include "effects.h"
 
-enum : u32 { NOTHING = 0x800acb80 };                            // for hero_may
 enum { KEEPS_AWAY = -1 };
 
 // Only between these two sides, as long as he falls
@@ -113,7 +112,7 @@ PORT(800525b8) void be_crushed(void) {
     while (meshes[hero->a9].place.t[1] != hero->a8) sleep(1);
     s16 palette = share_palette(0x800bd600, 256, 0);
     hero_obj->palette = palette - 128;
-    hero_obj->look &= ~0x10;
+    hero_obj->look &= ~HAS_SHADOW;
     hero_obj->y = hero->a8 << 8;
     if (palette >= 0) {
         u32 file = U32(WEAPONS);
@@ -135,25 +134,8 @@ PORT(800570b0) void be_cut_to_pieces(void) {
     stop(self->me);
     play_sound(0x1a, 0, my_side());
     sleep(12);
-    hero_obj->look = (hero_obj->look & ~0x10) | HIDDEN;
-    s32 both = top_edge(hero_obj);
-    both += bottom_edge(hero_obj);
-    s32 half = both >> 1;
-    self->a0 = 0;
-    self->a9 = half + (both >> 2);
-    S32(0x800d7da0) = hero->ground;
-    self->a8 = hero_obj->x - 0x1400;
-    spawn(ANYBODY, fly_as_limb_2);
-    self->a8 = hero_obj->x + 0x1400;
-    spawn(ANYBODY, fly_as_limb_2);
-    self->a9 -= half;
-    self->a8 = hero_obj->x - 0x1400;
-    spawn(ANYBODY, fly_as_limb_1);
-    self->a8 = hero_obj->x + 0x1400;
-    spawn(ANYBODY, fly_as_limb_1);
-    self->a8 = hero_obj->x;
-    self->a9 = top_edge(hero_obj);
-    spawn(ANYBODY, fly_as_bit);
+    hero_obj->look = (hero_obj->look & ~HAS_SHADOW) | HIDDEN;
+    fly_apart(hero_obj, hero->ground);
     sleep(60);
     lose_life();
 }
@@ -232,4 +214,30 @@ PORT(80057d80) void wait_for_victory(void) {                    // a process: un
     sleep(300);
     next_level();
     leave();
+}
+
+// Each level counts for itself how long he has been falling at a place that kills. Whether it is over now.
+// Below -1: he looked down before, and falls at once.
+bool falls_to_his_death(s32 place, s32 &last, s16 &times, s16 long_enough) {
+    if (!last) last = now - 4;
+    if (hero->on_rope || !hero->in_air || hero->func == AT(fall_to_death)) return false;
+    if (place >= -1 && times < long_enough) {
+        times = now - last < 3 ? times + 1 : 0;
+        last = now;
+        return false;
+    }
+    hero_obj->speed = 0;
+    hero->a8 = place < -1 ? -1 : place;
+    hero->func = AT(fall_to_death);
+    send(hero, AT(fall_to_death));
+    times = 0;
+    last = now - 4;
+    return true;
+}
+void falls_sooner(s32 place, u16 &last, s16 &times) {           // in the levels of the last games written: with a shorter clock
+    enum { LONG_ENOUGH = 11 };
+    if (!last) last = now - 4;
+    s32 when = last;
+    falls_to_his_death(place, when, times, LONG_ENOUGH);
+    last = when;
 }

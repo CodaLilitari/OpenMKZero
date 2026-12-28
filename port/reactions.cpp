@@ -5,7 +5,6 @@
 
 TRY_AS(1, 3)
 
-enum : u32 { NOTHING = 0x800acb80 };                            // for hero_may
 enum { IS_HEAVY = 0x200 };                                      // proc::state
 
 PORT(80060bfc) u16 is_played(void) { return self->f3be & 1 ? YES : NO; }

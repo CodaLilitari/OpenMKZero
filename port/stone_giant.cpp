@@ -209,7 +209,7 @@ PORT(80089384) void be_flung_down(void) {                      // a8: out of his
 }
 static void take_him(void) {
     bool left_ = to_the_left();
-    set_may(hero_obj, 0x800acb80);
+    set_may(hero_obj, NOTHING);
     busy = 1;
     sound_from_giant(0xac, 6);
     hero_obj->off_y = left_ ? -10 : 5;
@@ -596,7 +596,7 @@ PORT(8008b244) void giant_falls(void) {
     r800a3c08(1);
     play_song(0x21e);
     hero_waits = 1;
-    set_may(hero_obj, 0x800acb80);
+    set_may(hero_obj, NOTHING);
     giant->action = REELS;
     busy = 1;
     s32 times = 2, n;

@@ -385,7 +385,7 @@ def start(work, binary, route, folder, *options, frames=None):
     cmd = [*psx.player_args(work, binary, boot, disc), "--frames", str(frames), "--input", str(script), "--waits", "1000000",
            "--instant-cd", "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu", "--option", "services=native", "--option", "clock=still",
            "--report", str(folder / "report.txt"), "--frame", str(folder / "last.ppm")]
-    for item in [*options, *(f"{k}={v}" for k, v in header.items() if k in ("level", "movies", "health"))]:
+    for item in [*options, *(f"{k}={v}" for k, v in header.items() if k in ("level", "movies", "health", "change"))]:
         cmd += ["--option", item]
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
 
@@ -445,7 +445,7 @@ def images(work, routes, first, step, count):
         print(route, len(list(folder.glob(name + "-*.ram"))), "images")
 
 
-def wander(name, level, frames, seed, first=700):
+def wander(name, level, frames, seed, change=None, first=700):
     """A route through a level: he goes on to the right most of the time, and does everything he can."""
     import random
     chance = random.Random(f"{name} {level} {seed}")
@@ -493,6 +493,8 @@ def wander(name, level, frames, seed, first=700):
             at += chance.randint(10, 60)
     path = ROOT / "checks/routes" / (name + ".txt")
     header = f"# US PlayStation, a walk at random through level {level} (tools/port.py wander, seed {seed}).\n# frames: {frames}\n# level: {level}\n# movies: off\n# health: keep\n"
+    if change:
+        header += f"# change: {change}\n"
     path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
     print(path.name, len(lines), "lines")
 
@@ -697,6 +699,7 @@ def main():
     q.add_argument("--level", required=True, help="and the stage: 3/2")
     q.add_argument("--frames", type=int, default=9000)
     q.add_argument("--seed", type=int, default=1)
+    q.add_argument("--change", help="where the hero stands from some frame on, and other things: see port/registry.cpp")
     q = c.add_parser("try")
     q.add_argument("files", nargs="?", help="port/ files without .cpp, comma separated")
     q.add_argument("--only")
@@ -715,7 +718,7 @@ def main():
         coverage(a.list)
         return 0
     if a.command == "wander":
-        wander(a.name, a.level, a.frames, a.seed)
+        wander(a.name, a.level, a.frames, a.seed, a.change)
         return 0
     work = workspace(a.work)
     if a.command == "table":

@@ -1,8 +1,9 @@
 // Where one can walk, hang and fall: floors, walls, ropes and the curved walkways of the levels that turn.
+#include "play.h"
 #include "mkz.h"
 #include "level.h"
 
-enum may : u32 { NOTHING = 0x800acb80, JUMPING = 0x800acbf8 };
+
 enum { KEEP = 13, NO_FLOOR = 0x7fbc00 };
 enum kind : u32 {                                               // platform::kind, wall::kind and so on
     LANDING = 0x300, DEEP = 0x100, WIDE = 0x200, POST = 0x300, // how it draws one who falls towards it
@@ -389,7 +390,7 @@ PORT(80035634) s32 catch_rope(rope *r, obj *o, s32 n, proc *p) {
 // ---- all of it, for one fighter ----------------------------------------------------------------------------------------------------
 PORT(80034f18) void lose_footing(void) {
     set_may(self->me, NOTHING);
-    set_may(self->me, JUMPING);
+    set_may(self->me, MAY_JUMPING);
     self->action = 0x30a;
     self->a6 = 0;
     own_colours();

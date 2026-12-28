@@ -35,6 +35,13 @@ struct standing { s16 left, together, now, wait; };
 TABLE(standing, standings, 0x80130348, 400);
 GLOBAL(ptr<proc>, last_foe, 0x800d8100);
 GLOBAL(u16, reaching, 0x800d7fa8);
+GLOBAL(s16, amulet_taken, 0x800d7ad6);
+GLOBAL(u32, sound_mark, 0x800d8268);
+GLOBAL(u8, foes_rest, 0x800d812a);              // they only stand there
+GLOBAL(s32, turns_asked, 0x800d7684);                          // how often the turn button went down
+// Lists for hero_may
+enum may : u32 { NOTHING = 0x800acb80, IN_LEAP = 0x800acb98, MAY_HANGING = 0x800acbb0, MAY_CROUCHED = 0x800acbc8, MAY_STANDING = 0x800acbe0,
+    MAY_JUMPING = 0x800acbf8 };
 GLOBAL(s32, now, 0x800d8284);                                  // a clock of ticks
 GLOBAL(ptr<proc>, thrown, 0x800d80b4);                         // whom somebody takes hold of
 // Two of them do not just fall: they stand dazed, and the hero's next uppercut takes the head off.
@@ -43,6 +50,7 @@ GLOBAL(s16, last_scene, 0x800d8282);
 GLOBAL(ptr<proc>, dazed_one, 0x800d7e50);
 GLOBAL(ptr<obj>, his_head, 0x800d7d68);
 inline void play_song(s32 number) { guest<>(0x800a350c, number, 1, 0x800ecb28); }
+inline void begin_song(s32 number) { S32(0x800ecb28) = 256; U8(0x800ecb33) = 1; play_song(number); }
 
 struct request {                // what the sound driver is asked for, beside the number
     s32 which;                  // 11: all three

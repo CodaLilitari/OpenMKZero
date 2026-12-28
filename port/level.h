@@ -69,6 +69,7 @@ inline bool is_in(const spot &s, s32 x, s32 y) {                // whole dots
 }
 inline bool is_in(const spot &s, const obj *o) { return is_in(s, o->x >> 8, o->y >> 8); }
 struct piece_door { s16 piece, like, wall; };                   // a mesh that moves like another one, and the wall that goes with it
+GLOBAL(s16, opened_doors, 0x800d7e0c);                          // of the Temple and the Prison, a bit each
 inline s32 last_place(s32 piece) { return meshes[piece].frame_count - 1; }
 
 // Things that lie about: see finds.cpp
@@ -96,3 +97,17 @@ void nothing_placed(void);                                      // none of the f
 void everything_there(void);                                    // all walls and floors, and the moving pictures
 void keep_pieces_moving(void);
 void enemies_from(u32 list);
+bool falls_to_his_death(s32 place, s32 &last, s16 &times, s16 long_enough = 21);         // falls.cpp
+void falls_sooner(s32 place, u16 &last, s16 &times);
+void watch_places_with(u32 functions, void (*each_time)(void) = nullptr);                          // scenery.cpp: the lowest bit of a place's kind says which
+
+// For scenes
+GLOBAL(s16, scene_has_camera, 0x800d7a94);
+inline void put_view(s32 x, s32 y) {                            // the camera there. What it keeps to may count or not
+    eye.left = eye.right = eye.x = x;
+    eye.top = eye.bottom = eye.y = y;
+}
+inline void hold_view(s32 x, s32 y) { eye.limited = eye.f34 = 1; put_view(x, y); }             // and nowhere else
+bool stands_or_walks(void);                                     // hero.cpp
+void stop_hero(void);
+void hero_plays(s32 script, u16 rate);                          // of his own file, whatever he does

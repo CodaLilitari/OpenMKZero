@@ -17,7 +17,7 @@ struct cloud {
     s32 palette;                // counted from 0
     ptr<s32> pictures;          // 10: how many, and their numbers
     s32 f14;
-    s16 speed_x, speed_y, speed_z, f1e;
+    s16 speed_x, speed_y, speed_z, ground;       // for grains that bounce there
     s16 pull_x, pull_y, pull_z, f26;
     s16 wild_x, wild_y, wild_z, f2e;    // negative: anything up to the pull
     s32 time;                   // 30: how long it goes on
@@ -34,3 +34,4 @@ struct cloud {
 };
 static_assert(sizeof(grain) == 0x2c && offsetof(cloud, time) == 0x30 && offsetof(cloud, phases) == 0x58 &&
               offsetof(cloud, size) == 0x6a && offsetof(cloud, is_over) == 0x74, "cloud");
+void blow_grain(grain *g, const cloud *c);

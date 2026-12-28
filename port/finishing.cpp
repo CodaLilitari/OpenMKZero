@@ -112,9 +112,9 @@ PORT(800612a8) void begin_drop(grain *g, const cloud *c) {
 }
 PORT(80061320) void move_drop(grain *g, const cloud *c) {
     fly_grain(g);
-    if (c->f1e - c->y < g->y >> 3) {
+    if (c->ground - c->y < g->y >> 3) {
         g->speed_y = -(g->speed_y >> 1);
-        g->y = (c->f1e - c->y) * 8;
+        g->y = (c->ground - c->y) * 8;
     }
 }
 PORT(800613a8) void spray(void) {                               // a process: whose object has lost its head
@@ -154,7 +154,7 @@ PORT(80061484) void fall_headless(void) {
     drops->z = 0;
     drops->chance = 10;
     drops->time = MOST;
-    drops->f1e = o->y >> 8;
+    drops->ground = o->y >> 8;
     self->a0 = FOUNTAIN;
     spawn(ANYBODY, run_cloud);
     sleep(2);

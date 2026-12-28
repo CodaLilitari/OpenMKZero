@@ -6,7 +6,6 @@
 TRY_AS(1, 1)
 
 TABLE(piece_door, doors, 0x80135a20, 4);
-GLOBAL(s16, opened_doors, 0x800d7e0c);                          // a bit each
 GLOBAL(s16, lowest_view, 0x80135a48);                           // for the first scene. 0: none
 GLOBAL(s16, was_up_there, 0x80135a4c);
 enum { SCORPIONS_DOOR = 3, BEHIND_IT = -0x177000 };             // x
@@ -32,8 +31,6 @@ PORT(temple, 80131024) void make_room_for_head(void) {          // a wall stands
 PORT(temple, 801310c0) void no_wall_there(void) { wall_there[5] = 0; }
 
 // ---- doors ----------------------------------------------------------------------------------------------------------------
-static bool stands_or_walks(void) { u16 a = hero->action; return a == 0x303 || a == 0x305 || a == 0x307 || a == 0x30e; }
-static void stop_hero(void) { hero_waits = 1; hero->f3dc = 0; send(hero, AT(hero_control)); }
 enum { DOOR_MOVES = 10 };                                       // which sound: to stop it
 static void door_sound(const piece_door &d) { play_sound(0x3c, DOOR_MOVES, side_of_place(meshes[d.piece].place.t[0])); }
 static void open_door(const piece_door &d) {
@@ -42,11 +39,6 @@ static void open_door(const piece_door &d) {
     wall_there[d.wall] = 0;
 }
 static void leave_open(const piece_door &d) { move_piece_back_like(d.piece, d.like); wall_there[d.wall] = 0; }
-static void hero_plays(s32 n, u16 rate) {                       // a script of his own file, whatever he does
-    hero->rate = rate;
-    hero->rate_left = 1;
-    hero->script.at = U32(WEAPONS) + table<u32>(U32(WEAPONS))[n];
-}
 static proc *scorpion(void) {
     for (int n = 2; n < 4; n++) if (proc *p = find_process(n, 0xffff)) if (p->me->chr == SCORPION) return p;
     return nullptr;
@@ -211,7 +203,7 @@ PORT(temple, 80131bc8) void comrade_leaves(void) {
 NOT_TRIED(temple, 80131f5c, it is a scene)
 PORT(temple, 80131f5c) void leap_in(void) {
     enum : u32 { DUST = 0x801359a0 };
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
     self->action = 0x308;
     self->a6 = AT(in_leap);
     self->a9 = 5;
@@ -271,7 +263,7 @@ PORT(temple, 80132170) void watch_beam(void) {
 NOT_TRIED(temple, 801323a4, the player ends it)
 PORT(temple, 801323a4) void hang_on_beam(void) {
     enum { RIGHT = 0x2000, ON_BEAM = 0x30d, SPLASH = 0x800be99c };
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
     busy = 1;
     floor_there[1] = 1;
     self->action = 0x304;
@@ -310,7 +302,7 @@ PORT(temple, 801323a4) void hang_on_beam(void) {
         sound(0x2c);
         s32 script = hero_obj->flags & MIRRORED ? 27 : 26;
         hero->action = 0x308;
-        hero_obj->look &= ~0x10;
+        hero_obj->look &= ~HAS_SHADOW;
         spawn(ANYBODY, raft_sways);
         hero->a6 = AT(in_leap);
         hero->a9 = 5;
@@ -320,7 +312,7 @@ PORT(temple, 801323a4) void hang_on_beam(void) {
         sound(0x2c);
         set_speed(hero_obj, 0x39999);
         jump(hero_obj, 13, -0xb47ae, 0x7851, 2, -1);
-        hero_obj->look |= 0x10;
+        hero_obj->look |= HAS_SHADOW;
         sound(0x35);
         land_softly();
         self->me = nullptr;
@@ -468,7 +460,7 @@ PORT(temple, 80133cbc) void watch_scroll(void) {                // when he takes
     sleep(12);
     places[SCROLL].kind &= ~LEVER;
     s32 x = eye.x, y = eye.y;
-    S16(0x800d7a94) = 1;
+    scene_has_camera = 1;
     hero_waits = 1;
     eye.limited = 1;
     eye.left = eye.right = eye.x = -0xd8000;
@@ -480,7 +472,7 @@ PORT(temple, 80133cbc) void watch_scroll(void) {                // when he takes
     for (s32 n = 0; n < 10; n++) { lift_gate(14); sleep(4); }
     lift_gate(GATE_HEIGHT - 140);
     sleep(60);
-    S16(0x800d7a94) = 0;
+    scene_has_camera = 0;
     eye.limited = 0;
     S16(0x800d81d2) = 0;
     eye.left = eye.right = eye.x = x;
@@ -574,24 +566,7 @@ static void only_cut(proc *p, u16 *hurt, const wall &w) {
 static void cut_hero_to_pieces(s32 piece, s32 floor_y) {
     hero_obj->look |= 0x8000;
     bleed(hero_obj, 18);
-    s32 both = top_edge(hero_obj);
-    both += bottom_edge(hero_obj);
-    s32 half = both >> 1;
-    self->a0 = 0;
-    self->a9 = half + (both >> 2);
-    S32(0x800d7da0) = hero->ground;
-    auto limbs = [](addr func) {
-        self->a8 = hero_obj->x - 0x1400;
-        spawn_at(ANYBODY, func);
-        self->a8 = hero_obj->x + 0x1400;
-        spawn_at(ANYBODY, func);
-    };
-    limbs(AT(fly_as_limb_2));
-    self->a9 -= half;
-    limbs(AT(fly_as_limb_1));
-    self->a8 = hero_obj->x;
-    self->a9 = top_edge(hero_obj);
-    spawn(ANYBODY, fly_as_bit);
+    fly_apart(hero_obj, hero->ground);
     hero->a8 = floor_y;
     hero->a9 = piece;
     send(hero, AT(be_crushed));
@@ -670,22 +645,7 @@ PORT(temple, 80133fe8) void work_blade(void) {                  // a process: a8
 GLOBAL(s32, last_fall, 0x80135a38);
 GLOBAL(s16, falls_so_long, 0x80135a40);
 LIMITS(temple, 801355c4, 0: -2..28)
-PORT(temple, 801355c4) void fall_in_temple(s32 n) {                 // at place n. Below -1: he looked down before, and falls at once
-    enum { LONG_ENOUGH = 21 };
-    if (!last_fall) last_fall = now - 4;
-    if (hero->on_rope || !hero->in_air || hero->func == AT(fall_to_death)) return;
-    if (n >= -1 && falls_so_long < LONG_ENOUGH) {
-        falls_so_long = now - last_fall < 3 ? falls_so_long + 1 : 0;
-        last_fall = now;
-        return;
-    }
-    hero_obj->speed = 0;
-    hero->a8 = n < -1 ? -1 : n;
-    hero->func = AT(fall_to_death);
-    send(hero, AT(fall_to_death));
-    falls_so_long = 0;
-    last_fall = now - 4;
-}
+PORT(temple, 801355c4) void fall_in_temple(s32 n) { falls_to_his_death(n, last_fall, falls_so_long); }
 static void view_closer(void) {                                 // the hero comes into the middle of the picture
     enum { STEP = 0x800 };
     S16(0x800d767a) = 0;
@@ -706,7 +666,7 @@ PORT(temple, 80133300) void watch_places(void) {
         sleep(2);
         S32(0x800d7a9c) = 0;
         S16(0x800d767a) = 1;
-        if (!S16(0x800d7a94)) {
+        if (!scene_has_camera) {
             did_end = ended;
             did_begin = began;
             ended = began = false;
@@ -735,7 +695,7 @@ PORT(temple, 80133300) void watch_places(void) {
                     fall_in_temple(place_in_script(hero, 0, 30, 5) != -1 ? -2 : -1);
                     if (hero->func == AT(fall_to_death) && hero_obj->speed < FASTER) hero_obj->f58 = hero_obj->speed = FASTER;
                 } else fall_in_temple(n);
-            } else if (S16(0x800d7a94)) continue;
+            } else if (scene_has_camera) continue;
             else if (s.kind & VIEW_AT_FLOOR) { eye.f34 = 1; eye.top = eye.bottom = view_above(s.more[0]); }
             else if (s.kind & VIEW_BEGINS) {
                 camera_from_here(n);
@@ -804,21 +764,13 @@ PORT(temple, 80132854) void begin_in_temple(void) {
     spawn(ANYBODY, watch_scroll);
     spawn(ANYBODY, watch_places);
     if (stage == 1) spawn(ANYBODY, watch_beam);
-    else S16(0x800d7a94) = 0;
+    else scene_has_camera = 0;
     spawn(ANYBODY, watch_doors);
     self->a0 = difficulty <= 0 ? 7 : 4;
     self->a1 = FINDS;
     spawn(ANYBODY, show_finds);
 }
-static s16 out_from(s16 v, s32 least) { s32 by = dice(absolute(v)) + least; return v > 0 ? by : v < 0 ? -by : 0; }
 TRY_WHEN(begin_grain_in_temple, has_code_of("temple"))
-PORT(temple, 801356fc) void begin_grain_in_temple(grain *g, const cloud *c) {
-    g->speed_x = out_from(c->speed_x, 50);
-    g->speed_y = give_or_take(c->speed_y);
-    g->speed_z = give_or_take(c->speed_z);
-    g->pull_x = out_from(c->pull_x, 0);
-    g->pull_y = c->pull_y;
-    g->pull_z = c->pull_z;
-}
+PORT(temple, 801356fc) void begin_grain_in_temple(grain *g, const cloud *c) { blow_grain(g, c); }
 LIMITS(temple, 801357d8, 1: 0..3)
 PORT(temple, 801357d8) void find_icon_in_temple(s32, s32 which) { play_sound(0x3b, 0, 0x40); take_thing(which + 36); }

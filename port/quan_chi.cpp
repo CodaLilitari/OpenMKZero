@@ -412,7 +412,7 @@ PORT(8006c81c) void be_hurled_away(void) {                      // up, over the 
     self->in_air = 1;
     self->action = 0x504;
     self->f3be |= 4;
-    self->me->look &= ~0x10;
+    self->me->look &= ~HAS_SHADOW;
     set_speed(self->me, backwards(self->me, 0x14000));
     self->me->fall = -0x100000;
     set_script(0, 30);
@@ -468,11 +468,11 @@ PORT(8006ca38) void hurl_him_away(void) {                       // the hero walk
 PORT(8006cc80) void send_hero_to_him(void) {                    // a process
     enum { STANDS = 0x303 };
     hero->f3dc = 0;
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
     do sleep(1); while (hero->action != STANDS);
     hero->f3dc = 0;
     hero_waits = 1;
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
     make_do(AT(hurl_him_away), hero);
     hero_is_sent = 1;
     leave();

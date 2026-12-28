@@ -95,7 +95,6 @@ static const s16 bank_files[] = {0x76, 0x79, 0x7a, 0x7b, 0x7c, 0x7d, 0x7e, 0x7f,
                                  0xb4, 0xb5, 0xb6, 0xb7, 0xb8, 0xb9, 0xba, 0xbb, 0xbc, 0xbd, 0xbf, 0xbe};
 struct sound_set { s8 echo; s16 depth; s8 read[7], sent[5]; bool marked; };         // lists end with -1
 GLOBAL(u32, sound_top, 0x800d8298);                             // of the sound unit's memory
-GLOBAL(u32, sound_mark, 0x800d8268);
 
 static sound_set sounds_of_level(void) {
     switch (level) {

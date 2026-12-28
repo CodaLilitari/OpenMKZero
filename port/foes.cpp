@@ -2,11 +2,11 @@
 // what the hero does. The choices for each character are lists on the disc. Its special moves have files of
 // their own.
 #include "mkz.h"
+#include "play.h"
 #include "level.h"
 
 TRY_AS(2, 3)
 
-GLOBAL(u8, foes_rest, 0x800d812a);              // they only stand there
 GLOBAL(u16, still_waiting, 0x800d7dec);
 
 // What a character cannot do, and how it comes: proc::state
@@ -841,7 +841,7 @@ PORT(8001ea88) void circle_hero(void) {
     take_abilities();
     begin_again();
     stand();
-    self->me->look &= ~0x10;
+    self->me->look &= ~HAS_SHADOW;
     play(self->me);
     for (s32 speed = FAST, wait = 64;; wait -= wait > 0) {
         sleep(2);

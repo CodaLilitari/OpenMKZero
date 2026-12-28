@@ -4,9 +4,6 @@
 #include "mkz.h"
 #include "level.h"
 
-enum look : u32 {                                               // obj::look
-    ON_SCREEN = 1, SHOWN = 2, HAS_SHADOW = 0x10, CUT = 0x40, GLASS = 0x400, SHOWN_ANYWHERE = 0x1000, SEE_THROUGH = 0x2000
-};
 enum flags {                                                    // obj::flags, beside MIRRORED and UPSIDE_DOWN
     MESHES = 0x80, STRIPS = 0x200, SLOW = 0x800, LIT = 0x1000, HERO_COPY = 0x2000, TINTED = 0x4000
 };

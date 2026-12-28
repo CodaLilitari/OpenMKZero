@@ -180,3 +180,14 @@ PORT(800564d4) void begin_grain(grain *g, const cloud *c) {
     g->pull_y = c->wild_y < 0 ? give_or_take(c->pull_y) : c->pull_y;
     g->pull_z = c->wild_z < 0 ? give_or_take(c->pull_z) : c->pull_z;
 }
+
+// For the levels' own clouds: a grain that is blown to one side
+static s16 out_from(s16 v, s32 least) { s32 by = dice(absolute(v)) + least; return v > 0 ? by : v < 0 ? -by : 0; }
+void blow_grain(grain *g, const cloud *c) {
+    g->speed_x = out_from(c->speed_x, 50);
+    g->speed_y = give_or_take(c->speed_y);
+    g->speed_z = give_or_take(c->speed_z);
+    g->pull_x = out_from(c->pull_x, 0);
+    g->pull_y = c->pull_y;
+    g->pull_z = c->pull_z;
+}

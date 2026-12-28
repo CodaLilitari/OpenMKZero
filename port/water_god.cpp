@@ -352,9 +352,7 @@ PORT(80066468) void boil_away(void) {
     self->a3 = 0x20000;
     self->a1 = self->me.at;
     spawn(ANYBODY, look_at_somebody);
-    S32(0x800ecb28) = 256;
-    U8(0x800ecb33) = 1;
-    play_song(0x227);
+    begin_song(0x227);
     if (self->me->look & HIDDEN) {
         self->me->look &= ~HIDDEN;
         face_foe(self->me);

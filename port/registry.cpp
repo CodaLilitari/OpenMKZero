@@ -16,6 +16,8 @@
 //     --option level=N[/STAGE]   a new game begins there (either version of the game)
 //     --option movies=off        no films
 //     --option health=keep       nobody can kill the hero
+//     --option change=LIST       at a frame the hero stands elsewhere, or a word or half of one is another:
+//                                1500:hero=4622/240 1600:0x800d7ee4=7 1600:0x800d8074.2=3
 //     --option try=FOLDER        start each routine on purpose, in such images (trials.cpp)
 //
 // In a comparison the original's result is kept, so one difference does not lead to others.
@@ -102,7 +104,44 @@ static void save_blocks(void) {
 // Where a run goes. Both versions are led there in the same way, between two routines.
 static struct { int level = -1, stage; bool no_films, keeps_health, begun; } way;
 bool films_are_off(void) { return way.no_films; }
+struct change { u32 frame, address; s32 value, y; int size; };                               // size 0: the hero, to value and y
+static change changes[64];
+static int change_count, changes_done;
+static void read_changes(const char *text) {
+    for (int n = 0; *text; text += n) {
+        change c = {};
+        int more = 0;
+        if (sscanf(text, " %u:hero=%d/%d%n", &c.frame, &c.value, &c.y, &(n = 0)) == 3 && n) c.size = 0;
+        else {
+            unsigned long long address;
+            if (sscanf(text, " %u:%llx%n", &c.frame, &address, &(n = 0)) != 2 || !n) psx_game_option_reject("change");
+            c.address = (u32)address;
+            c.size = 4;
+            if (sscanf(text + n, ".%d%n", &c.size, &more) == 1) n += more;
+            if (sscanf(text + n, "=%i%n", &c.value, &(more = 0)) != 1 || !more) psx_game_option_reject("change");
+            n += more;
+        }
+        if (change_count == sizeof changes / sizeof *changes) psx_game_option_reject("change");
+        changes[change_count++] = c;
+        while (text[n] == ' ') n++;
+    }
+}
+static void change_things(void) {
+    for (; changes_done < change_count && psx_frames >= changes[changes_done].frame; changes_done++) {
+        const change &c = changes[changes_done];
+        if (!c.size && !hero_obj) return;                       // when he is there
+        if (c.size == 1) U8(c.address) = c.value;
+        else if (c.size == 2) S16(c.address) = c.value;
+        else if (c.size == 4) S32(c.address) = c.value;
+        else {
+            hero_obj->x = hero_obj->was_x = eye.x = c.value * 256;
+            hero_obj->y = hero_obj->was_y = c.y * 256;
+            eye.y = hero_obj->y - eye_height;
+        }
+    }
+}
 static void read_way(void) {
+    if (const char *list = psx_game_option("change")) read_changes(list);
     const char *level = psx_game_option("level"), *films = psx_game_option("movies"), *health = psx_game_option("health");
     if (level && sscanf(level, "%d/%d", &way.level, &way.stage) < 1) psx_game_option_reject("level");
     if (films && !(way.no_films = !strcmp(films, "off"))) psx_game_option_reject("movies");
@@ -174,7 +213,13 @@ static void put_back(void) {
 // not set, and nothing reads it. The geometry library keeps the address it was called from.
 static const u32 leftovers[] = {0x80118e4cu, 0x801288f4u, 0x800d2308u};
 enum { LEFTOVERS = sizeof leftovers / sizeof *leftovers };
-bool port_leftover(u32 at) { for (u32 a : leftovers) if (a == at) return true; return false; }
+static const left_over *left_overs;                           // and what single levels leave: see LEFT_OVER
+left_over::left_over(const char *a, u32 b, u32 c) : level(a), from(b), to(c), next(left_overs) { left_overs = this; }
+bool port_leftover(u32 at) {
+    for (u32 a : leftovers) if (a == at) return true;
+    for (const left_over *o = left_overs; o; o = o->next) if (at >= o->from && at < o->to && has_code_of(o->level)) return true;
+    return false;
+}
 
 static bool differs(const routine &r, u32 low, u32 high, const psx_cpu &start, const psx_cpu &original, const psx_cpu &native) {
     unsigned shown = 0;
@@ -359,6 +404,7 @@ static u64 memory_checksum(void) {
     u32 kept[LEFTOVERS];
     clear_unused_colours();
     for (int i = 0; i < LEFTOVERS; i++) { memcpy(&kept[i], host_of(leftovers[i]), 4); memset(host_of(leftovers[i]), 0, 4); }
+    for (const left_over *o = left_overs; o; o = o->next) if (has_code_of(o->level)) memset(host_of(o->from), 0, o->to - o->from);
     u64 h = checksum(0x10000, PROCESSES, 1);
     for (unsigned i = 0; i < COUNT; i++) {
         u32 p = PROCESSES + i * SIZE;
@@ -379,6 +425,7 @@ static void save(const char *name) {
 
 void port_trace(u32 process, u32 function) {
     if (way.keeps_health && hero && hero->health) hero->health = 166;
+    change_things();
     if (trace_file) {
         struct { u64 checksum; u32 frame, process, function, pid; } line;
         line.checksum = memory_checksum();

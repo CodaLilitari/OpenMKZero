@@ -99,11 +99,6 @@ static void set_volumes(s32 music, s32 sound) {
     r800a2c10((u8)(music_volume * music / 100));
     r800a2a44((u8)(sound_volume * sound / 100));
 }
-static void play_music(s32 number) {
-    S32(0x800ecb28) = 256;
-    U8(0x800ecb33) = 1;
-    guest<>(0x800a350c, number, 1, 0x800ecb28);
-}
 
 static void camera_at_hero(void) {
     eye.x = hero_obj->x - eye.off_x - (eye.calm_x << 7);
@@ -286,7 +281,7 @@ PORT(80033a94) void prepare_level(void) {
     U16(0x800d8126) = 1;
     game_mode = 6;
     S32(0x800d769c) = S32(0x800d76a0) = 0;
-    S16(0x800d7a94) = 0;
+    scene_has_camera = 0;
     may_begin = 0;
     hero_waits = 1;
     U8(0x800d812a) = 1;
@@ -420,7 +415,7 @@ PORT(8002b688) void begin_temple(void) {
     show_loading = 0;
     show_objects = 1;
     set_volumes(127, 127);
-    play_music(526);
+    begin_song(526);
     begin_play();
 }
 
@@ -472,7 +467,7 @@ PORT(8002c420) void begin_wind(void) {
     other_company();
     set_brightness(0);
     show_level();
-    if (!last) {
+    if (stage != 9) {                                           // begin_in_wind may have changed it
         enemies_from(0x800103a4);
         spawn(PLACER, place_foes);
         spawn(0x6f, remove_far_ones);
@@ -531,7 +526,7 @@ PORT(8002cb34) void begin_water(void) {
     text_palette();
     wait_for_picture();
     other_company();
-    if (!last) {
+    if (stage != 6) {                                           // which may have been counted
         enemies_from(0x8001025c);
         if (stage != 4) nothing_placed();
         spawn(PLACER, place_foes);
@@ -589,7 +584,7 @@ PORT(8002bd10) void begin_earth(void) {
     gauges();
     other_company();
     set_volumes(120, 120);
-    play_music(stage < 5 ? 539 : 540);
+    begin_song(stage < 5 ? 539 : 540);
     if (stage != 4) load_file_for(0x800d7f90, 0x91);
     else { load_file_for(0x800d7e40, 0x4c); unpack_to = take_memory(0xcb20); }
     show_loading = 0;
@@ -674,7 +669,7 @@ PORT(8002d198) void begin_prison(void) {
         S32(0x800d7674) = 0;
     }
     set_volumes(110, 127);
-    play_music(stage < 5 ? 561 : other_prison ? 567 : 563);
+    begin_song(stage < 5 ? 561 : other_prison ? 567 : 563);
     show_loading = 0;
     show_level();
     show_objects = 1;
@@ -733,6 +728,7 @@ PORT(8002da94) void begin_fire(void) {
     gauges();
     other_company();
     S32(0x800d76b4) = 0;
+    last = stage == 5;                                          // begin_in_fire counts it
     enemies_from(last ? 0x80010d30 : 0x80010b6c);
     nothing_placed();
     spawn(PLACER, place_foes);
@@ -961,7 +957,7 @@ PORT(8002efbc) void begin_fortress(void) {
     set_volumes(127, 127);
     if (stage == 8) r800a2c10(U8(0x800d7846));
     if (stage == 9) r800a2c10((u8)(music_volume * 80 / 100));
-    play_music(stage < 8 ? guarded() ? (stage == 4 ? 574 : 573) : 572 : stage == 8 ? 580 : 581);
+    begin_song(stage < 8 ? guarded() ? (stage == 4 ? 574 : 573) : 572 : stage == 8 ? 580 : 581);
     spawn(0x75, start_play);
     leave();
 }
@@ -1004,7 +1000,7 @@ PORT(80085818) void stay_in_arena(void) {
 NOT_TRIED(80085a7c, it goes on until there is somebody)
 PORT(80085a7c) void song_of_fire_god(void) {
     sleep(60);
-    play_music(0x22c);
+    begin_song(0x22c);
     proc *p;
     while (!(p = find_process(2, 0xffff))) sleep(2);
     last_foe = p;
@@ -1084,7 +1080,7 @@ PORT(80085af8) void begin_duel(void) {                          // one after the
         spawn(ANYBODY, open_and_close_vents);
     }
     no_music();
-    play_music(0x22c);
+    begin_song(0x22c);
     start_fires();
 }
 

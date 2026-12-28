@@ -13,7 +13,6 @@ GLOBAL(ptr<obj>, giant_obj, 0x800d8088);
 GLOBAL(ptr<mesh>, giant_pieces, 0x800d81e4);
 TABLE(s16, health_at_first, 0x800ac8f8, 40);                    // by character
 
-inline s16 &tilt(obj *o) { return ((s16 *)(s32 *)&o->turn_z)[1]; }
 inline bool slides(s32 action) { return action == 0x210 || action == 0x215; }           // the hero, on the ground
 inline const motion *now_playing(void) { return (const motion *)(const s32 *)self->script; }
 inline u8 giants_side(void) { return side_of_x(giant_obj->x); }

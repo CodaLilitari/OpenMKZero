@@ -255,9 +255,7 @@ PORT(80068e24) void burn_out(void) {
     self->a3 = 0x20000;
     spawn(ANYBODY, look_at_somebody);
     r800a3c08(1);
-    S32(0x800ecb28) = 256;
-    U8(0x800ecb33) = 1;
-    play_song(0x22d);
+    begin_song(0x22d);
     begin_move(o);
     one_sound(0x14b, 2);
     set_script(0, 33);

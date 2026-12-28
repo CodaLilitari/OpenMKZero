@@ -661,7 +661,7 @@ PORT(8008d688) void guard_falls(void) {
     enum { KEEPER = 0x18 };
     give_points(guard, 100);
     hero_waits = 1;
-    set_may(hero_obj, 0x800acb80);
+    set_may(hero_obj, NOTHING);
     eye.limited = 1;
     busy = 1;
     S16(0x800d7a94) = 1;

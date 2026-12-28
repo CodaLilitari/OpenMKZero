@@ -144,6 +144,9 @@ template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no
 #define AT(routine) (checked<::at<&routine>>())
 #define PORT(...)            /* PORT(address) or PORT(level, address): tools/port.py reads these */
 #define NOT_NEEDED(...)      /* NOT_NEEDED(address, why): the port does without this routine */
+// LEFT_OVER(level, from, to, why): the original writes there and nothing reads it. The port does not, and comparisons leave it out.
+struct left_over { const char *level; u32 from, to; const left_over *next; left_over(const char *, u32, u32); };
+#define LEFT_OVER(level, from, to, ...) static const left_over left_over_##from(#level, from, to);
 #define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
 

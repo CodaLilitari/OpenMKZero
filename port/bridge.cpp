@@ -202,7 +202,7 @@ static bool stands_in(const box &b, obj *o) {
 static void hurt_there(proc *p, u16 *hurt, addr reaction, const box &b, u32 blood_of) {
     p->me->flags &= ~MIRRORED;
     take_health(p, hurt);
-    set_may(hero->me, 0x800acb80);
+    set_may(hero->me, NOTHING);
     make_do(reaction, p);
     self->a5 = 8;
     self->a4 = 0;

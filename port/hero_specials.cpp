@@ -162,7 +162,7 @@ PORT(80064c98) void turn_and_end_2(void) { turn_standing(); end_move(self->me); 
 PORT(80064cd0) void start_statue(void) { begin_numbered(4); }
 PORT(80064cf0) void start_slide(void) { busy = 1; sound(0x1f); begin_numbered(16); }
 PORT(80072608) void start_uppercut(void) {
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
     uppercut();
     end_move(hero_obj);
 }
@@ -219,7 +219,7 @@ PORT(80076c50) void leave_after_images(void) {                  // a process: fo
             o->next = nullptr;
             o->flags |= 0x2000;
             o->look |= 0x2000;
-            o->look &= ~0x10;
+            o->look &= ~HAS_SHADOW;
             o->speed = 0;
             o->fall = 0;
             o->depth = 0;

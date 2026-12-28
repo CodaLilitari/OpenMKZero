@@ -221,6 +221,40 @@ PORT(80056e3c) void camera_at_floor(s32 n) {
     eye.f34 = 1;
     eye.top = eye.bottom = (floors[l.more[0]].y << 8) - eye_height;
 }
+// Other levels have a routine for every bit of a place's kind, from the fifth on. A process for them that never ends:
+// every other tick the camera is free again, and then all places he is in have their say.
+static void call_for_places(u32 functions) {
+    enum { FIRST_BIT = 4, FIRST_ONE = 0x8000 };
+    for (s32 n = 0; n < place_count; n++) {
+        const spot &s = places[n];
+        if (!s.there || !s.kind || !is_in(s, hero_obj)) continue;
+        s32 which = 0;
+        if (!(s.kind & FIRST_ONE)) while (!(s.kind >> (FIRST_BIT + which) & 1)) which++;
+        guest<>(table<u32>(functions)[which], n);
+    }
+}
+void watch_places_with(u32 functions, void (*each_time)(void)) {
+    GLOBAL(s16, was_limited, 0x800d81d2);
+    GLOBAL(s16, was_level, 0x800d81d4);
+    GLOBAL(s16, tells_limit, 0x800d82ba);                       // it goes slowly when that changes
+    GLOBAL(s16, tells_level, 0x800d82bc);
+    eye.f34 = eye.limited = 0;
+    tells_level = tells_limit = scene_has_camera = 0;
+    for (;; sleep(2)) {
+        if (each_time) each_time(); else at_lock = 0;
+        if (scene_has_camera) continue;
+        was_limited = eye.limited;
+        was_level = eye.f34;
+        eye.left = eye.top = 0x80010000;
+        eye.right = 0x7fff0000;
+        eye.limited = eye.f34 = 0;
+        if (level != PRISON) eye.bottom = 0x7fff0000;
+        else if (s32 lowest = hero_obj->y - eye_height; eye.bottom < lowest) eye.bottom = lowest;
+        call_for_places(functions);
+        if (tells_limit && was_limited != eye.limited) { eye.pace = 0; tells_limit = 0; }
+        if (tells_level && was_level != eye.f34) { eye.pace = 0; tells_level = 0; }
+    }
+}
 // The same by number, for the levels that turn their places' numbers into rules
 void camera_does(const spot &s) {
     enum : s32 { FAR_LEFT = (s32)0x90000000, FAR_RIGHT = 0x70000000 };

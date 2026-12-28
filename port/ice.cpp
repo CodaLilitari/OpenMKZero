@@ -212,7 +212,7 @@ PORT(80073d0c) void throw_ice_in_air(void) {
     obj *o = self->me;
     if (find_process(ICE, 0xffff)) end_move(self->me);
     if (self->action == THROWS_IN_AIR) end_move(self->me);
-    if (self->f356 < COST) { busy = 0; set_may(o, 0x800acbf8); become(drop_and_end); }
+    if (self->f356 < COST) { busy = 0; set_may(o, MAY_JUMPING); become(drop_and_end); }
     self->f356 -= COST;
     begin_own(0, THROWS_IN_AIR, 0, o);
     busy = 1;
@@ -237,7 +237,7 @@ PORT(80073d0c) void throw_ice_in_air(void) {
     next_part();
     play_on(4);
     busy = 0;
-    set_may(o, 0x800acbf8);
+    set_may(o, MAY_JUMPING);
     become(drop_and_end);
 }
 PORT(80072654) void ice_ahead(void) {
@@ -264,7 +264,7 @@ PORT(80076740) u16 statue_touches(void) {
         if (p->me->chr != FIRE_GOD && p->me->chr != SHINNOK) {
             hero->foe_obj = p->me;
             hero->foe = p;
-            set_may(self->foe_obj, 0x800acb80);
+            set_may(self->foe_obj, NOTHING);
             make_do(AT(be_frozen), p);
         }
         if (p->me->chr == FIRE_GOD) {                           // it only melts
@@ -340,7 +340,7 @@ PORT(800760c4) void leave_statue(void) {
     o->look |= 4;
     go_in_front();
     self->f3be |= 0x10;
-    set_may(self->me, 0x800acb80);
+    set_may(self->me, NOTHING);
     self->action = 0x202;
     last_statue = now;
     proc *p = spawn(0x204, stand_as_statue);

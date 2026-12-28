@@ -6,8 +6,6 @@
 TRY_AS(1, 3)
 #include "level.h"
 
-enum may : u32 { NOTHING = 0x800acb80, IN_LEAP = 0x800acb98, HANGING = 0x800acbb0, CROUCHED_MAY = 0x800acbc8,
-                 STANDING = 0x800acbe0, JUMPING = 0x800acbf8 };
 enum pad { TURN_BUTTON = 1, BLOCK_BUTTON = 8, UP = 0x1000, RIGHT = 0x2000, DOWN = 0x4000, LEFT = 0x8000 };
 enum { KEEP = 13 };
 
@@ -38,7 +36,7 @@ PORT(8003a510) void wait_for_start(void) {
         busy = 1;
     }
     do { sleep(1); animate(); } while (!S16(0x800d8082) || S32(0x800d8084));
-    set_may(self->me, STANDING);
+    set_may(self->me, MAY_STANDING);
     busy = 0;
 }
 PORT(8003a5dc) void begin_hero(void) {
@@ -82,7 +80,7 @@ static void die(obj *o) {
 
 static state do_stand(obj *o) {
     if (self->action == 0x502) for (;;) sleep(1);
-    set_may(self->me, STANDING);
+    set_may(self->me, MAY_STANDING);
     if (!self->health && !self->on_rope && !self->in_air) die(o);
     if (self->on_rope) return HANG;
     if (self->me->grip < 0 && hero_may.at != NOTHING) return GRIP;
@@ -237,7 +235,7 @@ static state do_jump(obj *o) {
     }
     set_may(self->me, NOTHING);
     if (wants_leap(&next)) return next;
-    set_may(o, JUMPING);
+    set_may(o, MAY_JUMPING);
     self->a8 = S16(0x800d81c6) - S16(guest_of(o) + 0x32);
     jump_up(0);
     end_move(o);
@@ -263,7 +261,7 @@ static state do_crouch(obj *o) {
     return CROUCHED;
 }
 static state stay_crouched(obj *o) {
-    set_may(o, CROUCHED_MAY);
+    set_may(o, MAY_CROUCHED);
     do {
         self->action = 0x302;
         sleep(1);
@@ -420,7 +418,7 @@ static state climb(s32 by, u16 button, u32 pictures, u16 *turned) {
 
 static state hang_on(obj *o) {
     if (place_in_script(self, 0, 40, 8) == -1) {
-        set_may(o, HANGING);
+        set_may(o, MAY_HANGING);
         self->script.at = 40;
         set_rate(2);
         set_speed(o, 0);
@@ -438,7 +436,7 @@ static state hang_on(obj *o) {
     for (;;) {
         while (S32(0x800d8084)) sleep(1);
         sleep(1);
-        set_may(o, HANGING);
+        set_may(o, MAY_HANGING);
         turned &= *self->buttons;
         if (self->f39c & 0x100) {                               // the rope is gone
             self->held->f36c = self->held->f368;
@@ -489,7 +487,7 @@ static state hang_on(obj *o) {
 // Holding on to an edge with his feet in the air: up to swing onto it, down to drop
 static state grip(obj *o) {
     self->me->look &= ~0x100;
-    set_may(o, HANGING);
+    set_may(o, MAY_HANGING);
     set_script(0, 70);
     start_script(70);
     self->action = 0x30f;
@@ -502,7 +500,7 @@ static state grip(obj *o) {
         self->action = 0x30f;
         sleep(2);
         animate();
-        set_may(o, HANGING);
+        set_may(o, MAY_HANGING);
         u16 b = *self->buttons;
         if (b & UP) break;
         if (!(b & DOWN)) continue;
@@ -544,7 +542,7 @@ PORT(8003a674) void hero_control(void) {
     }
     for (;;) switch (next) {
     case ARRIVE:
-        set_may(o, STANDING);
+        set_may(o, MAY_STANDING);
         self->f3be |= 1;
         if (!S32(0x800d8084)) sleep(1);
         // falls through
@@ -883,3 +881,12 @@ PORT(800394b0) u16 half_after_three(void) {
 }
 PORT(800394f8) u16 half_points(void) { self->foe_obj->look |= 0x800; return YES; }
 PORT(80039524) u16 foe_in_air(void) { return self->foe_obj->y < self->foe->ground ? YES : NO; }
+
+// ---- for scenes ------------------------------------------------------------------------------------------------------------------
+bool stands_or_walks(void) { u16 a = hero->action; return a == 0x303 || a == 0x305 || a == 0x307 || a == 0x30e; }
+void stop_hero(void) { hero_waits = 1; hero->f3dc = 0; send(hero, AT(hero_control)); }
+void hero_plays(s32 script, u16 rate) {
+    hero->rate = rate;
+    hero->rate_left = 1;
+    hero->script.at = U32(WEAPONS) + table<u32>(U32(WEAPONS))[script];
+}

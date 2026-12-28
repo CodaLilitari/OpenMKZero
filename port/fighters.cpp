@@ -1,10 +1,10 @@
 // What every fighter does: standing, turning, jumping and landing, crouching, and the start and end of a move.
 // Special moves, reactions and the computer's decisions have files of their own.
 #include "mkz.h"
+#include "play.h"
 
 TRY_AS(1, 3)
 
-enum { NOTHING = 0x800acb80, IN_AIR = 0x800acbe0, IN_LEAP = 0x800acb98 };      // lists for hero_may
 enum : s32 { NO_GROUND = 0x7530, KEEP = 13 };
 
 static void allow(u32 list) { (self->me == hero_obj ? hero_may : foe_may).at = list; }
@@ -209,7 +209,7 @@ PORT(800454bc) void clear_move(void) {
     self->blow = 0;
     o->look &= ~0xd0c;
     busy = 0;
-    if (!(o->look & HIDDEN)) o->look |= 0x10;
+    if (!(o->look & HIDDEN)) o->look |= HAS_SHADOW;
     o->flags &= ~UPSIDE_DOWN;
     self->f3be &= 0xffe1;
 }
@@ -238,7 +238,7 @@ PORT(80045454) void send(proc *p, addr func) {
     p->f3de = 0;
 }
 
-PORT(80045474) void allow_landing(void) { allow(IN_AIR); }
+PORT(80045474) void allow_landing(void) { allow(MAY_STANDING); }
 
 PORT(80046fac) void wait_forever(void) { for (;;) sleep(0x1000); }
 PORT(80046fc4) void do_nothing(void) {}
@@ -386,7 +386,7 @@ static void steer(obj *o, s32 by) { o->speed += by; o->f58 += by; }
 // hero, and a6 is called every frame.
 LIMITS(80044610, 5: -1..40)
 PORT(80044610) void jump(obj *o, s32 speed, s32 rise, s32 gravity, u16 rate, s32 script) {
-    s32 side = S32(0x800d7684);
+    s32 side = turns_asked;
     self->in_air = 0;
     if (rise != KEEP) o->fall = rise;
     if (gravity != KEEP) o->gravity = gravity;
@@ -401,7 +401,7 @@ PORT(80044610) void jump(obj *o, s32 speed, s32 rise, s32 gravity, u16 rate, s32
         self->in_air++;
         sleep(1);
         if (o == hero_obj && hero_may.at != NOTHING) {
-            if (side != S32(0x800d7684)) o->flags ^= MIRRORED;
+            if (side != turns_asked) o->flags ^= MIRRORED;
             if (*self->buttons & 0x8000) steer(o, -0x8000);
             if (*self->buttons & 0x2000) steer(o, 0x8000);
         }
