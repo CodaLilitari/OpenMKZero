@@ -1,19 +1,11 @@
-/* The US game calls the older buffer-based TAP interface. In direct mode
- * bridge those calls to the native, digital input service in psyq-recomp. */
-#include <string.h>
+/* The US game calls the older buffer-based TAP interface. In native mode
+ * bridge those calls to the digital input service in psyq-recomp. */
 #include "runtime.h"
 
-static int native_pad;
-
-void mkz_pad_setup(void) {
-    const char *mode = psx_game_option("pad");
-    native_pad = mode && !strcmp(mode, "native");
-    if (mode && !native_pad && strcmp(mode, "reference"))
-        psx_game_option_reject("pad");
-}
+int mkz_pad_native(void);
 
 void mkz_pad(psx_cpu *c, psx_func reference, uint32_t entry) {
-    if (!native_pad) {
+    if (!mkz_pad_native()) {
         reference(c);
         return;
     }

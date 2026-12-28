@@ -21,7 +21,7 @@ typedef struct {
 
 static task tasks[MAX_TASKS];
 static task *running;
-void mkz_pad_setup(void);
+void mkz_services_setup(void);
 
 static void drop(task *t) {
     psx_fiber_destroy(t->stack);
@@ -32,7 +32,7 @@ void psx_game_init(psx_cpu *cpu) {
     (void)cpu;
     for (unsigned i = 0; i < MAX_TASKS; ++i) drop(&tasks[i]);
     running = NULL;
-    mkz_pad_setup();
+    mkz_services_setup();
 }
 
 static void enter_task(void *arg) {
