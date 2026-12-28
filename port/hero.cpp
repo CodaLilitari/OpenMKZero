@@ -682,7 +682,7 @@ PORT(80040270) u16 can_throw(obj *o, u16 within) {
 PORT(800405f8) void counter_throw(proc *p) {
     if (!(p->state & 0x100) || chance(table<u16>(0x800acc74)[difficulty]) == NO || p->action == 0x610 || r8005cfe4(p, 200) == YES) return;
     thrown = hero;
-    r8003fda0(AT(start_throw), p);
+    make_do(AT(start_throw), p);
     sleep(8);
     end_move(self->me);
 }

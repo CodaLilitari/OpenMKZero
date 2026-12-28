@@ -38,7 +38,7 @@ PORT(8003fe34) void give_points(proc *p, u16 n) {
     points += worth <= 0 ? 1 : worth;
     p->f3c6 += worth;
     s32 now = moves_for(points);
-    if (before < now) spawn(0x100, r80081474)->f380 = now;      // he has learnt something
+    if (before < now) spawn(0x100, show_new_move)->f380 = now;      // he has learnt something
 }
 
 // ---- what a thing does -----------------------------------------------------------------------------------------------
@@ -190,6 +190,72 @@ PORT(80051dc8) void drop_level_things(void) {                   // keys and the 
     for (s32 &thing : things) if ((u32)(thing - MAP) < 34 || thing == STRENGTH) thing = NOTHING_;
 }
 PORT(80051e18) void things_at_first(void) { for (s32 n = 0; n < 10; n++) things[n] = S32(0x800ace00 + n * 4); }
+
+// He finds something. What it was decides the routine; the wind's levels have their own for three of them.
+static void found(s32 thing) { take_thing(thing); play_sound(0x3b, 0, 0x40); }
+PORT(800547cc) void find_potion(void) { found(POTION); }
+PORT(800547fc) void find_shield(void) { found(6); }
+PORT(8005482c) void find_eye(void) { found(3); }
+PORT(8005485c) void find_formula(void) { found(2); }
+PORT(8005488c) void find_herbs(void) { found(HERBS); }
+PORT(800548bc) void find_vitality(void) { found(5); }
+PORT(800548ec) void find_life(void) { lives++; play_sound(0x3b, 0, 0x40); }
+
+NOT_TRIED(8005456c, it goes on with a script that a level has started)
+PORT(8005456c) void end_find(void) {
+    play_on(4);
+    sleep(60);
+    play_on(4);
+    leave();
+}
+LIMITS(800545a4, 1: 0..5)
+PORT(800545a4) void begin_find(s32, s32 which) {
+    if (U32(0x800d8270) >> which & 1) return;
+    self->a0 = which;
+    spawn_at(ANYBODY, which == 0 ? 0x80133050 : which == 1 ? 0x80133110 : which == 2 ? 0x80133200 : AT(end_find));
+}
+// The icons and keys, by level
+LIMITS(80054654, 0: 0..1, 1: 0..3)
+PORT(80054654) void find_icon(s32 not_new, s32 which) {
+    enum { EARTH_ICON = 17, LEVEL_KEY = 26, CRYSTAL = 32 };
+    if (not_new) return;
+    bool own_words = level == WIND || level == EARTH || level == PRISON || level == FORTRESS;
+    if (!own_words || (level == EARTH && !which)) {
+        spawn(ANYBODY, show_checkpoint);
+        if (level == EARTH) stage = 2;
+    }
+    if (level == PRISON) {
+        take_thing(which + LEVEL_KEY);
+        if (which < 2 && which >= 0) { stage = 7 + which; spawn(ANYBODY, show_checkpoint); }
+    }
+    else if (level == EARTH) take_thing(which + EARTH_ICON);
+    else if (level == FORTRESS) take_thing(which + CRYSTAL);
+    if (level != WIND && level != EARTH) opened |= 1 << which;
+    play_sound(0x3b, 0, 0x40);
+}
+
+// Words and pictures that show for a moment
+PORT(80081250) void show_checkpoint(void) {
+    play_sound(0x3b, 0, 0x3f);
+    s16 palette = share_palette(0x800af3d4, 16, 0);
+    if (palette < 0) leave();
+    for (s32 n = 0; n < 60; n++) {
+        text_at(160, 16, 2);
+        put_small_picture_here(920, palette);
+        sleep(2);
+    }
+    drop_palette(palette);
+    leave();
+}
+static bool knows_a_move(void) { self->f380 = 1 + any(9); return true; }
+TRY_WHEN(show_new_move, knows_a_move())
+PORT(80081474) void show_new_move(void) {
+    for (s32 n = 0; n < 80; n++) {
+        put_piece(MOVES_, S32(0x800acdc8 + self->f380 * 4), 144, 30, 0);
+        sleep(1);
+    }
+    leave();
+}
 
 // ---- the screen ---------------------------------------------------------------------------------------------------------------
 static void put(s32 picture, s32 x, s32 y, s32 turned = 0, u32 colours = FRAME) { put_piece(colours, picture, x, y, turned); }

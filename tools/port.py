@@ -295,6 +295,8 @@ def choices(work):
 
 
 def build(work, jobs=2, quiet=False):
+    if quiet and os.getenv("OPENMKZERO_PLAYER"):                # one that was built before, while the sources go on
+        return Path(os.environ["OPENMKZERO_PLAYER"])
     table(work)
     made = work / "build/psx/port"
     boot, _ = prepare_psx(work)

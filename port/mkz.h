@@ -302,5 +302,14 @@ template <class T> struct on_stack {
     T *operator->() const { return there; }
 };
 
+// The same at the very place where a routine has it in its frame: for what others find by its address
+template <class T, s32 SIZE, s32 PLACE> struct in_frame {
+    T *there;
+    in_frame() { cpu->r[29] -= SIZE; there = (T *)host_of(cpu->r[29] + PLACE); }
+    ~in_frame() { cpu->r[29] += SIZE; }
+    T *operator->() const { return there; }
+    T &operator*() const { return *there; }
+};
+
 // The next word of a script
 inline s32 next_word(proc *p) { return *p->script++; }
