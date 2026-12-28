@@ -410,10 +410,10 @@ static void turn_ended(uint32_t process) {
 static struct link { link() { mkz_on_init = setup; mkz_on_turn = turn_ended; mkz_on_wait = port_waits; } } linked;
 
 // ---- the table ------------------------------------------------------------------------------------
-#define ROUTINE(module, address, name) \
+#define ROUTINE(module, address, name, file) \
     {address, module, bridge<decltype(&name), &name>::kind, bridge<decltype(&name), &name>::count, \
-     bridge<decltype(&name), &name>::kinds, bridge<decltype(&name), &name>::call, #name},
+     bridge<decltype(&name), &name>::kinds, bridge<decltype(&name), &name>::call, #name, file},
 const routine routines[] = {
 #include "table.inc"
-    {0, 0, 0, 0, nullptr, nullptr, ""}};
+    {0, 0, 0, 0, nullptr, nullptr, "", ""}};
 const unsigned routine_count = sizeof routines / sizeof *routines - 1;

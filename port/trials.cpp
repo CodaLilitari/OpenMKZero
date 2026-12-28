@@ -35,6 +35,8 @@ unsigned host_files(const char *folder, const char *ending, char **names, unsign
 bool trying;
 static const trial_rule *rules;
 trial_rule::trial_rule(const char *routine, bool (*condition)(void)) : name(routine), holds(condition), next(rules) { rules = this; }
+static const trial_cast *casts;
+trial_cast::trial_cast(const char *here, u16 from, u16 to) : file(here), low(from), high(to), next(casts) { casts = this; }
 static const trial_gift *gifts;
 trial_gift::trial_gift(const char *routine, u32 n, u32 (*made)(void)) : name(routine), which(n), value(made), next(gifts) { gifts = this; }
 
@@ -114,6 +116,20 @@ static u32 some_process(void) {
             proc *p = found[(from + i) % n];
             if (p->pid == 2 || p->pid == 3) return guest_of(p);
         }
+    return n ? guest_of(found[roll(n)]) : 0;
+}
+
+// The one whose turn it is: anybody, or as the routine's file wants it (TRY_AS). 0 if there is none here.
+static u32 who_acts(const routine &r) {
+    const trial_cast *cast = casts;
+    for (size_t n = strlen(r.file); cast; cast = cast->next) {
+        size_t length = strlen(cast->file);
+        if (length >= n && !strcmp(cast->file + length - n, r.file)) break;
+    }
+    if (!cast) return some_process();
+    proc *found[60];
+    u32 n = 0;
+    for (proc *p = first_process; p && n < 60; p = p->next) if (p->pid >= cast->low && p->pid <= cast->high) found[n++] = p;
     return n ? guest_of(found[roll(n)]) : 0;
 }
 
@@ -260,6 +276,7 @@ static void begin(void) {
 }
 
 static bool can_happen(void) {
+    dice = now.seed * 0x9E3779B1u + 7;                          // for any() in a condition, the same both times
     for (const trial_rule *rule = rules; rule; rule = rule->next)
         if (!strcmp(rule->name, now.r->name) && !rule->holds()) return false;
     return true;
@@ -362,7 +379,7 @@ static void choose(const routine &r, const choices &c, u64 seed) {
     dice = seed * 0x2545F4914F6CDD1Dull + r.address;
     now.r = &r;
     now.seed = seed;
-    now.process = some_process();
+    now.process = who_acts(r);
     now.argument_count = r.argument_count < ARGUMENTS ? r.argument_count : ARGUMENTS;
     for (u32 i = 0; i < now.argument_count; i++) now.arguments[i] = some_argument(c, r.arguments[i], i);
     for (u32 i = 0; i < limit_count; i++) {
@@ -410,8 +427,9 @@ static void choose(const routine &r, const choices &c, u64 seed) {
             owner = p && in_ram(p->me.at) && roll(3) ? p->me.at : guest_of(hero_obj);
             for (u32 i = 0; i < now.argument_count; i++) if (r.arguments[i] == ARG_OBJ && roll(2)) owner = now.arguments[i];
         }
-        // There are 35 characters, 32 bands of depth and so many walkways.
-        u32 value = f.at == 0x78 ? roll(35) : f.at == 0x5c || f.at == 0xec ? roll(32) : f.at == 0xdc ? roll(S32(0x800d810c) + 1) : some_number(c);
+        // There are 35 characters, 32 bands of depth and so many walkways and floors.
+        u32 value = f.at == 0x78 ? roll(35) : f.at == 0x5c || f.at == 0xec ? roll(32) : f.at == 0xdc ? roll(S32(0x800d810c) + 1)
+                  : f.at == 0x3d2 ? roll(S32(0x800d7f78)) : some_number(c);
         if (owner) change(owner + f.at, value, f.size);
     }
     // How far the two are apart decides most of what a fighter does.
@@ -524,6 +542,7 @@ static void run_all(const char *folder) {
             tally &t = tallies[n];
             for (u32 k = 0; k < per_image && t.differences < 3; k++) {
                 choose(r, c, seed && per_image == 1 ? first : (first + k) * image_count + image);
+                if (!now.process) break;
                 memset(mkz_blocks, 0, sizeof mkz_blocks);
                 t.trials++;
                 mkz_low = mkz_nowhere = 0;

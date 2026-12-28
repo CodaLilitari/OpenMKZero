@@ -2,6 +2,8 @@
 // Special moves, reactions and the computer's decisions have files of their own.
 #include "mkz.h"
 
+TRY_AS(1, 3)
+
 enum { NOTHING = 0x800acb80, IN_AIR = 0x800acbe0, IN_LEAP = 0x800acb98 };      // lists for hero_may
 enum : s32 { NO_GROUND = 0x7530, KEEP = 13 };
 
@@ -225,7 +227,7 @@ PORT(80045018) void end_move(obj *o) {
     }
     r800617ac();
     if (!self->health) { r80061dbc(); return; }
-    become(r800163d0);
+    become(what_next);
 }
 
 // Another process goes on somewhere else at once
@@ -292,7 +294,7 @@ PORT(800475f4) u16 hero_does(proc *p) { return p != hero && hero ? hero->action 
 // Whether the hero blocks, and low. A computer's fighter asks before he strikes.
 PORT(8004736c) u16 hero_blocks(s16 *low, s32 how) {
     *low = 0;
-    if (U16(0x800d805c) || self == hero || r8001e870() == YES || self->foe_obj->look & 4) return NO;
+    if (U16(0x800d805c) || self == hero || hero_in_air() == YES || self->foe_obj->look & 4) return NO;
     u16 b = *self->foe->buttons;
     if (!(b & 8)) return NO;
     if (b & 0x4000) { *low = 1; return YES; }
@@ -407,7 +409,7 @@ PORT(80044610) void jump(obj *o, s32 speed, s32 rise, s32 gravity, u16 rate, s32
         if (o->speed < -most) o->speed = o->f58 = -most;
         if (self->each_frame) guest<>(self->each_frame);
         animate();
-        if (self->me->chr == 8 && self->me->y > -0xa0700) become_at(0x8013b934);
+        if (self->me->chr == 8 && (u32)self->me->y > 0xfff5f900u) become_at(0x8013b934);
     } while (o->y < self->ground && self->in_air && !self->on_rope);
     o->gravity = 0;
     stop(o);

@@ -151,6 +151,15 @@ struct trial_rule {
 };
 #define TRY_WHEN(routine, ...) static const trial_rule rule_for_##routine(#routine, [] { return (bool)(__VA_ARGS__); });
 
+// TRY_AS(low, high): whose turn it is in the trials of this file: a process with one of these numbers (pid)
+struct trial_cast {
+    const char *file;
+    u16 low, high;
+    const trial_cast *next;
+    trial_cast(const char *here, u16 from, u16 to);
+};
+#define TRY_AS(low, high) static const trial_cast the_cast(__FILE__, low, high);
+
 // TRY_WITH(routine, n, value): what the trials pass as its argument n. any(count) is a number below count.
 struct trial_gift {
     const char *name;

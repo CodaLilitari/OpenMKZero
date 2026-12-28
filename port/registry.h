@@ -9,7 +9,7 @@ struct routine {
     u8 module, result, argument_count;
     const u8 *arguments;
     void (*call)(psx_cpu *c);
-    const char *name;
+    const char *name, *file;
 };
 extern const routine routines[];
 extern const unsigned routine_count;

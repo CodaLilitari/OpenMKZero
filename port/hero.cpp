@@ -1,6 +1,8 @@
 // The hero, under the player's hands. Whatever he does ends in end_move, which starts this routine again.
 // The button lists (hero_may) start it with f3dc set to one of the states below.
 #include "mkz.h"
+
+TRY_AS(1, 3)
 #include "level.h"
 
 enum may : u32 { NOTHING = 0x800acb80, IN_LEAP = 0x800acb98, HANGING = 0x800acbb0, CROUCHED_MAY = 0x800acbc8,
@@ -39,7 +41,7 @@ PORT(8003a510) void wait_for_start(void) {
     busy = 0;
 }
 PORT(8003a5dc) void begin_hero(void) {
-    r8001e8b4();
+    announce();
     self->f3dc = 0;
     become(hero_control);
 }

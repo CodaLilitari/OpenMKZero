@@ -220,13 +220,13 @@ PORT(80039b50) void begin_foe(void) {
     o->look |= 0x12;
     stop(o);
     set_rate(2);
-    if (o->chr == 7) become(r80016184);
+    if (o->chr == 7) become(foe_arrives);
     if (o->chr == 2 || o->chr == 5 || o->chr == 15) o->flags |= 0x100;
     start_script(0);
-    if (self->f39c & 0x8000) become(r80015ec0);
+    if (self->f39c & 0x8000) become(wait_on_rope);
     foe = self;
     foe_obj = self->me;
-    become(r80016184);
+    become(foe_arrives);
 }
 
 // ---- what scripts and hits switch on and off ------------------------------------------------------------------------

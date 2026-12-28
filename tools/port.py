@@ -87,7 +87,7 @@ def table(work):
     lines += ["", "// Not native yet: called by address, with whatever arguments the call has."]
     lines += [f"inline constexpr todo r{a}{{0x{a}}};" for a in sorted(used)]
     atomic(folder / "functions.h", "\n".join(lines) + "\n")
-    rows = [f"ROUTINE({level.upper()}, 0x{address:08x}, {name})" for (level, address), (name, _, _) in
+    rows = [f'ROUTINE({level.upper()}, 0x{address:08x}, {name}, "{file}")' for (level, address), (name, _, file) in
             sorted(found.items(), key=lambda i: (i[0][0] != "main", i[0]))]
     atomic(folder / "table.inc", "\n".join(["// Written by tools/port.py from the PORT lines. Do not edit.", *rows]) + "\n")
     answers = work / "checks/images/answers.txt"
