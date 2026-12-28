@@ -86,6 +86,12 @@ static void read_limits(const char *path) {
     if (f) fclose(f);
 }
 
+static bool left_out(const routine &r) {                        // NOT_TRIED in the source
+    for (u32 i = 0; i < limit_count; i++)
+        if (limits[i].argument == 99 && limits[i].module == r.module && limits[i].address == r.address) return true;
+    return false;
+}
+
 static const choices *choices_of(const routine &r) {
     static const choices none = {};
     for (u32 i = 0; i < known_count; i++)
@@ -465,7 +471,7 @@ static void run_all(const char *folder) {
         memcpy(base, psx_ram, sizeof base);
         for (unsigned n = 0; n < routine_count; n++) {
             const routine &r = routines[n];
-            if (!port_uses(n) || n % parts != mine || belongs_to_kernel(r.address)) continue;
+            if (!port_uses(n) || n % parts != mine || belongs_to_kernel(r.address) || left_out(r)) continue;
             if (r.module != MAIN && r.module != level) continue;
             const choices &c = *choices_of(r);
             now.original = port_original(r);

@@ -76,7 +76,12 @@ static bool listed(const char *list, u32 address, const char *name) {
     return false;
 }
 
+static u8 agreed[MKZ_BLOCKS];                  // what ran in comparisons that came out equal
+
 static void report(void) {
+    char name[1000];
+    snprintf(name, sizeof name, "%s.blocks", report_file);
+    if (FILE *b = fopen(name, "wb")) { fwrite(agreed, 1, sizeof agreed, b); fclose(b); }
     FILE *f = fopen(report_file, "w");
     if (!f) return;
     fprintf(f, "address\tmodule\tname\tcalls\tchecks\tdifferences\twaits\n");
@@ -118,6 +123,8 @@ static void setup(psx_cpu *c) {
     if (const char *path = psx_game_option("probe")) run_probe(path);
     if (const char *folder = psx_game_option("try")) { mode = TRY; run_trials(folder); }
 }
+
+enum : u32 { SCHEDULER = 0x8012e668 };        // where the original keeps the kernel's own registers
 
 // ---- comparing -------------------------------------------------------------------------------------
 enum { PAGE = 4096, PAGES = 0x200000 / PAGE };
@@ -161,7 +168,8 @@ static bool differs(const routine &r, u32 low, u32 high, const psx_cpu &start, c
         for (unsigned o = 0; o < PAGE; o += 4) {
             u32 a = 0x80000000u + p * PAGE + o, x, y, w;
             memcpy(&x, want + o, 4); memcpy(&y, got + o, 4); memcpy(&w, before + p * PAGE + o, 4);
-            if (x != y && !(a >= low && a < high)) say("memory", a, w, x, y);
+            if (x == y || (a >= low && a < high) || (a >= SCHEDULER && a < SCHEDULER + 0x38)) continue;
+            say("memory", a, w, x, y);
         }
     }
     return wrong;
@@ -184,7 +192,12 @@ static void compare(psx_cpu *c, psx_func original, unsigned n) {
         return;
     }
     comparing = ORIGINAL;
+    static u8 so_far[MKZ_BLOCKS], touched[MKZ_BLOCKS];
+    memcpy(so_far, mkz_blocks, sizeof so_far);
+    memset(mkz_blocks, 0, sizeof mkz_blocks);
     original(c);
+    memcpy(touched, mkz_blocks, sizeof touched);
+    memcpy(mkz_blocks, so_far, sizeof so_far);
     finish = *c;
     for (unsigned p = 0; p < PAGES; p++)
         if ((changed[p] = memcmp(before + p * PAGE, psx_ram + p * PAGE, PAGE) != 0)) {
@@ -198,6 +211,7 @@ static void compare(psx_cpu *c, psx_func original, unsigned n) {
     // What lies below the stack pointer is the original's own scratch space.
     u32 top = start.r[29];
     if (differs(r, top - 0x400, top, start, finish, native)) states[n].differences++;
+    else for (unsigned i = 0; i < MKZ_BLOCKS; i++) agreed[i] |= touched[i];
     states[n].checks++;
     for (unsigned p = 0; p < PAGES; p++) {
         const u8 *want = changed[p] ? after + p * PAGE : before + p * PAGE;

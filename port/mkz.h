@@ -188,7 +188,7 @@ inline void link_in(u32 &entry, packet *p) {
 // ---- variables everybody knows -------------------------------------------------------------------------
 GLOBAL(ptr<proc>, self, 0x800d8118);            // whose turn it is
 GLOBAL(ptr<proc>, first_process, 0x800d7e94);
-GLOBAL(ptr<proc>, free_processes, 0x800d8154);
+GLOBAL(ptr<proc>, free_processes, 0x800d823c);
 GLOBAL(u16, process_count, 0x800d8208);
 GLOBAL(ptr<proc>, hero, 0x800d7f88);
 GLOBAL(ptr<obj>, hero_obj, 0x800d7e04);

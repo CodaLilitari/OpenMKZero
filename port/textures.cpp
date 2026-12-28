@@ -59,7 +59,7 @@ PORT(80027d30) void load_picture(u32 from, s16 w, s16 h, s16 slot) {
     place at;
     s32 wide = cells(w), high = cells(h);
     if (!find_place(wide, high, CELLS, &at)) {
-        r80020e48();
+        give_up(0);
         t.page = GetTPage(1, 0, 384, 0);
         t.u = t.v = 0;
         return;
@@ -84,7 +84,7 @@ PORT(80028248) void load_small_picture(u32 from, s16 w, s16 h, s16 slot) {
     place at;
     s32 half = w >> 1, wide = cells(half), high = cells(h);
     if (!find_place(wide, high, CELLS / 2, &at)) {
-        r80020e48();
+        give_up(0);
         t.page = GetTPage(1, 0, 384, 0);
         t.u = t.v = 0;
         return;
@@ -265,7 +265,7 @@ PORT(80028dd4) void drop_palette(s16 n) {
 PORT(80028e64) void put_palette(u32 from, s16 count, s16 n) {
     s32 many = count > 256 ? 256 : count, steps = (many >> 4) + ((many & 15) != 0);
     if (!packed_palettes) steps = 16;
-    if (n < 128) r80020e48();
+    if (n < 128) give_up(0);
     colours &c = palettes[n];
     c.kind = (u16)(n - 0x100) < 0x40 ? 0x200 : 0x100;
     for (s32 row = 0; row < 64; row++) {
@@ -293,7 +293,7 @@ PORT(80028e64) void put_palette(u32 from, s16 count, s16 n) {
         return;
     }
     c.clut = GetClut(0, 240);
-    r80020e48();
+    give_up(0);
 }
 
 // ---- starting over -----------------------------------------------------------------------------------------

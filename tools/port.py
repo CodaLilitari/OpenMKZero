@@ -75,7 +75,7 @@ def table(work):
         if new != text:
             atomic(path, new)
         used |= set(PLACEHOLDER.findall(new))
-    own = {n for path in PORT.glob("*.cpp") for n in re.findall(r"^struct (\w+) \{", path.read_text(encoding="utf-8"), re.M)}
+    own = {n for path in [*PORT.glob("*.cpp"), *PORT.glob("*.h")] if path.name not in ("mkz.h", "guest.h") for n in re.findall(r"^struct (\w+) \{", path.read_text(encoding="utf-8"), re.M)}
     said = set(re.findall(r"\w+", " ".join(signature for _, signature, _ in found.values())))
     lines = ["// Written by tools/port.py from the PORT lines. Do not edit.", "#pragma once",
              *(f"struct {n};" for n in sorted(own & said))]
@@ -269,15 +269,18 @@ def build(work, jobs=2, quiet=False):
     common = ["-fwrapv", "-fno-strict-aliasing", "-I", str(rt), "-I", str(gen), "-I", str(ROOT / "src")]
     if psx.WINDOWS:
         common.append("-D_CRT_SECURE_NO_WARNINGS")
-    skip = {"game_none.c", "play.c", "gpu_hw.c", "png_io.c", "bios.c", "cpu.c"}
+    skip = {"game_none.c", "play.c", "gpu_hw.c", "png_io.c", "bios.c", "cpu.c", "memory.c"}
     # A fault of the guest ends a trial instead of the run. The linker sends the other files' calls to
     # psx_stop through trials.cpp; the ones within cpu.c need another name.
     cpu = (rt / "cpu.c").read_text(encoding="utf-8")
     cpu = re.sub(r"(?m)^( +)psx_stop\(PSX_STOP_", r"\1mkz_stop(PSX_STOP_", cpu)
     cpu = cpu.replace('#include "runtime.h"', '#include "runtime.h"\nPSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);', 1)
-    if not (made / "cpu.c").exists() or (made / "cpu.c").read_text(encoding="utf-8") != cpu:
-        atomic(made / "cpu.c", cpu)
-    sources = [bios, made / "cpu.c", *(s for s in sorted(rt.glob("*.c")) if s.name not in skip), *sorted((ROOT / "src").glob("*.c")),
+    # Native code reads and writes the 1 KB scratchpad directly.
+    memory = (rt / "memory.c").read_text(encoding="utf-8").replace("static uint8_t scratchpad[", "uint8_t scratchpad[", 1)
+    for name, text in (("cpu.c", cpu), ("memory.c", memory)):
+        if not (made / name).exists() or (made / name).read_text(encoding="utf-8") != text:
+            atomic(made / name, text)
+    sources = [bios, made / "cpu.c", made / "memory.c", *(s for s in sorted(rt.glob("*.c")) if s.name not in skip), *sorted((ROOT / "src").glob("*.c")),
                *sorted(gen.glob("*.c")), *sorted(PORT.glob("*.cpp"))]
     headers = {True: files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", made / "table.inc", *rt.glob("*.h")]), False: files_id([*rt.glob("*.h"), *(ROOT / "src").glob("*.h")])}
     info = subprocess.check_output([cc, "--version"], text=True, timeout=15).splitlines()[0]
@@ -346,6 +349,7 @@ def check(work, routes, only=None):
                 have[k] += int(r[k])
         print(f"  {sum(int(r['calls']) for r in rows)} calls, {sum(int(r['checks']) for r in rows)} compared, "
               f"{sum(1 for r in rows if int(r['differences']))} routines differ")
+        remember(work, [folder / "routines.tsv.blocks"])
         if "differs" in p.stderr:
             bad += 1
             print("\n".join(p.stderr.splitlines()[:60]))
@@ -442,6 +446,9 @@ def limits(folder):
                 low, _, high = span.partition("..")
                 module = ("main", *LEVELS).index(m.group(1) or level[int(m.group(2), 16)])
                 lines.append(f"L {module:x} {int(m.group(2), 16):x} {int(n)} {int(low, 0) & 0xffffffff:x} {int(high, 0) & 0xffffffff:x}")
+        for m in re.finditer(r"^NOT_TRIED\((?:(\w+), )?([0-9a-f]{8}), ", path.read_text(encoding="utf-8"), re.M):
+            module = ("main", *LEVELS).index(m.group(1) or level[int(m.group(2), 16)])
+            lines.append(f"L {module:x} {int(m.group(2), 16):x} 99 0 0")
     (folder / "limits.txt").write_text("\n".join(lines) + "\n")
 
 

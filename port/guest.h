@@ -21,16 +21,21 @@ extern psx_cpu *cpu;         // the registers, for the routines that are not nat
 
 [[noreturn]] void port_stop(u32 where, const char *what, ...);
 
+extern "C" u8 scratchpad[0x400];   // 1 KB of fast memory at 0x1f800000. The original puts its stack there at times.
+
 inline u8 *host_of(u32 at) {
     u32 physical = at & 0x1FFFFFFFu;
-    if (physical >= 0x00800000u) port_stop(at, "%08x is not an address in RAM", at);
-    return psx_ram + (physical & 0x1FFFFFu);
+    if (physical < 0x00800000u) return psx_ram + (physical & 0x1FFFFFu);
+    if (physical - 0x1F800000u < 0x400u) return scratchpad + (physical & 0x3FFu);
+    port_stop(at, "%08x is not an address in RAM", at);
 }
 inline u32 guest_of(const void *p) {
     if (!p) return 0;
     size_t offset = (size_t)((const u8 *)p - psx_ram);
-    if (offset >= 0x200000u) port_stop(0, "a pointer to the host's memory was about to go into the game's");
-    return 0x80000000u + (u32)offset;
+    if (offset < 0x200000u) return 0x80000000u + (u32)offset;
+    offset = (size_t)((const u8 *)p - scratchpad);
+    if (offset < 0x400u) return 0x1F800000u + (u32)offset;
+    port_stop(0, "a pointer to the host's memory was about to go into the game's");
 }
 
 template <class T> struct ptr {
@@ -128,4 +133,5 @@ template <auto F> inline constexpr u32 at = known_address(F);
 template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no address: is it marked PORT?"); return A; }
 #define AT(routine) (checked<at<&routine>>())
 #define PORT(...)            /* PORT(address) or PORT(level, address): tools/port.py reads these */
+#define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
