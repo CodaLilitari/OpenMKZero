@@ -46,6 +46,7 @@ include/debugapi.h
 include/driverspecs.h
 include/errhandlingapi.h
 include/excpt.h
+include/fcntl.h
 include/fenv.h
 include/fibersapi.h
 include/fileapi.h

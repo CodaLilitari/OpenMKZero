@@ -39,7 +39,16 @@ def main():
             argv += [args.psx.resolve(strict=True),args.n64.resolve(strict=True)]
             if args.compare:
                 argv += ["--compare"]
-        subprocess.run(argv,cwd=tmp,env=dict(os.environ,OPENMKZERO_WORK=str(library)),check=True,timeout=1500)
+        try:
+            subprocess.run(argv,cwd=tmp,env=dict(os.environ,OPENMKZERO_WORK=str(library)),check=True,timeout=1500)
+        except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
+            log = library/"launcher/last-run.log"
+            if args.psx and log.is_file():
+                # The temporary library goes away on exit. Retain the failing command's log locally.
+                failure = out/"install-failure.log"
+                failure.write_bytes(log.read_bytes())
+                print("Last launcher log saved to",failure,file=sys.stderr)
+            raise
 
 
 if __name__=="__main__":

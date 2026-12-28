@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import io
 import json
+import os
 from pathlib import Path, PurePosixPath
 import re
 import shutil
@@ -126,6 +127,14 @@ def assemble(root, source, metadata, args):
             path.write_bytes(data)
     deps(app,args)
     save(app/"portable.json",dict(metadata,python=PYTHON,compiler=COMPILER,SDL3=psx.SDK_HASH))
+    # Compile from the packaged files with no system compiler on PATH.
+    # This catches missing SDK headers before the first media-dependent check.
+    with tempfile.TemporaryDirectory(dir=root.parent) as probe:
+        env = dict(os.environ, PATH=os.environ["SystemRoot"]+"\\System32", TEMP=probe, TMP=probe,
+                   PYTHONPATH="", PYTHONHOME="", CC="unavailable")
+        subprocess.run([app/"runtime/python/python.exe", "-X", "utf8", "-B", "-c",
+                        "import audition, pathlib; audition.build_probe(pathlib.Path.cwd())"],
+                       check=True, cwd=probe, env=env, timeout=90)
     gui.compile_gui(root/gui.TITLE,app/"launcher")
     for f in NOTICES:
         shutil.copyfile(app/f,root/f)
