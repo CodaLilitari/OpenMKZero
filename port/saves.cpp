@@ -1,26 +1,10 @@
 // The memory card: fourteen saved games in one file.
 #include "menus.h"
+#include "saves.h"
 
-struct saved_game {
-    s32 made;                   // a number that grows from one to the next
-    s32 level, lives_at_first, points, things[10], buttons[8];
-    s32 difficulty, sound, music, other_prison, credits_at_first;
-    s32 number;                 // of those made in this level
-    s32 lives, credits;
-};
-struct card_file {
-    u8 picture[0x200];          // what the console's own menu shows
-    s32 next;
-    s32 empty[14];
-    s32 made_in[7];             // by level, in the order one plays them
-    u32 sum;
-    saved_game games[14];
-};
-static_assert(sizeof(saved_game) == 0x78 && offsetof(card_file, games) == 0x25c, "card_file");
 GLOBAL(card_file, card, 0x800d8cb0);
 GLOBAL(s16, credits_at_first, 0x800d784c);
 TABLE(s16, pad_map, 0x80108be8, 16);
-enum { READY, NO_CARD, NOT_FORMATTED, FULL_CARD };
 
 static const struct { u8 level; u32 name, word; } level_names[] = {      // and the password that leads there
     {WIND, 0x800d79f4, 0x800d7a54}, {EARTH, 0x800d79fc, 0x800d7a5c}, {PRISON, 0x800d7a04, 0x800d7a64}, {WATER, 0x800d7a0c, 0x800d7a6c},
@@ -58,7 +42,7 @@ static void take_options(const saved_game &g) {
     for (s32 n = 0; n < 8; n++) pad_map[n] = g.buttons[n];
 }
 void settings_from_card(void) {                                 // those of the game saved last
-    if (r8009057c() != READY || r80090690(&card)) return;
+    if (card_state() != READY || read_card(&card)) return;
     s32 last = -1, newest = -1;
     for (s32 n = 0; n < 14; n++)
         if (!card.empty[n] && newest < card.games[n].made) { newest = card.games[n].made; last = n; }
@@ -130,11 +114,11 @@ PORT(8004fc2c) void load_game(s32 n) {
 NOT_TRIED(8004f278, it is a menu and wants a memory card)
 PORT(8004f278) void card_menu(proc *dragons) {
     dragons->a1 = NO_DRAGONS;
-    s32 state = r8009057c();
+    s32 state = card_state();
     if (state == NOT_FORMATTED) { tell(FOR_LONG, 0, not_formatted); return; }
     if (state == NO_CARD) { tell(FOR_LONG, -1, no_card); return; }
     tell(FOR_A_MOMENT, 0, looking);
-    if (r80090690(&card)) r80090bcc(&card);
+    if (read_card(&card)) new_card_file(&card);
     game_list list;
     s32 line = 0;
     for (u32 before = ~0u;; before = pad_now, sleep(1)) {
@@ -186,21 +170,21 @@ PORT(800506fc) s32 ask_to_save(proc *dragons) {
 NOT_TRIED(80050990, it wants a memory card)
 PORT(80050990) s32 look_at_card(proc *dragons) {
     dragons->a1 = NO_DRAGONS;
-    s32 state = r8009057c();
+    s32 state = card_state();
     if (state == NOT_FORMATTED) return FORMAT;
     if (state == NO_CARD) { tell(FOR_LONG, -1, no_card); return ASK; }
     tell(FOR_A_MOMENT, 1, looking);
-    if (!r80090690(&card)) return empty_place() >= 0 ? WRITE : MAKE_ROOM;
-    r80090bcc(&card);
+    if (!read_card(&card)) return empty_place() >= 0 ? WRITE : MAKE_ROOM;
+    new_card_file(&card);
     return WRITE;
 }
 NOT_TRIED(80050e94, it wants a memory card)
 PORT(80050e94) s32 format_card(proc *dragons) {
     static const words formatting[] = {{75, 0x80014e8c}, {90, 0x80014ea8}};
-    if (r8009057c() != NOT_FORMATTED) return ASK;
+    if (card_state() != NOT_FORMATTED) return ASK;
     dragons->a1 = NO_DRAGONS;
     tell(FOR_A_MOMENT, 1, formatting);
-    return r80090af8() ? ASK : WRITE;
+    return format_the_card() ? ASK : WRITE;
 }
 NOT_TRIED(80050c30, it wants a memory card)
 PORT(80050c30) s32 ask_to_format(proc *dragons) {
@@ -217,7 +201,7 @@ PORT(80050c30) s32 ask_to_format(proc *dragons) {
         dragons->a1 = IN_FORMAT;
         if (!choose_one(before, &line)) continue;
         if (!line) return ASK;
-        r80090bcc(&card);
+        new_card_file(&card);
         return format_card(dragons);
     }
 }
@@ -276,9 +260,9 @@ PORT(800514d0) s32 save_game(proc *dragons) {
     g.other_prison = other_prison;
     g.credits_at_first = credits_at_first;
     g.credits = credits;
-    card.sum = r80090b94(&card);
+    card.sum = sum_of(&card);
     tell(FOR_A_MOMENT, 1, saving);
-    switch (r80090888(&card)) {
+    switch (write_card(&card)) {
     case READY:
         for (s32 i = 0; i < FOR_LONG; i++) {
             marble();

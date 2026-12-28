@@ -12,7 +12,7 @@ PORT(80026cf4) void start_picture(void) {
     guest<>(0x8009c238, 0);                                     // the picture
     guest<>(0x8009210c, 0x800f8dd8, 0x800f8e00, 34, 34);        // the pads
     guest<>(0x8009212c);
-    r8009052c();
+    start_cards();
     clear_image(0, 0, 1024, 512);
     guest<>(0x8009c4d0, 0);
     guest<>(0x80099da0);                                        // the geometry unit

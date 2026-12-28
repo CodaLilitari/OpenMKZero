@@ -629,7 +629,7 @@ PORT(8008b244) void giant_falls(void) {
     } while (n < m->frames - 1);
     U8(0x800d8108) = 13;
     self->a0 = 0x800bd368;
-    spawn(CLOUD, r8008d3c4);
+    spawn(CLOUD, explode_all_over);
     give_points(giant, 100);
     last_foe = nullptr;
     giant_fights = 0;

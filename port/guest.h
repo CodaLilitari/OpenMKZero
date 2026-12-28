@@ -20,6 +20,7 @@ typedef u32 addr;            // an address the port only passes on: mostly one o
 extern psx_cpu *cpu;         // the registers, for the routines that are not native yet
 
 [[noreturn]] void port_stop(u32 where, const char *what, ...);
+bool films_are_off(void);    // the player was told to leave them out
 
 extern "C" u8 scratchpad[0x400];   // 1 KB of fast memory at 0x1f800000. The original puts its stack there at times.
 

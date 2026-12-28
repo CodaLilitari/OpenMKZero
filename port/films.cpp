@@ -118,6 +118,7 @@ static bool may_skip(s32 n, s32 pictures) {
 NOT_TRIED(80084f04, it plays a film)
 PORT(80084f04) s32 play_film(s32 n, s32 deep) {
     enum { RING = 0x10000, CODES = 0x28000, SLICE = 0x2d00, START_OR_CROSS = 0x840, PAUSE = 9 };
+    if (films_are_off()) return 0;
     s32 pictures = 0, shown;
     film *f = &films[n];
     decoder *d = &unpacker;

@@ -63,6 +63,15 @@ static obj *moving_scenery(s32 file, u32 all, u32 known_as, s32 x, s32 y) {
 }
 static void size_and_turn(obj *o, s16 size, s16 angle) { o->scale_x = o->scale_y = size; o->fae = angle; }
 
+NOT_TRIED(8008f64c, it reads the disc)
+PORT(8008f64c) void put_guard_there(void) {                     // see big_guards.cpp
+    enum { FACING_US = 0x400, GUARDS_SIZE = 112, BEHIND = 0x37226 };
+    bool there = stage == 9;
+    obj *o = moving_scenery(0x4f, 0x800d8314, 0x800d8088, there ? 0x8e8000 : 0x186a000, -0x2d00);
+    if (!there) o->z = BEHIND;
+    size_and_turn(o, GUARDS_SIZE, FACING_US);
+}
+
 static void load_code(s32 file) {                               // the level's own
     free_all_memory();
     free_memory();
@@ -645,7 +654,7 @@ PORT(8002d198) void begin_prison(void) {
     S32(0x800d8100) = 0;
     gauges();
     other_company();
-    r8008f64c();
+    put_guard_there();
     if (stage == 3) load_file_for(0x800d7d20, 0x22);
     if (stage == 2 || stage == 4) { load_file_for(0x800d7ed0, 0x98); load_file_for(0x800d7ec4, 0x97); }
     if (stage >= 5 && stage != 9) {

@@ -397,7 +397,7 @@ static void freeze_everybody(void) {
 static void blast_things(void) {                                // and what else there is in two of the levels
     GLOBAL(ptr<obj>, thing, 0x800d8088);
     auto near_him = [](s32 far_) { return !thing->z && absolute(thing->x - hero_obj->x) < far_; };
-    if (S32(0x800d7674) && near_him(0x12d00)) send(at_address<proc>(U32(0x800d7fbc)), AT(r8008cd90));
+    if (S32(0x800d7674) && near_him(0x12d00)) send(at_address<proc>(U32(0x800d7fbc)), AT(blast_hits_guard));
     if (U8(0x800d7678) && near_him(0x25900)) U8(0x80135948) = 1;
 }
 TRY_WHEN(great_blast, !S32(0x800d7674) && !U8(0x800d7678))

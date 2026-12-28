@@ -101,6 +101,7 @@ static void save_blocks(void) {
 
 // Where a run goes. Both versions are led there in the same way, between two routines.
 static struct { int level = -1, stage; bool no_films, keeps_health, begun; } way;
+bool films_are_off(void) { return way.no_films; }
 static void read_way(void) {
     const char *level = psx_game_option("level"), *films = psx_game_option("movies"), *health = psx_game_option("health");
     if (level && sscanf(level, "%d/%d", &way.level, &way.stage) < 1) psx_game_option_reject("level");
@@ -108,7 +109,7 @@ static void read_way(void) {
     if (health && !(way.keeps_health = !strcmp(health, "keep"))) psx_game_option_reject("health");
 }
 static bool led(psx_cpu *c, u32 entry) {                        // whether that was all there is to do
-    if (entry == 0x80084f04u && way.no_films) { c->r[2] = 0; return true; }
+    if (entry == 0x80084f04u && films_are_off()) { c->r[2] = 0; return true; }
     if (entry == 0x8002a830u && way.level >= 0) S32(0x800d76a8) = way.level;          // a new game
     if (entry == 0x80032d60u && way.level >= 0 && !way.begun) { way.begun = true; stage = (s16)way.stage; }
     return false;
