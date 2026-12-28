@@ -81,7 +81,7 @@ PORT(80026f94) void draw_background(void) {
 }
 
 // ---- pictures that move: their images take turns in video memory ---------------------------------------------------------------
-struct moving_image { s32 short_ones; s16 w, h; s32 slot; u8 image[1]; };       // short_ones: 16 colours
+struct moving_image { s32 short_ones; s16 w, h, slot, f0a; u8 image[1]; };  // short_ones: 16 colours
 static const moving_image *send_image(const moving_image *m) {
     const texture &t = textures[m->slot];
     load_image(t.x, t.y, t.w, t.h, guest_of(m->image));

@@ -548,6 +548,8 @@ def compare(work, routes, except_for=None, only=None, quiet=False):
             if not quiet:
                 first = (sub / "report.txt").read_text(errors="replace").splitlines()[:2] if (sub / "report.txt").exists() else [p.stderr[-300:]]
                 print(f"  {label}: {len(traces[label])} turns; {' '.join(x.strip() for x in first)}")
+            if p.returncode < 0:
+                print(f"  {label}: it crashed (signal {-p.returncode})")
         a, b = traces["original"], traces["native"]
         same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
         if same is None and abs(len(a) - len(b)) <= 40:
