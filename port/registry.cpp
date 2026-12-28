@@ -115,6 +115,7 @@ static void setup(psx_cpu *c) {
         if (sscanf(text, "%u/%u/%u", &images.next, &images.step, &images.count) == 3 && strchr(text, ':')) images.name = strchr(text, ':') + 1;
     if ((report_file = psx_game_option("port-report"))) atexit(report);
     if (psx_game_option("blocks")) atexit(save_blocks);
+    if (const char *path = psx_game_option("probe")) run_probe(path);
     if (const char *folder = psx_game_option("try")) { mode = TRY; run_trials(folder); }
 }
 

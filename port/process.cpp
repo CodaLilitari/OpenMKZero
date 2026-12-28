@@ -90,7 +90,7 @@ PORT(8003846c) proc *spawn_at(s16 pid, addr func) {
     p->gp = U32(0x8012e674);
     p->f3dc = p->f3de = 0;
     p->me = by->me;
-    p->a11 = by->a11;
+    p->script = by->script;
     memcpy(&p->a0, &by->a0, 10 * sizeof p->a0);
     return p;
 }

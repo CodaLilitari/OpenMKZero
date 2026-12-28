@@ -1,128 +1,165 @@
-// OpenMKZero port: the game's own structures and variables (US PlayStation, SLUS-00476).
+// OpenMKZero port: the game's structures and shared variables, and the calls every module uses.
 //
-// Fields and variables named fXXX or gXXXX are used but not understood yet. Give one a name when you know
-// what it is for, and only then.
+// Fields are named as far as their use is known. fNN stands for the word or half at offset 0xNN.
+// Positions are 24.8 fixed point: x to the right, y down, z away. Angles are 4096 to the circle.
 #pragma once
 #include "guest.h"
 
-// Many of the game's questions are answered this way. It comes from the arcade games' carry flag.
-enum { YES = 0x8000, NO = 0x4000 };
+// Questions are answered this way throughout. A few routines have a third answer, "neither".
+enum answer : u16 { YES = 0x8000, NO = 0x4000, NEITHER = 0x5555 };
 
 struct obj;
 struct proc;
 
+struct svec { s16 x, y, z, w; };
+struct vec { s32 x, y, z, w; };
+struct matrix { s16 m[3][3]; s16 pad; s32 t[3]; };          // 4.12, and where it moves things to
+struct rect { s16 x, y, w, h; };
+
+// One picture of an animation, as an object holds it: the disc's, turned the way the object faces.
+struct picture {
+    ptr<u8> image;
+    u16 w, h;
+    s16 left, top;              // from its corner to the object's own point
+    u16 mid, foot;              // the same, for the way it is turned now
+};
+
 // ---- a process ---------------------------------------------------------------------------------------
-// Everything that happens over time is one: a fighter, a camera move, a door. A process runs until it
-// sleeps, and goes on there some frames later. The words at the end are its registers. Whoever starts a
-// process leaves its arguments in them, and the new process gets a copy.
+// Everything that acts has one: fighters, the pause menu, a falling stone. See process.cpp.
 struct proc {
     ptr<proc> next;
     u32 f004;
-    addr pc;                    // where it goes on
-    u32 sp, fp, gp;             // the original's stack, in the 800 bytes below
+    addr pc;                    // 008: where it goes on
+    u32 sp, fp, gp;
     u8 stack[0x320];
-    ptr<u16> buttons;           // 338: what its player holds down
-    ptr<obj> obj2;
-    ptr<proc> child;            // 340
-    s32 f344;
-    ptr<obj> f348;
+    ptr<u16> buttons;           // 338: the pad it follows
+    ptr<obj> foe_obj;           // 33c: the one it fights, or belongs to
+    ptr<proc> foe;              // 340
+    ptr<proc> held;             // 344
+    ptr<obj> part;              // 348: a second object of its own: a head, a weapon
     s32 f34c;
-    s32 f350;                   // 350
-    u16 health;
+    ptr<obj> glow;              // 350: the coloured copy of a fighter's picture
+    u16 health;                 // 354
     u16 f356;
     u16 f358, f35a;
     s32 f35c;
     s32 f360, f364, f368, f36c;
     s32 f370, f374, f378, f37c;
-    s32 f380, f384, f388, f38c;
+    s32 f380, f384, f388;
+    addr each_frame;            // 38c: called every frame of a jump
     s32 f390, f394;
     ptr<obj> f398;
     s32 f39c;
-    s32 f3a0;                   // 3a0
-    u16 f3a4, f3a6, f3a8;
-    u16 action;                 // what a fighter is doing, for the others to ask
+    s32 f3a0;
+    u16 f3a4;
+    u16 rate, rate_left;        // 3a6: frames per picture of an animation, and left of this one
+    u16 action;                 // 3aa: what it is doing. Others go by this.
     s16 f3ac, f3ae;
-    s16 f3b0, f3b2;             // 3b0
-    s32 ground;                 // the height it stands at
+    s16 on_ledge;               // 3b0
+    u16 in_air;                 // 3b2: frames since it left the ground
+    s32 ground;                 // 3b4: y of what is below it
     s32 f3b8;
-    u16 f3bc, f3be;
-    u16 f3c0, f3c2, f3c4, f3c6; // 3c0
-    u16 f3c8, f3ca, f3cc, f3ce;
-    s16 f3d0, f3d2, f3d4, f3d6; // 3d0
-    u16 pid;                    // what kind of process it is
-    s16 sleep;                  // frames until its next turn
+    u16 state;                  // 3bc
+    u16 f3be;
+    u16 f3c0, blow, f3c4, f3c6; // 3c2: the attack it is making
+    u16 f3c8, f3ca, hits, f3ce; // 3cc: how often it has been hit in a row
+    s16 f3d0, f3d2, f3d4, f3d6;
+    u16 pid;                    // 3d8: what kind of process
+    s16 sleep;                  // 3da: ticks until its next turn
     u16 f3dc, f3de;
-    ptr<obj> me;                // 3e0: its object
-    ptr<obj> a11;
+    ptr<obj> me;                // 3e0
+    ptr<s32> script;            // 3e4: the animation: see scripts.cpp
     s32 f3e8, f3ec;
-    addr func;                  // 3f0: the function it was last told to go on in
-    s32 a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10;
+    addr func;                  // 3f0: the routine it last went on in
+    s32 a0, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10;     // 3f4: its own variables, handed to its children
 };
-static_assert(sizeof(proc) == 0x420 && offsetof(proc, buttons) == 0x338 && offsetof(proc, me) == 0x3e0 &&
-              offsetof(proc, action) == 0x3aa && offsetof(proc, pid) == 0x3d8, "struct proc");
+static_assert(sizeof(proc) == 0x420 && offsetof(proc, buttons) == 0x338 && offsetof(proc, func) == 0x3f0 &&
+              offsetof(proc, pid) == 0x3d8 && offsetof(proc, ground) == 0x3b4, "proc");
 
-// ---- an object ---------------------------------------------------------------------------------------
-// A fighter, a missile, a drop of blood. Places and speeds have eight binary digits after the point.
+// ---- an object: something drawn at a place in the level ------------------------------------------------
 struct obj {
     ptr<obj> next;
     ptr<proc> owner;
-    s32 f8, fc;
-    s32 vx, vy, vz;             // 10
+    s32 kind, f0c;
+    s32 gravity;                // 010
+    s32 speed, fall;            // 014: along the way it faces, and down
     s32 f1c;
-    s32 f20, f24, f28;          // 20
-    s32 x, y, z;                // 2c
-    s32 f38, f3c, f40;          // 38
-    s32 f44, f48;
-    u16 f4c, f4e;
-    s32 f50, f54, f58;          // 50
-    u16 f5c, f5e;
-    s32 f60;                    // 60
-    u32 f64;
-    s16 f68, f6a, f6c, f6e;
-    s16 f70;                    // 70
-    u16 f72;
-    ptr<u32> f74;
-    u16 chr, f7a;               // 78: which character
-    s32 f7c;
-    u16 f80, f82;               // 80
+    s32 spin_x, spin_y, spin_z;
+    s32 x, y, z;                // 02c
+    s32 was_x, was_y, was_z;    // 038: a frame ago
+    s32 turn_x, turn_y, turn_z;
+    s32 off_x, off_y;           // 050: moves the picture, not the object
+    s32 f58;
+    s16 depth, f5e;             // 05c: lists are sorted by this, then by y
+    s32 f60;
+    u32 look;                   // 064: HIDDEN and so on
+    s16 page, u, v, w;          // 068: its picture in video memory
+    s16 h;
+    u16 tag;                    // 072: to find all of a kind
+    ptr<s32> shown;             // 074: the picture it shows, in its character's file
+    u16 chr, f7a;               // 078: the character
+    ptr<picture> pic;           // 07c
+    u16 clut, f82;
     s32 f84;
-    u16 f88, f8a;
-    u16 flags, f8e;             // 8c: 10 turned round, 20 upside down
-    s32 f90, f94, f98;          // 90
-    s16 f9c, f9e;
-    u8 r[4], g[4], b[4];        // a0: light at the four corners
-    s16 dirz, fae, dirx, fb2;   // ac
+    u16 scale_x, scale_y;       // 088: 256 is life size
+    u16 flags, f8e;             // 08c: MIRRORED and so on
+    s32 f90, f94;
+    ptr<s32> file;              // 098: its character's file: animations, then pictures
+    s16 slot, palette;          // 09c
+    u8 r[4], g[4], b[4];        // 0a0: a colour for each corner
+    s16 dirx, fae, dirz, fb2;   // 0ac: the way it moves, as an angle about y (fae)
     s32 fb4, fb8, fbc;
-    s32 fc0, fc4, fc8, fcc;     // c0
-    s32 fd0, fd4, fd8, fdc;     // d0
-    s32 fe0, fe4, fe8;          // e0
-    u16 fec, fee;
-    s32 ff0, ff4;               // f0
-    s16 ff8, ffa, ffc, ffe;
-    s16 f100, f102, f104, f106; // 100
-    s32 f108, f10c, f110, f114;
+    s32 fc0, fc4, fc8, fcc;
+    s32 fd0, fd4;
+    s32 height;                 // 0d8: from its point to its feet
+    s32 path;                   // 0dc: the walkway it is on, or 0
+    s32 along;                  // 0e0: how far along that
+    s32 fe4, fe8;
+    s16 fec, fee;
+    s32 ff0;
+    ptr<obj> ff4;
+    u16 ff8, ffa;
+    s16 tint_r, tint_g, tint_b, f102;
+    s16 f104, f106;
+    picture own;                // 108
 };
-static_assert(sizeof(obj) == 0x118 && offsetof(obj, x) == 0x2c && offsetof(obj, chr) == 0x78 &&
-              offsetof(obj, flags) == 0x8c && offsetof(obj, f102) == 0x102, "struct obj");
+static_assert(sizeof(obj) == 0x118 && offsetof(obj, x) == 0x2c && offsetof(obj, look) == 0x64 &&
+              offsetof(obj, pic) == 0x7c && offsetof(obj, file) == 0x98 && offsetof(obj, own) == 0x108, "obj");
 
-// ---- variables ---------------------------------------------------------------------------------------
-GLOBAL(ptr<proc>, self, 0x800d8118);            // the process that has its turn
-GLOBAL(ptr<proc>, first_process, 0x800d7e94);   // the list of those that run
-GLOBAL(ptr<proc>, free_processes, 0x800d823c);
+enum { MIRRORED = 0x10, UPSIDE_DOWN = 0x20 };                  // obj::flags
+enum { HIDDEN = 0x20 };                                        // obj::look
+
+// ---- variables everybody knows -------------------------------------------------------------------------
+GLOBAL(ptr<proc>, self, 0x800d8118);            // whose turn it is
+GLOBAL(ptr<proc>, first_process, 0x800d7e94);
+GLOBAL(ptr<proc>, free_processes, 0x800d8154);
 GLOBAL(u16, process_count, 0x800d8208);
-GLOBAL(ptr<proc>, hero, 0x800d7f88);            // Sub-Zero's process
-GLOBAL(ptr<obj>, hero_obj, 0x800d7e04);         // and his object
-GLOBAL(u16, frames_passed, 0x800d82ce);         // television frames since the last tick; an interrupt counts them
+GLOBAL(ptr<proc>, hero, 0x800d7f88);
+GLOBAL(ptr<obj>, hero_obj, 0x800d7e04);
+GLOBAL(ptr<proc>, foe, 0x800d7f8c);             // whoever the hero fights
+GLOBAL(ptr<obj>, foe_obj, 0x800d7e08);
+GLOBAL(u16, frames_passed, 0x800d82ce);         // vertical blanks since the last tick
 GLOBAL(s16, pause_state, 0x800d804a);
+GLOBAL(s32, level, 0x800d76a8);
+GLOBAL(s16, difficulty, 0x800d7df6);
+GLOBAL(ptr<obj>, scene, 0x800f9310);            // objects to draw, back to front
+GLOBAL(ptr<obj>, scene2, 0x800eca10);
+GLOBAL(s32, fighters_depth, 0x800d7e2c);
+GLOBAL(ptr<u16>, hero_may, 0x800d8258);         // what a button may start just now, by button
+GLOBAL(ptr<u16>, foe_may, 0x800d8260);
+GLOBAL(s16, busy, 0x800d81de);                  // no button may interrupt this
 
-template <class T> inline T &var(u32 a) { return *(T *)(psx_ram + (a & 0x1FFFFF)); }
-template <class T> inline T *table(u32 a) { return (T *)(psx_ram + (a & 0x1FFFFF)); }
-#define S8(a)  var<s8>(a)
-#define U8(a)  var<u8>(a)
-#define S16(a) var<s16>(a)
-#define U16(a) var<u16>(a)
-#define S32(a) var<s32>(a)
-#define U32(a) var<u32>(a)
+// Memory without a name yet
+inline s8 &S8(u32 a) { return *(s8 *)host_of(a); }
+inline u8 &U8(u32 a) { return *(u8 *)host_of(a); }
+inline s16 &S16(u32 a) { return *(s16 *)host_of(a); }
+inline u16 &U16(u32 a) { return *(u16 *)host_of(a); }
+inline s32 &S32(u32 a) { return *(s32 *)host_of(a); }
+inline u32 &U32(u32 a) { return *(u32 *)host_of(a); }
+template <class T> inline T *table(u32 a) { return (T *)host_of(a); }
+
+inline s32 absolute(s32 v) { return v < 0 ? -v : v; }
+inline s32 whole(s32 fixed) { return fixed >> 8; }
 
 #include "functions.h"
 
@@ -130,3 +167,6 @@ template <class T> inline T *table(u32 a) { return (T *)(psx_ram + (a & 0x1FFFFF
 [[noreturn]] void become_at(addr func);
 #define become(routine) become_at(AT(routine))                 // go on in another routine, for good
 #define spawn(pid, routine) spawn_at(pid, AT(routine))         // start a process
+
+// The next word of a script
+inline s32 next_word(proc *p) { return *p->script++; }

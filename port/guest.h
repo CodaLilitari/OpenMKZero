@@ -38,6 +38,8 @@ template <class T> struct ptr {
     operator T *() const { return at ? (T *)host_of(at) : nullptr; }
     T *operator->() const { return (T *)host_of(at); }
     ptr &operator=(T *p) { at = guest_of(p); return *this; }
+    ptr &operator+=(s32 n) { at += n * (s32)sizeof(T); return *this; }
+    ptr operator++(int) { ptr was = *this; *this += 1; return was; }
 };
 
 template <class T> inline T *at_address(u32 a) { return a ? (T *)host_of(a) : nullptr; }

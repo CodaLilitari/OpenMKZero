@@ -75,7 +75,10 @@ def table(work):
         if new != text:
             atomic(path, new)
         used |= set(PLACEHOLDER.findall(new))
-    lines = ["// Written by tools/port.py from the PORT lines. Do not edit.", "#pragma once"]
+    own = {n for path in PORT.glob("*.cpp") for n in re.findall(r"^struct (\w+) \{", path.read_text(encoding="utf-8"), re.M)}
+    said = set(re.findall(r"\w+", " ".join(signature for _, signature, _ in found.values())))
+    lines = ["// Written by tools/port.py from the PORT lines. Do not edit.", "#pragma once",
+             *(f"struct {n};" for n in sorted(own & said))]
     for (level, address), (name, signature, _) in sorted(found.items(), key=lambda i: (i[1][2], i[0][1])):
         lines.append(f"{signature};")
     lines.append("")
@@ -138,7 +141,7 @@ def wrapped_config(work):
         key = f"0x{address:08x}"
         if module != "main":
             levels[module][key] = f"mkz_port_{module}"
-        elif kind != "library" and config["wrappers"].get(key) in (None, "mkz_transfer"):
+        elif config["wrappers"].get(key) in (None, "mkz_transfer"):
             config["wrappers"][key] = "mkz_port"
     config["overlay_wrappers"] = levels
     path = work / "build/psx/port-config.json"
@@ -266,10 +269,17 @@ def build(work, jobs=2, quiet=False):
     common = ["-fwrapv", "-fno-strict-aliasing", "-I", str(rt), "-I", str(gen), "-I", str(ROOT / "src")]
     if psx.WINDOWS:
         common.append("-D_CRT_SECURE_NO_WARNINGS")
-    skip = {"game_none.c", "play.c", "gpu_hw.c", "png_io.c", "bios.c"}
-    sources = [bios, *(s for s in sorted(rt.glob("*.c")) if s.name not in skip), *sorted((ROOT / "src").glob("*.c")),
+    skip = {"game_none.c", "play.c", "gpu_hw.c", "png_io.c", "bios.c", "cpu.c"}
+    # A fault of the guest ends a trial instead of the run. The linker sends the other files' calls to
+    # psx_stop through trials.cpp; the ones within cpu.c need another name.
+    cpu = (rt / "cpu.c").read_text(encoding="utf-8")
+    cpu = re.sub(r"(?m)^( +)psx_stop\(PSX_STOP_", r"\1mkz_stop(PSX_STOP_", cpu)
+    cpu = cpu.replace('#include "runtime.h"', '#include "runtime.h"\nPSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);', 1)
+    if not (made / "cpu.c").exists() or (made / "cpu.c").read_text(encoding="utf-8") != cpu:
+        atomic(made / "cpu.c", cpu)
+    sources = [bios, made / "cpu.c", *(s for s in sorted(rt.glob("*.c")) if s.name not in skip), *sorted((ROOT / "src").glob("*.c")),
                *sorted(gen.glob("*.c")), *sorted(PORT.glob("*.cpp"))]
-    headers = {True: files_id([*PORT.glob("*.h"), *made.iterdir(), *rt.glob("*.h")]), False: files_id([*rt.glob("*.h"), *(ROOT / "src").glob("*.h")])}
+    headers = {True: files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", made / "table.inc", *rt.glob("*.h")]), False: files_id([*rt.glob("*.h"), *(ROOT / "src").glob("*.h")])}
     info = subprocess.check_output([cc, "--version"], text=True, timeout=15).splitlines()[0]
 
     def compile_one(source):
@@ -281,7 +291,7 @@ def build(work, jobs=2, quiet=False):
             args += ["-O2", "-g1"]
         if native:
             args += ["-Wall", "-Wextra", "-Wno-unused-parameter", "-I", str(PORT), "-I", str(made)]
-        seen = headers[native] if not (native and source.name != "registry.cpp") else files_id([*PORT.glob("*.h"), made / "functions.h", *rt.glob("*.h")])
+        seen = headers[native] if not (native and source.name != "registry.cpp") else files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", *rt.glob("*.h")])
         key = digest(json.dumps([info, args, seen, sha(source)]).encode())
         obj = out / f"{source.stem}-{key[:18]}.o"
         if not obj.exists():

@@ -11,6 +11,8 @@
 //     --option seed=N            the first trial's number, to repeat one
 //     --option part=I/N          every Nth routine
 //     --option loud=1            say more about each difference
+//     --option probe=FILE        ask one of the disc's own routines instead: "w address word", "c address
+//                                arguments..." and "r address count", and it prints the answers
 //
 // Nobody else is running in a trial. A sleep returns at once, after the objects at hand have moved a
 // little, and the trial ends at the last sleep it is allowed.
@@ -31,6 +33,8 @@ void host_die(int number);
 unsigned host_files(const char *folder, const char *ending, char **names, unsigned room);
 
 bool trying;
+
+namespace trials {                    // the game has names like these too
 
 // ---- chance: the same number gives the same trial ---------------------------------------------------
 static u64 dice;
@@ -130,7 +134,8 @@ static u32 some_argument(const choices &c, u8 kind, unsigned n) {
 
 // ---- one trial --------------------------------------------------------------------------------------
 enum { PAGE = 4096, PAGES = 0x200000 / PAGE, ARGUMENTS = 10, CHANGES = 24, NOTES = 400 };
-static u8 base[0x200000], after[0x200000], changed[PAGES], scratch_page[0x400];
+static u8 base[0x200000], after[0x200000], changed[PAGES];
+static u32 spare[0x400 / 4];
 
 static struct trial {
     const routine *r;
@@ -149,13 +154,7 @@ static struct run {
 } runs[2], *running;
 
 static jmp_buf out;
-
-[[noreturn]] void trial_over(ending how, u32 detail) {
-    running->how = how;
-    running->detail = detail;
-    trying = false;
-    longjmp(out, 1);
-}
+static u32 unit[2][32];
 
 static void note(u64 what) {
     if (running->note_count < NOTES) running->notes[running->note_count++] = what;
@@ -164,38 +163,9 @@ static void note(u64 what) {
 static void put(u32 at, u32 value, u8 size) { memcpy(host_of(at), &value, size); }
 
 static void move(obj *o) {
-    o->x += o->vx >> 6;
-    o->y += o->vy >> 6;
-    o->z += o->vz >> 6;
-}
-
-void trial_sleep(s16 frames) {
-    note(0x51EE9000000ull | (u16)frames);
-    self->sleep = frames;
-    if (++running->sleeps > now.sleeps_allowed) trial_over(SLEPT, running->sleeps);
-    u64 kept = dice;
-    dice = now.seed * 977 + running->sleeps;
-    if (in_ram(self->me.at)) move(self->me);
-    if (hero_obj && self->me != hero_obj) move(hero_obj);
-    if (roll(4) == 0 && hero && in_ram(hero->buttons.at)) *hero->buttons ^= 1u << roll(16);
-    dice = kept;
-}
-
-// The stop of a whole run ends a trial instead. The linker sends every call here (tools/port.py).
-extern "C" {
-PSX_NORETURN void __real_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);
-PSX_NORETURN void __wrap_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
-    char text[600];
-    va_list ap;
-    va_start(ap, fmt);
-    vsnprintf(text, sizeof text, fmt, ap);
-    va_end(ap);
-    if (trying) {
-        snprintf(running->text, sizeof running->text, "%s", text);
-        trial_over(STOPPED, pc);
-    }
-    __real_psx_stop(kind, pc, "%s", text);
-}
+    o->x += (o->flags & MIRRORED ? -o->speed : o->speed) >> 6;
+    o->y += o->fall >> 6;
+    o->fall += o->gravity * 2;
 }
 
 static void fault(int number) {
@@ -245,7 +215,7 @@ static void waits(uint32_t entry) { if (trying) trial_over(WAITED, entry); }
 
 // ---- running both ------------------------------------------------------------------------------------
 static void begin(void) {
-    memcpy(psx_ram + (SPARE & 0x1fffff), scratch_page, sizeof scratch_page);
+    memcpy(psx_ram + (SPARE & 0x1fffff), spare, sizeof spare);
     for (u32 i = 0; i < now.change_count; i++) put(now.changes[i].at, now.changes[i].value, now.changes[i].size);
     static psx_cpu fresh;
     fresh.r[28] = 0x800d75ac;
@@ -253,6 +223,7 @@ static void begin(void) {
     fresh.r[31] = 0x80000080;
     fresh.cop0[COP0_SR] = 0x40000401;
     *cpu = fresh;
+    for (u32 i = 0; i < 32; i++) cpu->gte_ctrl[i] = i < 5 || (i >= 8 && i < 13) || (i >= 16 && i < 21) ? spare[64 + i] : spare[128 + i] >> 8;
     self = at_address<proc>(now.process);
     for (u32 i = 0; i < now.argument_count; i++) {
         if (i < 4) cpu->r[4 + i] = now.arguments[i];
@@ -279,6 +250,7 @@ static bool one(bool native) {
     }
     host_alarm(0);
     running->answer = cpu->r[2];
+    memcpy(unit[native], cpu->gte_ctrl, sizeof cpu->gte_ctrl);
     return running->how < STOPPED;
 }
 
@@ -317,6 +289,8 @@ static bool agrees(bool loud) {
             break;
         }
     if (b.how >= STOPPED) return good;
+    for (u32 i = 0; i < 31 && now.r->address >= 0x80090e70 && now.r->module == MAIN; i++)
+        if (unit[0][i] != unit[1][i]) say("the geometry unit's register %u: the original %08x, native %08x", i, unit[0][i], unit[1][i]);
     for (unsigned p = 0; p < PAGES; p++) {
         const u8 *want = changed[p] ? after + p * PAGE : base + p * PAGE, *got = psx_ram + p * PAGE;
         if (!memcmp(want, got, PAGE)) continue;
@@ -345,7 +319,16 @@ static void choose(const routine &r, const choices &c, u64 seed) {
     now.process = some_process();
     now.argument_count = r.argument_count < ARGUMENTS ? r.argument_count : ARGUMENTS;
     for (u32 i = 0; i < now.argument_count; i++) now.arguments[i] = some_argument(c, r.arguments[i], i);
+    if (r.address == 0x8009f31c || r.address == 0x8009f32c) now.arguments[2] = (s16)now.arguments[2] >> 3;
+    if (r.address == 0x80099e28) now.arguments[0] &= 0x7fffffff;      // a square root wants no less than 0
     now.sleeps_allowed = roll(4) == 0 ? 0 : 1 + roll(40);
+    // What a pointer to data leads to: numbers of every size, in halves or words.
+    for (u32 i = 0, style = 0, range = 1; i < sizeof spare / 4; i++) {
+        if (i % 64 == 0) { style = roll(5); range = 1u << (1 + roll(24)); }
+        auto half = [&](u32 r) { return (roll(2 * r) - r) & 0xffff; };
+        spare[i] = style == 0 ? half(0x8000) << 16 | half(0x8000) : style <= 2 ? half(0x1000) << 16 | half(0x1000)
+                 : style == 3 ? roll(2 * range) - range : roll(4) ? 0 : roll(16);
+    }
     now.change_count = 0;
     auto change = [&](u32 at, u32 value, u8 size) {
         u32 old = 0;
@@ -393,7 +376,53 @@ static int level_in(void) {
     return -1;
 }
 
-void run_trials(const char *folder) {
+}
+
+[[noreturn]] void trial_over(ending how, u32 detail) {
+    trials::running->how = how;
+    trials::running->detail = detail;
+    trying = false;
+    longjmp(trials::out, 1);
+}
+
+void trial_sleep(s16 frames) {
+    trials::note(0x51EE9000000ull | (u16)frames);
+    self->sleep = frames;
+    if (++trials::running->sleeps > trials::now.sleeps_allowed) trial_over(SLEPT, trials::running->sleeps);
+    u64 kept = trials::dice;
+    trials::dice = trials::now.seed * 977 + trials::running->sleeps;
+    if (trials::in_ram(self->me.at)) trials::move(self->me);
+    if (hero_obj && self->me != hero_obj) trials::move(hero_obj);
+    if (trials::roll(4) == 0 && hero && trials::in_ram(hero->buttons.at)) *hero->buttons ^= 1u << trials::roll(16);
+    trials::dice = kept;
+}
+
+// The stop of a whole run ends a trial instead. The linker sends every call here (tools/port.py).
+extern "C" {
+PSX_NORETURN void __real_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);
+PSX_NORETURN static void stop_here(psx_stop_kind kind, uint32_t pc, const char *fmt, va_list ap) {
+    char text[600];
+    vsnprintf(text, sizeof text, fmt, ap);
+    if (trying) {
+        snprintf(trials::running->text, sizeof trials::running->text, "%s", text);
+        trial_over(STOPPED, pc);
+    }
+    __real_psx_stop(kind, pc, "%s", text);
+}
+PSX_NORETURN void __wrap_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    stop_here(kind, pc, fmt, ap);
+}
+PSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    stop_here(kind, pc, fmt, ap);
+}
+}
+
+namespace trials {
+static void run_all(const char *folder) {
     const char *option = psx_game_option("trials"), *seed = psx_game_option("seed"), *part = psx_game_option("part"),
                *loud = psx_game_option("loud"), *result = psx_game_option("try-report");
     u32 per_image = option ? (u32)atoi(option) : 20, mine = 0, parts = 1;
@@ -419,7 +448,6 @@ void run_trials(const char *folder) {
         fclose(f);
         int level = level_in();
         memcpy(base, psx_ram, sizeof base);
-        for (unsigned i = 0; i < sizeof scratch_page; i++) scratch_page[i] = (u8)(i * 37 + (i >> 5));
         for (unsigned n = 0; n < routine_count; n++) {
             const routine &r = routines[n];
             if (!port_uses(n) || n % parts != mine || belongs_to_kernel(r.address)) continue;
@@ -439,7 +467,7 @@ void run_trials(const char *folder) {
                         memcpy(after + p * PAGE, psx_ram + p * PAGE, PAGE);
                         memcpy(psx_ram + p * PAGE, base + p * PAGE, PAGE);
                     }
-                if (!good) continue;
+                if (!good || changed[0]) continue;              // it wrote where only the kernel may
                 static u8 touched[sizeof mkz_blocks];
                 memcpy(touched, mkz_blocks, sizeof touched);
                 one(true);
@@ -464,4 +492,31 @@ void run_trials(const char *folder) {
         if ((f = fopen(path, "wb"))) { fwrite(verified, 1, sizeof mkz_blocks, f); fclose(f); }
     }
     exit(wrong ? 1 : 0);
+}
+}
+
+void run_trials(const char *folder) { trials::run_all(folder); }
+
+// How the libraries' routines were measured: the disc's own copy as a black box.
+void run_probe(const char *path) {
+    FILE *f = fopen(path, "r");
+    char line[400];
+    while (f && fgets(line, sizeof line, f)) {
+        u32 v[9] = {}, n = 0;
+        for (char *at = line + 1, *end; n < 9; at = end, n++) {
+            v[n] = (u32)strtoul(at, &end, 16);
+            if (end == at) break;
+        }
+        if (line[0] == 'w') for (u32 i = 1; i < n; i++) U32(v[0] + 4 * (i - 1)) = v[i];
+        if (line[0] == 'r') for (u32 i = 0; i < v[1]; i++) printf("%08x%c", U32(v[0] + 4 * i), i + 1 < v[1] ? ' ' : '\n');
+        if (line[0] == 'c') {
+            cpu->r[28] = 0x800d75ac;
+            cpu->r[29] = 0x801fbec0;
+            cpu->r[31] = 0x80000080;
+            for (u32 i = 1; i < n; i++) { if (i <= 4) cpu->r[3 + i] = v[i]; else U32(cpu->r[29] + 4 * (i - 1)) = v[i]; }
+            psx_find_function(v[0])(cpu);
+            printf("%08x\n", cpu->r[2]);
+        }
+    }
+    exit(0);
 }
