@@ -129,11 +129,32 @@ The [5,020-frame input sequence](../checks/temple.txt) was also run without `--u
 
 Both runs reached 2,842,470,266 cycles, 807 HUD frames, 25 sound replacements and zero failed texture uploads. The final PNG SHA-256 was `6cf8817ea530744a9cefa73345a890afffa7f2b63c15e76b4dbf8bae90f5f620` for both. Elapsed time includes startup, capture and shutdown. These individual observations do not measure per-frame latency, physical monitor scanout, speaker quality or sustained performance in later rooms.
 
-## Preview 3 launcher checks
+## Windows Preview 3 release checks
+
+The [Windows kit and complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) were built from [d233278](https://github.com/CodaLilitari/OpenMKZero/commit/d233278fc59151cfccb65ec698ab34c1dacd6b0e). Anonymous downloads of both archives and the [checksum file](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) matched the local SHA-256 values. The complete source ZIP passed 34 synthetic tests, including a check against mismatched launcher and release versions.
+
+### Installation and upgrades
+
+With system Python and Clang off the search path, the extracted launcher rendered Play, Enhancements, Test lab and the Nintendo 64 page against an empty library. A fresh installation through the packaged launcher code built the PlayStation player, generated all three packs and ran the comparison. Adding the cartridge built the Nintendo 64 player. Switching the sound source to **Disc only** and back to **Best match** changed the cartridge count from 24 to zero and back to 24 out of 428 cues. The local MCP configuration and handshake passed.
+
+The 4× reports shared six listening examples. The paired report added three, and all nine matched the 9× source build byte for byte. The enhanced disc poses matched the reference side of the paired comparison. The 9× Direct3D 12 and Vulkan runs agreed across all six image pairs, including the 3840×2160 Temple scene. The launcher invalidates comparison reports from earlier releases. **Test lab → All three packs → Run** generated a current report and re-enabled **Compare**.
+
+### Windows front-end profile
+
+The [Preview 3 profile](../frontends/windows.json) installed a CUE and Z64 into a second disposable library with spaces in its path. Both editions passed repeat setup and reported ready. An 80-frame PlayStation boot created a 128 KiB card. Its SHA-256 stayed unchanged through these checks.
+
+| Check | Result |
+| --- | --- |
+| PlayStation input | Reference and native pad modes each passed their own 5,020-frame checks. Headless and SDL3 software output agreed within each mode. |
+| Nintendo 64 input | Boot, title, Temple, idle and movement passed. Headless and SDL3 movement output matched at frame 1,540. |
+| GPU readback | Direct3D 12 and Vulkan matched the 4× reference at frame 3,650. |
+| Local MCP | PlayStation start, state, step, capture and stop passed. Nintendo 64 replay and input each passed the one-frame smoke check. |
+
+### Launcher presentation
 
 The launcher draws the OpenMKZero name, carved Sub-Zero lettering and dragon seal in [Ice.cs](../launcher/Ice.cs). [Temple.cs](../launcher/Temple.cs) caches the background, renders the snow in the top band and leaves the controls on the stone below. The design draws on the title screens of both editions, the moonlit balcony in the [Shaolin Temples](https://www.trmk.org/games/mortal_kombat_mythologies_sub_zero/walkthrough/stage1.html), the [Wind Element](https://www.trmk.org/games/mortal_kombat_mythologies_sub_zero/walkthrough/stage2.html) and the stonework of the [Water Element](https://www.trmk.org/games/mortal_kombat_mythologies_sub_zero/walkthrough/stage4.html). The two original illustrations are embedded at build time. No network or game data is needed to draw the window.
 
-The [GUI smoke test](../tests/LauncherSmoke.cs) uses disposable preferences. It checks snowfall across two times, settings saved before the option existed, the saved toggle, unchanged launch commands, and the size and hit areas of the controls across three window sizes. The three screenshots here use both verified editions and a temporary 4K configuration.
+The [GUI smoke test](../tests/LauncherSmoke.cs) uses disposable preferences. It checks snowfall across two times, settings saved before the option existed, the saved toggle, unchanged launch commands, and the size and hit areas of the controls across three window sizes. With both editions and a temporary 4K configuration, the packaged launcher code reproduced the [Play](screenshots/launcher.png), [Enhancements](screenshots/enhancements.png) and [Test lab](screenshots/test-lab.png) screenshots byte for byte.
 
 A separate Windows session checked the animation timer during first focus, page changes, toggling snow, minimize and restore, focus changes, a busy task and hiding the window. The timer stopped while inactive and resumed with focus. Additional offscreen checks covered 75%, 100%, 125%, 175% and 200% drawing scales, wide margins, an empty library and the silent Nintendo 64 page. These are launcher checks. They do not extend gameplay coverage.
 
