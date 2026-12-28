@@ -1,0 +1,53 @@
+{
+  "format": "OpenMKZero front end 1",
+  "release": "v0.1.0-preview.1",
+  "download": "https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.1/OpenMKZero-v0.1.0-preview.1-windows-x64.zip",
+  "package": "OpenMKZero-v0.1.0-preview.1-windows-x64.zip",
+  "sha256": "6c9b8f53aa58e06cf91ab3fcc2676c2ba31ce8c334dabe3c6b02238502b97ff5",
+  "directory": "OpenMKZero-v0.1.0-preview.1",
+  "system": "Windows",
+  "architecture": "x86_64",
+  "gui": "OpenMKZero Launcher.exe",
+  "guiRuntime": ".NET Framework 4.8",
+  "autoUpdate": false,
+  "networkRequired": false,
+  "firmware": [],
+  "workEnvironment": "OPENMKZERO_WORK",
+  "defaultWork": "%USERPROFILE%\\OpenMKZero-work",
+  "settings": "launcher/settings.json",
+  "command": ["app/runtime/python/python.exe", "-X", "utf8", "-B", "app/tools/openmkzero.py", "--work", "{work}"],
+  "status": ["status"],
+  "editions": [
+    {
+      "system": "PS1",
+      "serial": "SLUS-00476",
+      "region": "USA",
+      "sha1": "bf5803d35aa7f55dc60bebbac645fc0d4e99c978",
+      "size": 538586832,
+      "canonical": "BIN MODE2/2352",
+      "input": ["bin", "cue", "zip"],
+      "setup": ["setup", "--psx", "{image}", "--build"],
+      "launch": ["play"],
+      "save": "play/OpenMKZero.mcd",
+      "verify": ["check", "--pad", "reference"],
+      "graphics": ["SDL3", "Direct3D 12", "Vulkan"],
+      "audio": true,
+      "readyKey": "psx"
+    },
+    {
+      "system": "N64",
+      "serial": "NMYE",
+      "region": "USA",
+      "sha1": "ef3df4e1496260d44c44ab7dd145751141f11c60",
+      "size": 16777216,
+      "canonical": "Z64 big endian",
+      "input": ["z64", "v64", "n64", "zip"],
+      "setup": ["setup", "--n64", "{image}", "--build"],
+      "launch": ["play-n64"],
+      "verify": ["check-n64"],
+      "graphics": ["SDL3"],
+      "audio": false,
+      "readyKey": "n64"
+    }
+  ]
+}

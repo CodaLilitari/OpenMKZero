@@ -79,13 +79,36 @@ class MediaTests(unittest.TestCase):
                 list(cartridge.directory(bad, cfg))
 
     def test_tracker(self):
-        record = json.loads((work.ROOT / "config/tracker.json").read_bytes())
+        record = json.loads((work.ROOT / ".recomp.json").read_bytes())
+        self.assertEqual(record["$schema"], "https://recomp.fyi/schema/v1.json")
+        self.assertEqual(record["type"], "recomp")
         self.assertEqual(record["project"], "OpenMKZero")
         self.assertEqual(record["system"], ["PS1", "N64"])
         for src, item in zip(work.MEDIA.values(), record["original"], strict=True):
             self.assertEqual([src[k] for k in ("size", "serial", "sha1")],
                              [item[k] for k in ("size", "serial", "sha1")])
         self.assertEqual(cartridge.SPEC["sha256"], work.MEDIA["n64"]["sha256"])
+
+    def test_frontend_install_and_start_commands(self):
+        manifest = json.loads((work.ROOT / ".recomp.json").read_bytes())
+        entry, = manifest["launchers"]
+        self.assertEqual(entry["in"], "repo")
+        profile = json.loads((work.ROOT / entry["path"]).read_bytes())
+        self.assertEqual(profile["format"], entry["format"])
+        release = json.loads((work.ROOT / "config/release.json").read_bytes())
+        self.assertEqual(profile["package"], "OpenMKZero-" + profile["release"] + "-windows-x64.zip")
+        self.assertEqual(profile["download"], "https://github.com/" + release["repository"] +
+                         "/releases/download/" + profile["release"] + "/" + profile["package"])
+        self.assertRegex(profile["sha256"], r"^[0-9a-f]{64}$")
+        self.assertEqual(profile["command"][-3:], ["app/tools/openmkzero.py", "--work", "{work}"])
+        self.assertEqual(profile["status"], ["status"])
+        self.assertEqual([item["system"] for item in profile["editions"]], manifest["system"])
+        for key, item in zip(("psx", "n64"), profile["editions"], strict=True):
+            self.assertEqual(item["readyKey"], key)
+            for field in ("serial", "sha1", "size"):
+                self.assertEqual(item[field], work.MEDIA[key][field])
+            self.assertEqual(item["setup"], ["setup", "--" + key, "{image}", "--build"])
+            self.assertEqual(item["launch"], ["play" if key == "psx" else "play-n64"])
 
 
 class Comparisons(unittest.TestCase):

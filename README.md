@@ -6,6 +6,8 @@ OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two i
 
 Both editions have reached the first Temple encounter using recorded button inputs. **No full playthrough has been verified.** The project is gradually replacing translated routines with native code.
 
+[Replay results](docs/verification.md) · [recomp.board manifest](.recomp.json) · [Front-end integration](frontends/README.md)
+
 ![OpenMKZero displaying both verified editions and the optional 4K preset](docs/screenshots/launcher.png)
 
 ## Play on Windows

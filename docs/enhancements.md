@@ -15,7 +15,7 @@ Open **Enhancements** in the Windows launcher and choose **Best match** or **Dis
 | Edge refinement | The GPU looks for high-contrast corners across both axes and blends those pixels. A separate bounded contrast step brings out lower-contrast detail. This last pass skips pure 2D screens and movies and protects the upper-left HUD area. |
 | Native pad | Replaces the digital controller service and turns off SIO0. **This disables the memory card.** Leave it off for normal play. |
 
-The 4K preset was tested with an RTX 5070 Ti. The [validation runs](verification.md) used offscreen GPU readback. They establish output size, timing and image comparisons on that machine. Monitor refresh, frame pacing and performance during a complete game have separate test requirements.
+The 4K preset was tested with an RTX 5070 Ti. The [validation runs](verification.md#windows-preview-1-release-checks) used offscreen GPU readback and a separate Windows fullscreen test. They establish internal output size, virtual timing and image comparisons on that machine. Monitor refresh, frame pacing and performance during a complete game have separate test requirements.
 
 ## What the recipes build
 

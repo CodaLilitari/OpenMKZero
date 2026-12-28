@@ -6,7 +6,7 @@ Last checked 28 December 2026. These are research notes. OpenMKZero uses the two
 
 The indexed README of [smeagol44/MKMSZ-Decomp](https://github.com/smeagol44/MKMSZ-Decomp) identifies **Absolute Zero** as a native PC version built from an N64 decompilation with Byward Engine. It describes Windows, Linux and Steam Deck support, with resources taken from a user-supplied US revision 0 cartridge. That is the author's description. A source review, matching rebuild and full playthrough have not been independently verified here.
 
-There is a separate PS1 project. [PAumedes/MythologyKombat](https://github.com/PAumedes/MythologyKombat) describes its approach as static recompilation with PSXRecomp.
+The [PS1 tracker](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-ps1) also lists two independent projects. [PAumedes/MythologyKombat](https://github.com/PAumedes/MythologyKombat) describes static recompilation with PSXRecomp. [psxports/MortalKombatMythologies-xport](https://github.com/psxports/MortalKombatMythologies-xport/tree/cf31288d73259f94df7b955ff884d1907b684a59) describes a PlayStation decompilation. Its [release list](https://github.com/psxports/MortalKombatMythologies-xport/releases) was empty when checked. These are separate from the N64 project.
 
 ## What happened to Absolute Zero?
 
@@ -22,7 +22,7 @@ There is a separate PS1 project. [PAumedes/MythologyKombat](https://github.com/P
 
 I did not verify a downloadable source mirror. The [Decomp Buddy mirror index](https://tanookistudios.com/decomp-buddy/mirror.json) did not contain this project when checked. Searches of publicly visible repositories and commits, including forks and the exact revision, did not recover a matching tree. Archive checks included [Software Heritage](https://archive.softwareheritage.org/browse/origin/?origin_url=https://github.com/smeagol44/MKMSZ-Decomp), [the Wayback Machine](https://web.archive.org/web/*/https://github.com/smeagol44/MKMSZ-Decomp) and jsDelivr. Some later archive requests timed out or reported temporary unavailability. This is a bounded negative result.
 
-If a copy appears, compare its Git object identity and tree with the recorded revision. For a ZIP without Git history, record the origin, date, hash, scope and any license text before drawing conclusions. Do not conflate the other PS1 project, a randomizer or a retail ROM with this source.
+If a copy appears, compare its Git object identity and tree with the recorded revision. For a ZIP without Git history, record the origin, date, hash, scope and any license text before drawing conclusions. Neither PS1 project establishes the availability of the N64 source.
 
 ## Prototype leads
 

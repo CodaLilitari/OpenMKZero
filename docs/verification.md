@@ -27,7 +27,7 @@ The stepped checks stop at the title (2,630), mission (3,320), Temple (3,650), e
 
 At frame 3,650 the test compares the first 18,856 bytes of Temple code with live RAM and checks the digital pad packet for Right held. It also compares the entire resident Sub-Zero file against the disc at physical offset `0x13ff20`. See `checks/temple/result.json` and `checks/temple-native/result.json` under the work folder.
 
-The optional hardware check requests a specific GPU driver. It verifies the renderer line, dimensions and full RGB output with a fixed route. Vulkan uses SDL's offscreen video driver here. The driver warns about an unavailable headless surface extension. The GPU rendered to an offscreen target and returned a complete matching frame. No swapchain or monitor behavior was tested. See `checks/gpu/direct3d12.json` and `checks/gpu/vulkan.json`.
+The optional hardware check requests a specific GPU driver. It verifies the renderer line, dimensions and full RGB output with a fixed route. Vulkan uses SDL's offscreen video driver here. The driver warns about an unavailable headless surface extension. The GPU rendered to an offscreen target and returned a complete matching frame. This check does not exercise a window swapchain. See `checks/gpu/direct3d12.json` and `checks/gpu/vulkan.json`.
 
 ### Widescreen, edge refinement and local packs
 
@@ -70,9 +70,24 @@ After the first strict graphics check the preview explicitly acknowledges audio 
 
 [The reference pins](../checks/n64.json) cover the step count, graphics tasks, skipped audio, slot and framebuffer. Fresh results go to `checks/n64/result.json`. The hidden SDL3 window reads every RGB channel back at 1:1, with comparison at the guest framebuffer's five bits per channel.
 
+## Windows Preview 1 release checks
+
+The [published kit](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.1) passed a fresh installation from two user-supplied ZIPs with system Python and Clang absent from the search path. The launcher handlers built both editions, created all three packs, saved the MCP configuration and ran its smoke test. The extracted launcher executable rendered all four test views. The three populated views from the controls test matched the documentation PNGs byte for byte.
+
+In a separate library, the [front-end commands](../frontends/windows.json) installed a CUE with its raw BIN and a Z64 without a file dialog. Both repeated installs, readiness checks and replay commands passed. The PS1 player created its 128 KiB card at the declared location. This does not verify saving or loading progress in the game.
+
+After release, a Windows test ran SDL's `windows` video driver on a separate, inactive test desktop. The player created a borderless window covering that desktop's 1280×720 display. It rendered the Temple at **3840×2160 internally**, using the 4K preset, all three enhancements, unthrottled input replay and no card. Both drivers issued additional edge-filter draws through the window presentation path. The hashes below are from the game's internal readback, before monitor scaling.
+
+| Texture source | Direct3D 12 and Vulkan matching PNG SHA-256 at frame 3,650 |
+| --- | --- |
+| PlayStation disc only | `eb486ddeddc1f012d67862dee8a92b61a02bd5ec2a93b2fa4afe67205305934d` |
+| Disc and matched cartridge poses | `0fc4f3fb579e273612f46324da48cfd0de97aaacbba0a59b60b92ab13d32b90d` |
+
+Physical 4K output, controller hardware, refresh pacing and sustained frame rates remain untested.
+
 ## Next evidence to collect
 
 1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.
 2. Compare the original and native controller behavior at the first differing update. Preserve the reference when experimenting with faster timing.
 3. Extend the two live pose checks to more rooms and costumes. Keep substitutions optional and check both editions independently.
-4. Model one verified N64 audio task format before allowing any claim of sound support. Test on physical gamepads and a real window separately.
+4. Model one verified N64 audio task format before allowing any claim of sound support. Test physical gamepads and frame pacing separately.
