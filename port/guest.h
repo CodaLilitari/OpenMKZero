@@ -54,6 +54,10 @@ template <class T> inline bool operator!=(ptr<T> a, ptr<T> b) { return a.at != b
 
 template <class T> inline T *at_address(u32 a) { return a ? (T *)host_of(a) : nullptr; }
 
+// for (s32 n : each(3, 5, 8))
+template <size_t N> struct numbers { s32 v[N]; const s32 *begin() const { return v; } const s32 *end() const { return v + N; } };
+template <class... T> inline numbers<sizeof...(T)> each(T... n) { return {{(s32)n...}}; }
+
 // Named variables and tables at the addresses where the game keeps them.
 #define GLOBAL(type, name, address) \
     [[maybe_unused]] static type &name = *(type *)(psx_ram + ((address) & 0x1FFFFF))
@@ -137,8 +141,9 @@ constexpr u32 known_address(const todo *t) { return t->at; }
 template <class F> constexpr u32 known_address(F) { return 0; }
 template <auto F> inline constexpr u32 at = known_address(F);
 template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no address: is it marked PORT?"); return A; }
-#define AT(routine) (checked<at<&routine>>())
+#define AT(routine) (checked<::at<&routine>>())
 #define PORT(...)            /* PORT(address) or PORT(level, address): tools/port.py reads these */
+#define NOT_NEEDED(...)      /* NOT_NEEDED(address, why): the port does without this routine */
 #define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
 

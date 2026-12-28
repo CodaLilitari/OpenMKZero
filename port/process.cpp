@@ -231,3 +231,8 @@ PORT(800382b0) void restart(addr *, addr) {
     restart(&self->pc, func);
     __builtin_unreachable();
 }
+
+// ---- what the host's fibers do instead ------------------------------------------------------------------------------------------
+NOT_NEEDED(800381c8, it goes back to where the registers were kept)
+NOT_NEEDED(80038224, it keeps the registers)
+NOT_NEEDED(80038354, it empties the cache of the processor)

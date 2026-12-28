@@ -2,14 +2,6 @@
 #include "level.h"
 #include "play.h"
 
-struct find {
-    s32 x, y, z, depth;
-    s32 kind;                   // 10: see below
-    s32 what;                   // for its routine. Bit 15: it is not there yet
-    addr taken_by;              // 18: called when he has it
-    s32 w, h, picture, palette;
-    s32 taken;                  // 2c
-};
 enum { NEEDS_NO_ROOM = 2, PLAIN = 3, STANDS_STILL = 4 };
 enum { BENDS_DOWN = 0x30c, CROUCHES = 0x303, NOT_THERE = 0x8000 };
 

@@ -802,7 +802,6 @@ TABLE(face, ice, 0x800d95b0, PIECES);
 TABLE(lights, ice_light, 0x800d9eb0, PIECES);
 struct svec3 { s16 x, y, z; };
 TABLE(svec3, ice_speed, 0x800da2b0, PIECES);
-GLOBAL(ptr<proc>, in_pieces, 0x800d7b00);
 
 static void cut_into_pieces(const obj *o) {
     const picture *pic = o->pic;

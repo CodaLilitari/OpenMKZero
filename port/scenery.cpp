@@ -6,7 +6,13 @@
 // ---- pieces on a recorded way -------------------------------------------------------------------------------------
 static const matrix *way_of(const mesh &m) { return (const matrix *)(u8 *)m.frames; }
 
-LIMITS(800540d4, 0: 0..60)
+static u32 moving_piece(void) {                                 // for the trials
+    for (int i = 0; i < 1000; i++) { u32 n = any(mesh_count); if (meshes[n].frame_count > 1) return n; }
+    return 0;
+}
+static bool any_moves(void) { return meshes[moving_piece()].frame_count > 1; }
+TRY_WHEN(move_piece, any_moves())
+TRY_WITH(move_piece, 0, moving_piece())
 PORT(800540d4) s32 move_piece(s32 n) {                          // to its next place. The first one is only where it starts
     mesh &m = meshes[n];
     s32 now = m.f44 + 1;
@@ -15,7 +21,8 @@ PORT(800540d4) s32 move_piece(s32 n) {                          // to its next p
     m.place = way_of(m)[now];
     return now;
 }
-LIMITS(80054298, 0: 0..60)
+TRY_WHEN(move_piece_back, any_moves())
+TRY_WITH(move_piece_back, 0, moving_piece())
 PORT(80054298) s32 move_piece_back(s32 n) {
     mesh &m = meshes[n];
     s32 now = m.f44 - 1;
@@ -35,12 +42,16 @@ static s32 follow_piece(s32 n, s32 like, s32 now) {
     if (n != like) for (int i = 0; i < 3; i++) m.place.t[i] -= way[1].t[i] - from[i];
     return now;
 }
-LIMITS(80054180, 0: 0..60, 1: 0..60)
+TRY_WHEN(move_piece_like, any_moves())
+TRY_WITH(move_piece_like, 0, moving_piece())
+TRY_WITH(move_piece_like, 1, moving_piece())
 PORT(80054180) s32 move_piece_like(s32 n, s32 like) {
     s32 now = meshes[n].f44 + 1;
     return follow_piece(n, like, now >= meshes[like].frame_count ? 1 : now);
 }
-LIMITS(80054348, 0: 0..60, 1: 0..60)
+TRY_WHEN(move_piece_back_like, any_moves())
+TRY_WITH(move_piece_back_like, 0, moving_piece())
+TRY_WITH(move_piece_back_like, 1, moving_piece())
 PORT(80054348) s32 move_piece_back_like(s32 n, s32 like) {
     s32 now = meshes[n].f44 - 1;
     return follow_piece(n, like, now <= 0 ? meshes[like].frame_count - 1 : now);
@@ -191,26 +202,54 @@ PORT(80056b38) void go_up_and_down(void) {
 }
 
 // ---- where the camera may go -----------------------------------------------------------------------------------------------------------
-struct limit { s32 x, f04, f08, f0c, f10, f14, f18, floor, once, done; };       // a spot, as these see it
-static limit &limit_at(s32 n) { return *(limit *)&places[n]; }
 LIMITS(80056d78, 0: 0..20)
-PORT(80056d78) void camera_only_here(s32 n) { S16(0x800d82ba) = 1; eye.limited = 1; eye.left = eye.right = limit_at(n).x << 8; }
+PORT(80056d78) void camera_only_here(s32 n) { S16(0x800d82ba) = 1; eye.limited = 1; eye.left = eye.right = places[n].x << 8; }
 LIMITS(80056dc4, 0: 0..20)
-PORT(80056dc4) void camera_from_here(s32 n) { eye.limited = 1; eye.left = limit_at(n).x << 8; }
+PORT(80056dc4) void camera_from_here(s32 n) { eye.limited = 1; eye.left = places[n].x << 8; }
 LIMITS(80056e00, 0: 0..20)
-PORT(80056e00) void camera_to_here(s32 n) { eye.limited = 1; eye.right = limit_at(n).x << 8; }
+PORT(80056e00) void camera_to_here(s32 n) { eye.limited = 1; eye.right = places[n].x << 8; }
 LIMITS(80056e3c, 0: 0..20)
 TRY_WHEN(camera_at_floor, place_count > 20)
 PORT(80056e3c) void camera_at_floor(s32 n) {
-    limit &l = limit_at(n);
-    if (l.once && !l.done) {
+    spot &l = places[n];
+    if (l.more[1] && !l.more[2]) {
         if ((s16)hero->in_air) return;
-        l.done = 1;
+        l.more[2] = 1;
         S16(0x800d81d4) = 1;
     }
     S16(0x800d82bc) = 1;
     eye.f34 = 1;
-    eye.top = eye.bottom = (floors[l.floor].y << 8) - eye_height;
+    eye.top = eye.bottom = (floors[l.more[0]].y << 8) - eye_height;
+}
+// The same by number, for the levels that turn their places' numbers into rules
+void camera_does(const spot &s) {
+    enum : s32 { FAR_LEFT = (s32)0x90000000, FAR_RIGHT = 0x70000000 };
+    enum { SEEN_AT_ONCE = 512 };
+    GLOBAL(spot, high, 0x801289e8);                             // where it looks up or down, and where to the side
+    s32 one = s.more[0], other = s.more[1];
+    auto angles = [&](s32 n) { eye.least_angle = s.more[n]; eye.most_angle = s.more[n + 1]; };
+    auto distance = [&] { S32(0x800d7ab4) = 1; S32(0x800d7ab0) = one; S32(0x800d7ab8) = other; };
+    switch (number_of(s)) {
+    case 0: S32(0x800d76ac) = 0; eye_distance = SEEN_AT_ONCE; break;
+    case 1: high.y = s.y; high.h = s.h; high.kind = s.kind; break;
+    case 2: high.x = s.x; high.w = s.w; high.kind = s.kind; break;
+    case 3: S32(0x800d76ac) = 1; break;
+    case 4: S32(0x800d7aa4) = 1; S32(0x800d7aa0) = one; S32(0x800d7aa8) = other; break;
+    case 5: eye.left = FAR_LEFT; eye.limited = 1; eye.right = s.x << 8; angles(0); break;
+    case 6: eye.right = FAR_RIGHT; eye.limited = 1; eye.left = s.x << 8; angles(0); break;
+    case 7: eye.bottom = FAR_RIGHT; eye.f34 = 1; eye.top = (s.y << 8) - (s.h << 7); angles(0); break;
+    case 8: eye.top = FAR_LEFT; eye.f34 = 1; eye.bottom = s.y << 8; angles(0); break;
+    case 9: distance(); break;
+    case 10: distance(); S32(0x800d7abc) = one; break;
+    case 15: eye.limited = 1; eye.left = eye.right = s.x << 8; angles(0); break;
+    case 16:
+        if (hero->on_rope) break;
+        eye.f34 = 1;
+        eye.top = eye.bottom = (floors[one].y - other) << 8;
+        angles(6);
+        break;
+    case 17: most_view_y = one << 8; break;
+    }
 }
 PORT(80056f5c) void reach_checkpoint(void) {
     if (level == PRISON) guest<>(0x80134558);
@@ -219,7 +258,7 @@ PORT(80056f5c) void reach_checkpoint(void) {
 NOT_TRIED(80056fcc, it plays a film)
 PORT(80056fcc) void fall_in_prison(s32 n) {
     if (level != PRISON) return;
-    eye.bottom = (floors[limit_at(n).floor].y << 8) - eye_height;
+    eye.bottom = (floors[places[n].more[0]].y << 8) - eye_height;
     if (eye.bottom >= hero_obj->y - eye_height - 0x6e00 || hero->action == 0x30f) return;
     set_speed(hero_obj, 0);
     kill_all(0x56, 0xffff);

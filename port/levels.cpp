@@ -111,8 +111,13 @@ static void camera_at_hero(void) {
     eye.z = hero_obj->z - (eye_distance << 8);
 }
 static s32 first_x(void) { return S32(0x800ae198 + level * 12); }
-static void nothing_placed(void) { for (int i = 0; i < 400; i++) S16(0x80130348 + 8 * i) = -1; }
-static void enemies_from(u32 list) { U32(0x800d7e80) = list; }
+void nothing_placed(void) { for (int i = 0; i < 400; i++) S16(0x80130348 + 8 * i) = -1; }
+void everything_there(void) {
+    if (*at_address<s32>(U32(0x800d8210)) > 0) start_moving_images(0);
+    memset(&wall_there, 1, 256);
+    memset(&floor_there, 1, 256);
+}
+void enemies_from(u32 list) { U32(0x800d7e80) = list; }
 
 static void loading(s32 what) {                                 // a0 goes to the process that shows it
     self->a0 = what;
@@ -980,12 +985,7 @@ PORT(8002b594) void show_ending(void) {
 }
 
 // ---- two fights that belong to other levels --------------------------------------------------------------------------
-static void everything_there(void) {
-    if (*at_address<s32>(U32(0x800d8210)) > 0) start_moving_images(0);
-    memset(&wall_there, 1, 256);
-    memset(&floor_there, 1, 256);
-}
-static void keep_pieces_moving(void) {
+void keep_pieces_moving(void) {
     for (s32 n = 0; n < mesh_count; n++) if (meshes[n].frame_count > 0) { self->a8 = n; spawn(ANYBODY, keep_moving); }
 }
 static void start_fires(void) {

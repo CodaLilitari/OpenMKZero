@@ -9,6 +9,8 @@ enum : u32 {                                                    // variables wit
 };
 enum { WATER_COLOURS = 0x8738, STAYS_UPRIGHT = 0x1040, GLOWS = 0x2002, PLAIN = 2, FEET = 108 };
 
+GLOBAL(ptr<proc>, in_pieces, 0x800d7b00);                       // whoever falls to pieces just now: one at a time
+
 // A palette and a place in video memory, or nothing at all
 bool find_room(u32 colours, s32 w, s32 h, s16 &palette, s16 &slot);
 // An object with the picture that stands at a place in a file, and self->script at the same place

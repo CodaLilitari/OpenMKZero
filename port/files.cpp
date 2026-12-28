@@ -104,3 +104,10 @@ PORT(800863e0) s32 close_stream(s32 file) {
 TRY_WHEN(stream_size, (u32)open_file < 192)
 PORT(80086418) s32 stream_size(void) { return file_sizes[open_file]; }
 PORT(80086438) s32 move_stream(s32, s32 by, s32 from) { if (from == 1) file_position += by; return 0; }
+
+// The makers could read files from their own computer as well.
+NOT_NEEDED(800842ac, a place in the list of such files)
+NOT_NEEDED(800842f8, it opens one)
+NOT_NEEDED(80084348, it reads from one)
+NOT_NEEDED(800843b4, it moves within one)
+NOT_NEEDED(800843e8, it closes one)

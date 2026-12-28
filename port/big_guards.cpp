@@ -89,14 +89,6 @@ PORT(8008d018) void flame(void) {                               // a process: ev
     }
     leave();
 }
-struct beam {                                                   // of the Bridge
-    s16 dx, dy, dz; u8 f06[0x24 - 6];
-    s32 life; u8 f28[0x34 - 0x28];
-    s32 x, y, z; u8 f40[0x52 - 0x40];
-    s16 w, h;
-};
-GLOBAL(beam, lightning, 0x80136718);
-static_assert(offsetof(beam, life) == 0x24 && offsetof(beam, x) == 0x34 && offsetof(beam, w) == 0x52, "beam");
 static void end_lightning(void) { lightning.life = 0; stop_sound(0x211); }
 TRY_WHEN(aim_lightning, he_is_there() && level == BRIDGE)
 PORT(8008d22c) void aim_lightning(void) {
@@ -656,14 +648,13 @@ PORT(80090120) void show_guard_far_away(void) {                 // he gets up be
     for (;;) { next_pose(); sleep(4); }
 }
 
-struct door { s32 x; u8 f04[0x10]; u32 how; };                  // that he leaves open: a wall of the level
-static void open_way(u32 at) { door *d = table<door>(at); d->how &= ~0x8000u; d->x = giant_obj->x; }
-static void next_checkpoint(s32 guard_number, s16 next, u32 way) {
+static void drops(u32 at) { appear_at(table<find>(at), giant_obj->x); }              // a key, where he falls
+static void next_checkpoint(s32 guard_number, s16 next, u32 key) {
     stage = next;
     U8(0x80136a68) |= 1 << (guard_number - 1);
     play_sound(0x3b, 0, 0);
     spawn(ANYBODY, show_checkpoint);
-    open_way(way);
+    drops(key);
 }
 NOT_TRIED(8008d688, it reads the disc)
 PORT(8008d688) void guard_falls(void) {
@@ -693,7 +684,7 @@ PORT(8008d688) void guard_falls(void) {
     eye.limited = 0;
     eye.pace = 0;
     guard_fights = 0;
-    if (level == PRISON) open_way(0x8013660c);
+    if (level == PRISON) drops(0x8013660c);
     if (level == BRIDGE) {
         s32 which = U8(0x80136a6c);
         if (which == 1) next_checkpoint(1, 4, 0x801367b0);

@@ -6,6 +6,7 @@ enum { HIT, BLOCKED, KNOCKED };                                 // take_hit
 enum { REELS = 0x503, DEAD = 0x502, LIES = 0x509, FROZEN = 0x610 };         // proc::action
 
 inline void sound(s32 n) { play_sound(n, 0, my_side()); }
+inline void sound_either(s32 one, s32 other) { s32 n = chance(500) == YES ? one : other; sound(n); }
 inline void one_sound(s32 first, s32 count) { play_one_of(first, count, 0, my_side()); }
 inline void voice(s32 first, s32 count) { play_one_voice(first, count, 0, my_side(), self->me->chr); }
 inline void his_voice(s32 first, s32 count) { play_one_voice(first, count, 0, my_side(), self->foe_obj->chr); }

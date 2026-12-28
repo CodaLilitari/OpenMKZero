@@ -34,8 +34,10 @@ from media import prepare_psx
 
 PORT = ROOT / "port"
 MAP = ROOT / "symbols/us.tsv"
+UNUSED = ROOT / "symbols/us-unused.tsv"          # what nothing on the disc calls or points to
 LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
 DEFINITION = re.compile(r"^PORT\((?:(\w+), )?([0-9a-f]{8})\) (.*?)(\w+)\((.*?)\) \{", re.M)
+NOT_NEEDED = re.compile(r"^NOT_NEEDED\((?:(\w+), )?([0-9a-f]{8}), .*\)$", re.M)
 PLACEHOLDER = re.compile(r"\br(8[0-9a-f]{7})\b")
 
 
@@ -100,6 +102,15 @@ def table(work):
     return found
 
 
+def without_need():
+    """What the port does without: routines nothing uses, and those the port says why (NOT_NEEDED)."""
+    with UNUSED.open(encoding="utf-8", newline="") as f:
+        unused = {(r["module"], int(r["address"], 16)) for r in csv.DictReader(f, delimiter="\t")}
+    for path in PORT.glob("*.cpp"):
+        unused |= {(level or "main", int(address, 16)) for level, address in NOT_NEEDED.findall(path.read_text(encoding="utf-8"))}
+    return unused
+
+
 def map_functions(work):
     """Addresses and sizes of the game's own functions, for symbols/us.tsv."""
     rows = []
@@ -114,25 +125,30 @@ def map_functions(work):
 
 
 def coverage(listing=False):
-    found = definitions()
-    total, done = collections.Counter(), collections.Counter()
+    found, unused = definitions(), without_need()
+    total, done, spare = collections.Counter(), collections.Counter(), collections.Counter()
     size, native = collections.Counter(), collections.Counter()
     for module, address, length, kind in routes_known():
         if kind == "library":
             continue
         group = module if module != "main" else kind
+        key = (module, address)
+        if key in unused and key not in found:
+            total[group] += 0
+            spare[group] += 1
+            continue
         total[group] += 1
         size[group] += length
-        if (module, address) in found:
+        if key in found:
             done[group] += 1
             native[group] += length
         elif listing:
             print(f"{module} {address:08x} {length}")
-    print(f"{'part':10} {'routines':>13} {'bytes':>17}")
+    print(f"{'part':10} {'routines':>13} {'bytes':>17} {'':8} not needed")
     for group in total:
-        print(f"{group:10} {done[group]:5} / {total[group]:5} {native[group]:7} / {size[group]:7}  {100 * native[group] / size[group]:5.1f}%")
+        print(f"{group:10} {done[group]:5} / {total[group]:5} {native[group]:7} / {size[group]:7}  {100 * native[group] / size[group]:5.1f}% {spare[group]:10}")
     print(f"{'together':10} {sum(done.values()):5} / {sum(total.values()):5} {sum(native.values()):7} / {sum(size.values()):7}  "
-          f"{100 * sum(native.values()) / sum(size.values()):5.1f}%")
+          f"{100 * sum(native.values()) / sum(size.values()):5.1f}% {sum(spare.values()):10}")
 
 
 # ---- the checker -----------------------------------------------------------------------------------

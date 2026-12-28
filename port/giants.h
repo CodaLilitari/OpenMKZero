@@ -35,3 +35,14 @@ inline void hurt_hero(u16 health, addr reaction, s32 from_x) {
     hero->a8 = from_x;
     make_do(reaction, hero);
 }
+
+struct beam {                                                   // of lightning, on the Bridge: a cloud of its own kind
+    s16 dx, dy, dz; u8 f06[0x24 - 6];
+    s32 life; u8 f28[0x34 - 0x28];
+    s32 x, y, z;
+    s16 f40; u8 colour[4], glow[4];
+    u8 f4a[8];
+    s16 w, h;
+};
+GLOBAL(beam, lightning, 0x80136718);
+static_assert(offsetof(beam, life) == 0x24 && offsetof(beam, x) == 0x34 && offsetof(beam, colour) == 0x42 && offsetof(beam, w) == 0x52, "beam");

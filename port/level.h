@@ -28,7 +28,9 @@ struct mesh {                   // quads that are drawn together
 struct wall { s32 x, y, z, w, h, f14; u32 kind; u8 f1c[0x20]; };                  // a block nobody gets into. y is its foot
 struct platform { s32 x, y, z, count; svec points[16]; s32 f90; u32 kind; s32 f98, f9c[4], camera_y, fb0, slack; };
 struct rope { s32 x, y, z, count; s16 band, there; u32 kind; u8 f18[0x20]; svec points[16]; };
-struct spot { s32 x, y, z, w, h; u8 f14[0x3c - 0x14]; };                          // y is its foot
+struct spot { s32 x, y, z, w, h, there; u32 kind; s32 more[8]; };                // a place where something happens. y is its foot
+enum spot_kind : u32 { DEADLY = 0x30, LEVER = 0x80, VIEW_BEGINS = 0x100, VIEW_AT_FLOOR = 0x200, VIEW_ENDS = 0x400, NO_SKY = 0x800, VIEW_STAYS = 0x1000,
+    VIEW_CLOSER = 0x2000 };
 struct marker { s32 x, y, z, r, g, b; };                                         // the light around it
 struct walkway {                // a curve through points, for levels that turn
     s32 f000, count, x, y, z;
@@ -40,7 +42,7 @@ struct walkway {                // a curve through points, for levels that turn
     u8 f254[0x18];
     s32 start;
 };
-static_assert(sizeof(mesh) == 0x48 && sizeof(wall) == 0x3c && sizeof(platform) == 0xb8 && sizeof(rope) == 0xb8 &&
+static_assert(sizeof(mesh) == 0x48 && sizeof(wall) == 0x3c && sizeof(platform) == 0xb8 && sizeof(rope) == 0xb8 && sizeof(spot) == 0x3c &&
               sizeof(walkway) == 0x270 && offsetof(walkway, pace) == 0x194 && offsetof(platform, kind) == 0x94, "level");
 
 GLOBAL(s32, mesh_count, 0x800d7620);
@@ -60,3 +62,37 @@ GLOBAL(ptr<marker>, markers, 0x800d81e0);
 GLOBAL(s32, marker_count, 0x800d8230);
 GLOBAL(ptr<walkway>, paths, 0x800d80ac);
 GLOBAL(s32, path_count, 0x800d810c);
+
+// How the levels' own routines look at the places
+inline bool is_in(const spot &s, s32 x, s32 y) {                // whole dots
+    return s.y >= y && y >= s.y - s.h && x >= s.x - (s.w >> 1) && s.x + (s.w >> 1) >= x;
+}
+inline bool is_in(const spot &s, const obj *o) { return is_in(s, o->x >> 8, o->y >> 8); }
+struct piece_door { s16 piece, like, wall; };                   // a mesh that moves like another one, and the wall that goes with it
+inline s32 last_place(s32 piece) { return meshes[piece].frame_count - 1; }
+
+// Things that lie about: see finds.cpp
+struct find {
+    s32 x, y, z, depth;
+    s32 kind;                   // 10: see there
+    s32 what;                   // for its routine. Bit 15: it is not there yet
+    addr taken_by;              // 18: called when he has it
+    s32 w, h, picture, palette;
+    s32 taken;                  // 2c
+};
+inline void appear_at(find *f, s32 x) { f->what &= ~0x8000; f->x = x; }
+
+// Some levels number what their places do: bits 4 to 11 of the kind, with these above them
+enum : u32 { WHAT_HAPPENS = 0x8000, WHAT_CAMERA_DOES = 0xc000, SWITCHED_OFF = 0x4000 };
+inline s32 number_of(const spot &s) { return s.kind >> 4 & 0xff; }
+void camera_does(const spot &s);                                // scenery.cpp
+GLOBAL(s32, least_view_x, 0x800d7f44);                          // where the camera may be, if no place says anything else
+GLOBAL(s32, least_view_y, 0x800d7f4c);
+GLOBAL(s32, most_view_x, 0x800d7f54);
+GLOBAL(s32, most_view_y, 0x800d7f5c);
+
+// levels.cpp: what most of them do when they begin
+void nothing_placed(void);                                      // none of the foes has been there
+void everything_there(void);                                    // all walls and floors, and the moving pictures
+void keep_pieces_moving(void);
+void enemies_from(u32 list);
