@@ -28,3 +28,4 @@ inline void box_of(const obj *o) {                              // for what cove
     self->a2 = top_edge((obj *)o);
     self->a3 = bottom_edge((obj *)o);
 }
+void become_another(obj *o, u32 file, s32 chr, s32 what, u32 from, s32 how, s32 falls_to, bool drops = false);    // his cloak falls off

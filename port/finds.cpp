@@ -93,7 +93,7 @@ PORT(8005499c) void show_finds(void) {                          // a process: a0
             obj *o = shown[n].me;
             if (o->look & HIDDEN && !(f.what & NOT_THERE)) { o->look &= ~HIDDEN; o->x = f.x; o->y = f.y; }
             take_up(shown[n]);
-            if (!r80047d9c(self->me) && f.kind != STANDS_STILL) animate();
+            if (!is_out_of_view(self->me) && f.kind != STANDS_STILL) animate();
             put_down(shown[n]);
             bob(self->me);
             if (!(shown[n].me->look & HIDDEN) && wanted == -1 && hero->action == CROUCHES && *hero->buttons & 2 && in_reach(self->me)) {

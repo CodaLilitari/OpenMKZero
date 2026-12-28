@@ -332,7 +332,7 @@ static bool agrees(bool loud) {
         if (b.text[0]) say("it says: %s", b.text);
     }
     u32 mask = now.r->result == RESULT_BYTE ? 0xff : now.r->result == RESULT_HALF ? 0xffff : 0xffffffff;
-    if (a.answer - 0x80000000u < 0x800000u && b.answer - 0x80000000u < 0x800000u) mask &= 0x1fffff;      // a mirror of RAM
+    if ((a.answer & 0x7fffffff) < 0x800000u && b.answer - 0x80000000u < 0x800000u) mask &= 0x1fffff;      // a mirror of RAM
     if (a.how == RETURNED && b.how == RETURNED && now.r->result != RESULT_NONE && ((a.answer ^ b.answer) & mask))
         say("answer: the original %08x, native %08x", a.answer & mask, b.answer & mask);
     for (u32 i = 0; i < (a.note_count > b.note_count ? a.note_count : b.note_count); i++)
@@ -361,7 +361,8 @@ static bool agrees(bool loud) {
             u32 at = 0x80000000u + p * PAGE + o, x, y, w;
             if ((at >= STACK - 0x2000 && at < STACK) || port_leftover(at)) continue;
             memcpy(&x, want + o, 4); memcpy(&y, got + o, 4); memcpy(&w, base + p * PAGE + o, 4);
-            if (x == y || (x - 0x80000000u < 0x800000u && y - 0x80000000u < 0x800000u && !((x ^ y) & 0x1fffff))) continue;
+            // One place has several addresses. The original makes others than ours out of a file that is not there.
+            if (x == y || ((x & 0x7fffffff) < 0x800000u && y - 0x80000000u < 0x800000u && !((x ^ y) & 0x1fffff))) continue;
             char where[60] = "";
             if (at - 0x800f9428u < 60 * 0x420) {
                 u32 n = (at - 0x800f9428u) / 0x420;

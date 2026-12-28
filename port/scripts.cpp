@@ -102,8 +102,8 @@ static void place_at_foe(obj *o) {
         o->y = foe->y + (down << 8);
         return;
     }
-    if (!self->f3ae) o->x = 0;
-    o->x += by.x + foe->x;
+    s32 x = by.x + foe->x;
+    o->x = self->f3ae ? o->x + x : x;
     o->y = by.y + foe->y;
     o->z = by.z + foe->z;
 }

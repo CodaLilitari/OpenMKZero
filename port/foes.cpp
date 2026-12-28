@@ -883,7 +883,7 @@ PORT(8001efd4) void run_up_first(void) {
         animate();
         react();
     } while (floor_ahead(-self->f3a0, 96) && far_ >= away());
-    if (r80047d9c(self->me) && chance(500) == YES)
+    if (is_out_of_view(self->me) && chance(500) == YES)
         self->me->x = hero->me->x + (self->me->x < hero->me->x ? 0x1c200 : -0x1c200);
     done();
 }
@@ -897,7 +897,7 @@ PORT(8001ee64) void first_moves(void) {
     if (o->chr == 10) maybe_run_up();
     else if (o->chr == 11 && o->look & HIDDEN) {
         o->look &= ~HIDDEN;
-        if (difficulty < 3) become(r80066110);
+        if (difficulty < 3) become(come_up_elsewhere);
         do_one(0x800ac094);
     }
 }

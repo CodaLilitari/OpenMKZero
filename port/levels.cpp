@@ -116,7 +116,7 @@ static void begin_loading(s32 which, s32 pictures) {
     two_empty_pictures();
     clear_level_textures();
 }
-static void gauges(void) { spawn(ANYBODY, r80078b5c); }
+static void gauges(void) { spawn(ANYBODY, show_gauges); }
 static void other_company(void) {
     spawn(0x17, push_apart);
     spawn(ANYBODY, show_effects);

@@ -19,6 +19,7 @@ inline void light_up(obj *o, u8 light) { colour(o, light, light, light); }
 inline void place_here(const obj *o) { self->a0 = o->x; self->a1 = o->y; self->a2 = o->z; }
 inline addr blow_of(const obj *o, s32 n) { return U32(U32(0x80010fc8 + o->chr * 4) + n * 4); }
 inline bool hits(s32 n) { return strike(blow_of(self->me, n), 0) == YES; }          // with his blow n
+void ring_grows(s32 size, s32 by, s32 frames, s32 brighter);     // what the next ring of light is to do
 
 // For the trials: that a file is in memory, and what one of the variables of the process is to hold
 inline bool has_file(u32 variable) { return U32(variable) >> 24 == 0x80; }

@@ -385,3 +385,20 @@ PORT(80020474) s32 start_game(void) {
 // ---- light and dark ------------------------------------------------------------------------------------------------------------
 PORT(8007f08c) void go_dark(void) { for (u16 &row : brightness) { if (!row) leave(); row -= 16; } sleep(2); }
 PORT(8007f0f8) void go_light(void) { for (u16 &row : brightness) { if (row >= 128) leave(); row += 8; } sleep(2); }
+
+// ---- what the camera sees ----------------------------------------------------------------------------------------
+static vec as_seen(s32 x, s32 y, s32 z) {
+    vec v = {x + view->t[0], y + view->t[1], z + view->t[2], 0}, out;
+    turn_vector(view, &v, &out);
+    return out;
+}
+static s32 seen_across(void) { return eye_distance * 160 / S32(0x800d7680); }
+static s32 seen_down(void) { return eye_distance * 120 / S32(0x800d7680); }
+PORT(80047bc4) s32 is_leaving_view(const obj *o, s32 margin) {
+    vec at = as_seen(o->x >> 8, o->y >> 8, o->z >> 8);
+    s32 w = seen_across() / 2 + margin, h = seen_down() / 2 + margin;
+    return (o->speed < 0 && at.x < -w) || (o->speed > 0 && w < at.x) || (o->fall < 0 && at.y < -h) || (o->fall > 0 && h < at.y);
+}
+static bool outside(const vec &at, s32 margin) { return seen_across() + margin < absolute(at.x) || seen_down() + margin < absolute(at.y); }
+PORT(80047d9c) s32 is_out_of_view(const obj *o) { return outside(as_seen(o->x >> 8, o->y >> 8, o->z >> 8), 112); }
+PORT(80047ef0) s32 place_is_out_of_view(s32 x, s32 y, s32 z) { return outside(as_seen(x, y, z), 48); }

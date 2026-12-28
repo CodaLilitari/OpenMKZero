@@ -139,7 +139,6 @@ PORT(80080374) void splash(void) {                              // the god of wa
     leave();
 }
 PORT(80080310) void bleed_or_splash(void) {
-    enum { WATER_GOD = 11 };
     if (self->me->chr != WATER_GOD) spawn(ANYBODY, bleed_out);
     else {
         self->a9 += 0x1800;
@@ -602,7 +601,7 @@ PORT(8007ad2c) void throw_bomb(void) {                          // from a0, a1, 
     spawn(ANYBODY, explode);
     leave();
 }
-static void ring_grows(s32 size, s32 by, s32 frames, s32 brighter) {        // what spread_ring is to do
+void ring_grows(s32 size, s32 by, s32 frames, s32 brighter) {        // what spread_ring is to do
     S32(0x800d7db8) = by;
     S32(0x800d7dc0) = size;
     S32(0x800d7dc8) = frames;
@@ -657,6 +656,8 @@ PORT(8007b2b0) void explode(void) {
 }
 
 // ---- two pictures side by side that grow together: ice that bursts, and light ---------------------------------------------------------
+static bool ice_bursts(void) { self->script.at = 0xf74; self->a9 = 7; return with(&proc::a8, U32(WEAPONS)); }
+TRY_WHEN(burst_open, ice_bursts())
 PORT(8007e300) void burst_open(void) {                          // a8 the file, script and a9 the place in it
     blending = 1;
     u32 file = self->a8;
@@ -833,7 +834,7 @@ static void shrink(face &f, s32 part) {
 }
 TRY_WHEN(fall_to_pieces, with(&proc::a8, hero.at))
 PORT(8007f168) void fall_to_pieces(void) {                      // a process: a8 is who
-    enum { WATER_GOD = 11, GONE = 0x100 };
+    enum { GONE = 0x100 };
     in_frame<mesh, 184, 16> m;
     proc *he = at_address<proc>(self->a8);
     if (he->me->chr != WATER_GOD) he->health = 0;
@@ -895,7 +896,7 @@ PORT(8007f168) void fall_to_pieces(void) {                      // a process: a8
 // ---- fire on a floor, that burns whoever stands in it --------------------------------------------------------------------------------------
 TRY_WHEN(burn_there, with(&proc::a0, any(floor_count)))
 PORT(8007cf1c) void burn_there(void) {                          // before self->me, on the floor a0
-    enum { BURNS = 0x624, WIDE = 0x4800, LONG = 188, WATER_GOD = 11, FIRE_GOD = 12 };
+    enum { BURNS = 0x624, WIDE = 0x4800, LONG = 188 };
     proc *he = nullptr;
     S16(0x800d7d60) = 1;
     const obj *thrower = self->me;
@@ -936,7 +937,7 @@ PORT(8007cf1c) void burn_there(void) {                          // before self->
                 make_do(AT(burn), p);
             } else {
                 sound(0x145);
-                proc *flames = spawn(0x28, r80067e4c);
+                proc *flames = spawn(0x28, burn_where_he_was);
                 flames->f380 = 8;
                 flames->f388 = -0x3c00;
                 flames->f384 = self.at;

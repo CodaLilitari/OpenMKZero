@@ -1,12 +1,12 @@
-// How two of the hero's enemies end, the first one in the temple and the last one in the fortress: beaten,
-// they stand dazed, and his next uppercut takes the head off.
+// How two of the hero's enemies end, Scorpion in the temple and Sareena in the fortress: beaten, they stand
+// dazed. If he strikes them now with his uppercut it takes the head off. If he waits they fall down.
 #include "dust.h"
-#include "play.h"
+#include "specials.h"
 
 TRY_AS(1, 3)
 
 enum : u32 { FOUNTAIN = 0x800ae4d8 };                           // a cloud: of blood
-enum { UPPERCUT = 0x10e, STRUCK = 0x603, DEAD = 0x502, HIGH = 108, MOST = 0x7ff0ffff };
+enum { UPPERCUT = 0x10e, STRUCK = 0x603, HIGH = 108, MOST = 0x7ff0ffff };
 
 static bool in_temple(void) { return level == TEMPLE; }
 static u32 file_of_head(void) { return in_temple() ? OWN : 0x800d81c8; }
@@ -183,9 +183,8 @@ static void sink(obj *o, int pictures) { while (pictures--) { play(o); if (pictu
 
 TRY_WHEN(stand_dazed, at_an_end())
 PORT(800617ac) void stand_dazed(void) {
-    enum { SCORPION = 18, SHINNOK = 28 };
     obj *o = self->me;
-    if ((o->chr != SCORPION && o->chr != SHINNOK) || self->health) return;
+    if ((o->chr != SCORPION && o->chr != SAREENA) || self->health) return;
     r800a3c08(1);
     guest<>(in_temple() ? 0x80131024 : 0x80134274);
     play_song(in_temple() ? 0x20f : 0x23f);
@@ -211,7 +210,7 @@ PORT(800617ac) void stand_dazed(void) {
 
 TRY_WHEN(uppercut, !dazed_one || (at_an_end() && dazed_one->me))
 PORT(80045d2c) void uppercut(void) {
-    enum { HAND_X = 0x58f9, HAND_Y = 0x1dbc, HELD = 180, HEAVY = 0x200, SUPER = 1 };
+    enum { HAND_X = 0x58f9, HAND_Y = 0x1dbc, HELD = 180, HEAVY = 0x200 };
     obj *o = self->me;
     begin_move(o);
     whoosh();
@@ -251,7 +250,7 @@ PORT(80045d2c) void uppercut(void) {
     u16 hit = attack(0, 2, UPPERCUT, 11, 1, 8);
     self->action = STRUCK;
     if (hit == NO) sleep(10);
-    else if (U16(0x800d8004) == SUPER) sleep(18);
+    else if (blocked == 1) sleep(18);
     else {
         if (self->foe->state & HEAVY) { busy = 1; sleep(56); busy = 0; }
         sleep(32);

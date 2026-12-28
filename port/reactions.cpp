@@ -1,12 +1,11 @@
 // What a blow does to a fighter: how he reels, falls, lies and gets up. What a character does of its own
 // comes from lists on the disc. The hero and the others share all of this.
-#include "reactions.h"
+#include "specials.h"
 #include "level.h"
 
 TRY_AS(1, 3)
 
 enum : u32 { NOTHING = 0x800acb80 };                            // for hero_may
-enum { GUST = 4, WATER_GOD = 11, WIND_GOD = 8, FIRE_GOD = 12, SCORPION_ = 18, QUAN_CHI = 27, SHINNOK_ = 28, BIG_ONE = 29 };
 enum { IS_HEAVY = 0x200 };                                      // proc::state
 
 PORT(80060bfc) u16 is_played(void) { return self->f3be & 1 ? YES : NO; }
@@ -20,7 +19,7 @@ PORT(800627b0) void sound_of_fall(void) { either(37); }
 PORT(80062800) void hero_cries(void) { either(39); }
 PORT(800628f0) void sound_of_block(void) { sound(0x49); }
 PORT(8005f0d0) void thud(void) {
-    if (self->me->chr == WATER_GOD || self->me->chr == BIG_ONE) return;
+    if (self->me->chr == WATER_GOD || self->me->chr == SHINNOK) return;
     sound(0x10);
     play_voice(10, 0, my_side(), self->me->chr);
 }
@@ -39,7 +38,7 @@ PORT(800601c0) void shake_a_little(void) {
 // ---- those who are not what they look like --------------------------------------------------------------------------------
 // Some carry something, and some wear a cloak: at the first blow it flies off, and somebody else goes on.
 static s32 floor_below(const obj *o) { return floors[floor_under(48, o->x >> 8, o->y >> 8)].y << 8; }
-static void become_another(obj *o, u32 file, s32 chr, s32 what, u32 from, s32 how, s32 falls_to) {
+void become_another(obj *o, u32 file, s32 chr, s32 what, u32 from, s32 how, s32 falls_to, bool drops) {
     o->file.at = U32(file);
     self->me->chr = chr;
     set_script(0, 0);
@@ -50,7 +49,7 @@ static void become_another(obj *o, u32 file, s32 chr, s32 what, u32 from, s32 ho
     p->f388 = what;
     p->f384 = U32(from);
     p->each_frame = how;
-    p->f390 = 0;
+    p->f390 = drops;
     p->f380 = falls_to;
     o->flags &= ~0x100;
     self->state = (self->state & 1) | U32(0x800abe7c + self->me->chr * 4);
@@ -79,7 +78,7 @@ PORT(8005e020) void note_blow(void) {                           // the last six 
 PORT(8005de24) void lose_hold(void) {
     enum { TINTED = 0x1000 };
     obj *o = self->me;
-    if (o->chr == GUST) S16(0x800d813e) = S16(0x800d811c) = 0;
+    if (o->chr == SUB_ZERO) S16(0x800d813e) = S16(0x800d811c) = 0;
     self->hits++;
     o->gravity = 0;
     if (self->f3be & 8) S16(0x800d7d9a) = 1;
@@ -123,11 +122,11 @@ PORT(8005d8cc) void take_hit(u16 how, addr if_in_air, u16 more, addr then) {
         own = U32(0x800ae424 + self->me->chr * 4);
     }
     if (own) guest<>(own);
-    if (more && self->me->chr == BIG_ONE) {
+    if (more && self->me->chr == SHINNOK) {
         self->hits--;
         guest<>(U32(0x800ae380 + more * 4), (proc *)self);
-        if (self->me->chr != BIG_ONE || self->me->tag != 0x40) own_colours();
-    } else if (more || self->me->chr != BIG_ONE || self->me->tag != 0x40) own_colours();
+        if (self->me->chr != SHINNOK || self->me->tag != 0x40) own_colours();
+    } else if (more || self->me->chr != SHINNOK || self->me->tag != 0x40) own_colours();
     if (if_in_air && is_in_air() == YES) guest<>(if_in_air);
     if (then) guest<>(then);
 }
@@ -145,7 +144,7 @@ static void count_beaten(void) {
     points += U32(0x800ac9b8 + self->me->chr * 4) * 12 >> 8;
 }
 PORT(8005e98c) void see_if_beaten(void) {
-    if (self == hero || self->health || self->me->chr == SCORPION_ || self->me->chr == SHINNOK_) return;
+    if (self == hero || self->health || self->me->chr == SCORPION || self->me->chr == SAREENA) return;
     count_beaten();
     become(be_beaten);
 }
@@ -154,7 +153,7 @@ PORT(8005eb7c) void get_up(s16 script) {
     enum { CROUCH = 0x4000, JUMP = 0x1000, FROM_TRIP = 34 };
     self->a9 = 0x800ae49c;
     if (self == hero && !self->health) { self->action = LIES; end_move(self->me); }
-    if (self->me->chr != SCORPION_ && self->me->chr != SHINNOK_ && !self->health) {
+    if (self->me->chr != SCORPION && self->me->chr != SAREENA && !self->health) {
         end_of_script(30);
         play_on(4);
         be_beaten();
@@ -165,7 +164,7 @@ PORT(8005eb7c) void get_up(s16 script) {
         set_script(0, script);
         set_rate(2);
         for (; *self->script; sleep(1)) {
-            if (self->me->chr != BIG_ONE) react();
+            if (self->me->chr != SHINNOK) react();
             animate();
         }
         stand_dazed();
@@ -209,7 +208,7 @@ PORT(8005eb38) void lie_and_get_up(void) {
 PORT(8005e680) void drop_down(void) {
     drop_form(self->me);
     fly_off(0, 0, 0x7851);
-    if (self->me->chr != BIG_ONE) land_on_back();
+    if (self->me->chr != SHINNOK) land_on_back();
 }
 PORT(8005c6a4) void fall_on_back(void) {
     fly_off(0x2b333, -0x7851e, 0x7851);
@@ -304,7 +303,7 @@ PORT(8005d5ec) void enough_of_it(u16 if_steered, u16 after) {
     if (is_played() == YES && holds_back(self) == NO) after = if_steered;
     if (self->f3ca < after) return;
     if (wall_behind(self, 130) == NO) { self->a0 = 0x34333; slide_back(); return; }
-    r80078a38(0, AT(be_pushed_off));
+    send_foe(0, AT(be_pushed_off));
     end_blocking();
 }
 PORT(8005d5a4) void enough_6_4(void) { enough_of_it(6, 4); }
@@ -375,7 +374,7 @@ PORT(8005e0e0) void block_e0e0(void) {
 PORT(80062b80) void block_fire(void) {
     take_hit(BLOCKED, 0, 0, 0);
     sound_of_block();
-    proc *p = spawn(0x100, r80067d94);
+    proc *p = spawn(0x100, burn_him);
     p->f380 = 5;
     p->f384 = guest_of((proc *)hero);
     set_speed_from(self, self->me, 0x64ccc);
@@ -908,7 +907,7 @@ PORT(80062a30) void be_shot_forward(void) { be_hit_by_shot(-0x39999); }
 // ---- by the specials of the others ---------------------------------------------------------------------------------------------------------------------
 enum { PRISONER_ = 15, GUARD = 14 };
 static void fire_on_him(s32 what) {
-    proc *p = spawn(0x100, r80067d94);
+    proc *p = spawn(0x100, burn_him);
     p->f380 = what;
     p->f384 = guest_of((proc *)hero);
 }
@@ -1126,7 +1125,7 @@ PORT(80064060) void be_quaked(void) {
     shake_a_little();
     land_on_back();
 }
-PORT(8006412c) void big_one_reels(void) {
+PORT(8006412c) void shinnok_reels(void) {
     obj *o = self->me;
     take_hit(HIT, 0, 0, AT(enough_6_4));
     at_me();
@@ -1135,7 +1134,7 @@ PORT(8006412c) void big_one_reels(void) {
     play_script(4, 28);
     end_move(o);
 }
-PORT(800641e4) void big_one_slides(void) {
+PORT(800641e4) void shinnok_slides(void) {
     obj *o = self->me;
     self->script.at = foe_on_right(self);
     at_place(o);
@@ -1450,7 +1449,7 @@ PORT(8006032c) void freeze(void) {
     lose_hold();
     self->hits--;
     other_colours();
-    if (self->action == FROZEN && self->me->chr != BIG_ONE) {   // for the second time: the ice is thicker
+    if (self->action == FROZEN && self->me->chr != SHINNOK) {   // for the second time: the ice is thicker
         if (self->f3b8++ >= 9) self->f3b8 = 8;
         if (self->me->b[0] < 224) lighten(self->me, 16);
         for (s32 n = 0; n < self->f3b8 * 16; n++) { sleep(48); lighten(self->me, -1); }
@@ -1462,7 +1461,7 @@ PORT(8006032c) void freeze(void) {
     self->action = FROZEN;
     self->f3b8 = 0;
     o->look &= ~8;
-    if (o->chr == BIG_ONE) r80071a9c(); else sleep(256);
+    if (o->chr == SHINNOK) r80071a9c(); else sleep(256);
     thaw();
 }
 PORT(8006030c) void be_frozen(void) { freeze(); }
@@ -1501,13 +1500,13 @@ PORT(8005e7ec) void fade_away(void) {
 PORT(80061a78) void be_beaten(void) {
     if (self == last_foe) last_foe = nullptr;
     switch (self->me->chr) {
-    case FIRE_GOD: become(r80068e24);
-    case WATER_GOD: become(r80066468);
+    case FIRE_GOD: become(burn_out);
+    case WATER_GOD: become(boil_away);
     case WIND_GOD: become_at(0x801375e4);
-    case QUAN_CHI: become(r8006cd3c);
+    case QUAN_CHI: become(wait_for_his_end);
     }
     s32 chr = self->me->chr;
-    bool own_end = chr == SCORPION_ || (chr >= 8 && chr <= 10) || chr == 13 || chr == 14 || chr == 17 || (chr >= 19 && chr <= 24) || chr == SHINNOK_;
+    bool own_end = chr == SCORPION || (chr >= 8 && chr <= 10) || chr == 13 || chr == 14 || chr == 17 || (chr >= 19 && chr <= 24) || chr == SAREENA;
     if (!own_end && level != ARENA && level != FORTRESS) burn_up();
     else fade_away();
     sleep(900);
@@ -1574,12 +1573,11 @@ static void keep_apart(proc *p, s32 *pushed) {
     if (!*pushed) set_both_speeds(hero_obj, o); else set_his_speed(o);
 }
 PORT(80058100) void push_apart(void) {                          // a process
-    GLOBAL(s16, not_yet_, 0x800d7db0);
-    for (;;) {
+        for (;;) {
         sleep(1);
         if (!hero || hero_obj->look & 0x100) continue;
-        if (not_yet_) not_yet_--;
-        s32 waits = not_yet_, pushed = 0;
+        if (not_pushed) not_pushed--;
+        s32 waits = not_pushed, pushed = 0;
         for (u16 n = 0; n < 2; n++) {
             find_height(hero_obj);
             self->a4 = (s16)self->a6;

@@ -1,6 +1,7 @@
 // The hero, under the player's hands. Whatever he does ends in end_move, which starts this routine again.
 // The button lists (hero_may) start it with f3dc set to one of the states below.
 #include "mkz.h"
+#include "play.h"
 
 TRY_AS(1, 3)
 #include "level.h"
@@ -651,7 +652,6 @@ static u16 one_stands_near(void) {
 PORT(80040030) u16 foe_near_for_blow(void) { return one_stands_near(); }
 PORT(80040150) u16 foe_near_for_throw(void) { return one_stands_near(); }
 
-GLOBAL(ptr<proc>, thrown, 0x800d80b4);
 
 PORT(80040270) u16 can_throw(obj *o, u16 within) {
     if (U16(0x800d820c) || wall_behind(self, 200) == YES) return NO;
@@ -687,7 +687,7 @@ PORT(800405f8) void counter_throw(proc *p) {
     end_move(self->me);
 }
 PORT(800406c8) void start_throw(void) {
-    r80077554();
+    throw_him();
     end_move(self->me);
 }
 
