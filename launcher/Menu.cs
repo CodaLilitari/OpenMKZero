@@ -278,12 +278,12 @@ namespace OpenMKZero {
             Shrine(g,393,277,673,396);
             if(Cart) {
                 Caps(g,"Nintendo 64",20,gold,419,291,305,37);
-                Caps(g,"Silent preview",14,frost,850,291,190,37,2);
+                Caps(g,"Stereo audio",14,frost,850,291,190,37,2);
                 Rule(g,419,338,620);
                 TextAt(g,"Cartridge playback",21,white,419,351,620,36,true,0,Roman);
-                TextAt(g,"The SDL3 player uses native software rendering. Audio is unavailable.",15,pearl,419,393,622,28);
-                TextAt(g,"This edition keeps its original framing and uses the cartridge artwork.",15,pearl,419,424,622,28);
-                TextAt(g,"The PlayStation player can also use poses and effects from the cartridge.",15,pearl,419,455,622,28);
+                TextAt(g,"The player mixes sound directly from your cartridge. No packs needed.",15,pearl,419,393,622,28);
+                TextAt(g,"The opening starts quietly. Press Enter at the title to begin.",15,pearl,419,424,622,28);
+                TextAt(g,"Hold Tab to speed up and mute. Release it to hear the game again.",15,pearl,419,455,622,28);
                 Rule(g,419,506,620);
                 Caps(g,"Keyboard controls",17,gold,419,516,320,32);
                 TextAt(g,"Enter   Start        Z / X   A / B        I J K L   C buttons        Shift   Z trigger",15,pearl,419,552,622,27);

@@ -167,6 +167,16 @@ class Comparisons(unittest.TestCase):
 
 
 class Reports(unittest.TestCase):
+    def test_cartridge_uses_audio_by_default(self):
+        player, cart = Path("play/N64.exe"), Path("inputs/test.z64")
+        with patch.object(cartridge, "ready", return_value=(player, cart)), \
+             patch.object(cartridge.subprocess, "call", return_value=0) as launch:
+            self.assertEqual(cartridge.play(Path("work")), 0)
+            launch.assert_called_once_with([player, cart], cwd=player.parent)
+            launch.reset_mock()
+            self.assertEqual(cartridge.play(Path("work"), silent=True), 0)
+            launch.assert_called_once_with([player, cart, "--silent"], cwd=player.parent)
+
     def test_psx_budget_needs_all_evidence(self):
         pin = {"cycles": 4, "frames": 2, "sha256_ppm": "ok"}
         msg = "stop: budget used up at 00001234\nvirtual time: 4 cycles, 2 frames\n"
@@ -176,15 +186,23 @@ class Reports(unittest.TestCase):
                 replay.validate_report(*args, pin)
 
     def test_cartridge_requires_completed_tasks_and_readback(self):
-        pin = {"frames": 2, "steps": 5, "slot": 0, "audio_skipped": 3, "sha256_ppm": "ok"}
-        report = dict(pin, stop="frame", task=1, readback=True, bootstrap=True, rsp=5)
+        mix = dict(tasks=3, buffers=2, pending=1, hz=22048, frames=704,
+                   active=444, first_field=12, peak=1000, fnv1a64="0123456789abcdef")
+        pin = dict(frames=2, steps=5, slot=0, audio_skipped=0, audio=mix, sha256_ppm="ok")
+        report = dict(pin, stop="frame", task=1, readback=True, bootstrap=True, rsp=5, audio_submitted=2)
         cartcheck.validate(report, pin, "ok", True)
         for diff in ({"readback": False}, {"steps": 4}, {"stop": "budget"}, {"rsp": 6},
-                     {"audio_skipped": 0}, {"bootstrap": False}, {"slot": 1}):
+                     {"audio_skipped": 3}, {"bootstrap": False}, {"slot": 1}, {"audio_submitted": 1},
+                     {"audio": dict(mix, active=0)}, {"audio": dict(mix, hz=44100)},
+                     {"audio": dict(mix, fnv1a64="wrong")}, {"audio": dict(mix, peak=0)}):
             with self.assertRaises(ValueError):
                 cartcheck.validate(dict(report, **diff), pin, "ok", True)
         with self.assertRaises(ValueError):
             cartcheck.validate(report, pin, "wrong", True)
+        with self.assertRaises(ValueError):
+            wrong = dict(mix, pending=0)
+            cartcheck.validate(dict(report, audio=wrong), dict(pin, audio=wrong), "ok", True)
+        cartcheck.validate(dict(report, readback=False, audio_submitted=0), pin, "ok", False)
 
 
 if __name__ == "__main__":

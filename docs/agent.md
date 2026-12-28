@@ -30,8 +30,10 @@ The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP st
 | `psx_stop` | None | Close the paused run |
 | `psx_audio` | None | Fresh Temple stereo mixes with and without the installed sound pack. Returns frame counts, peak, digests and hits. Temporary recordings are discarded. |
 | `psx_render` | `scene` is `temple`, `fight` or `cinema`. `scale` is 4, 6 or 9. `driver` is `direct3d12` or `vulkan`. `packs` and `edges` are booleans. | Independent wide GPU replay, PNG and receipt. All three local packs are required if `packs` is true. |
-| `n64_replay` | `scene` is `boot`, `title`, `temple`, `still` or `move`. Optional `sdl` checks a hidden window. | Fresh verified cartridge replay, graphics task and timing counts, skipped audio tasks and PNG |
-| `n64_play` | `start` is `boot` or `temple`. `holds` is a list of up to 96 consecutive button combinations totaling at most 1,800 frames. | Fresh silent cartridge replay with the requested input and final PNG |
+| `n64_replay` | `scene` is `boot`, `title`, `start`, `temple`, `still`, `move`, `combat` or `silent`. Optional `sdl` checks a hidden window and dummy audio output. | Verified cartridge replay, frame, timing, sound task counts and stereo mix metrics. Only `silent` skips sound tasks. |
+| `n64_play` | `start` is `boot` or `temple`. `holds` is a list of up to 96 consecutive button combinations totaling at most 1,800 frames. | Fresh cartridge replay with the requested input, final PNG and mix metrics |
+
+Compare `n64_replay` at `title` and `start` for a sound check at the same video frame. The `audio` object gives task, buffer and pending counts, rate in Hz, stereo frames, nonzero frames (`active`), first nonzero video field, absolute peak and a 64-bit FNV-1a checksum of the big-endian bytes. `audio_submitted` counts transfers accepted by SDL and is zero in headless mode. The tools return no audio data. See the [verification notes](verification.md#cartridge-sound).
 
 After [initialization](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle), use `tools/list` for the full argument schemas and button names. For example, send these `tools/call` parameters in order to compare a PS1 frame before and after a short chord.
 

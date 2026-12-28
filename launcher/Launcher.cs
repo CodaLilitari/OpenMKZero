@@ -344,7 +344,7 @@ namespace OpenMKZero {
                     (k!="all" && lib.Count(k)>0?" --force":""),"Pack files verified. Use the switches to enable them.");
             }
             else if(key=="verify") Run("Replaying Temple","check","PlayStation replays passed, including native input and a fresh card.");
-            else if(key=="verify64") Run("Replaying Nintendo 64","check-n64","Nintendo 64 startup, Temple and input checks passed.");
+            else if(key=="verify64") Run("Replaying Nintendo 64","check-n64","Nintendo 64 startup, Temple, input and stereo audio checks passed.");
             else if(key=="gpu") Run("Comparing GPU output","check-gpu --driver "+(cfg.driver=="auto"?"direct3d12":cfg.driver),
                     "GPU readback matches the 4x Temple reference.");
             else if(key=="hd") Run("Verifying enhancements","check-packs --scale "+(cfg.scale>=9?9:cfg.scale>=6?6:4)+
@@ -370,7 +370,7 @@ namespace OpenMKZero {
             if(Selected=="installed") return "Image verified. Build the player to continue.";
             if(page==1) return "Packs are optional and stay in your work folder.";
             if(page==2) return "Reports, diagnostic images and the test configuration stay on this computer.";
-            if(Cart) return "Nintendo 64 preview   /   Silent playback";
+            if(Cart) return "Nintendo 64 preview   /   Cartridge audio";
             return "PlayStation ready     /     "+Kinds.Count(s=>cfg.Enabled(s))+" of 3 enhancements enabled";
         }
         float Zoom {get {return Math.Max(0.05f,Math.Min(ClientSize.Width/(float)W,ClientSize.Height/(float)H));}}

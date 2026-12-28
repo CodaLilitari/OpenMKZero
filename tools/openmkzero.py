@@ -46,8 +46,9 @@ def main():
     nbuild.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
     nbuild.add_argument("--sdl", type=Path, help="Windows SDL3 VC SDK root")
     nbuild.add_argument("--headless", action="store_true", help="skip the N64 preview window")
-    cmds.add_parser("play-n64", help="launch the experimental silent N64 player")
-    ncheck = cmds.add_parser("check-n64", help="verify N64 startup, Temple, input and SDL output")
+    nplay = cmds.add_parser("play-n64", help="launch the N64 preview with cartridge audio")
+    nplay.add_argument("--silent", action="store_true", help="skip sound tasks and use legacy AI timing")
+    ncheck = cmds.add_parser("check-n64", help="verify N64 startup, Temple, input, stereo audio and SDL output")
     ncheck.add_argument("--headless", action="store_true")
     play = cmds.add_parser("play", help="launch the game")
     play.add_argument("--packs", default="", help="all or any combination of textures,movies,sounds")
@@ -102,7 +103,7 @@ def main():
         cartridge.build(work, args.jobs, args.sdl.resolve() if args.sdl else None, args.headless)
     elif args.command == "play-n64":
         import cartridge
-        return cartridge.play(work)
+        return cartridge.play(work, args.silent)
     elif args.command == "check-n64":
         import cartcheck
         cartcheck.check(work, args.headless)

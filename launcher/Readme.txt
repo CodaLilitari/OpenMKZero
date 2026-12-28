@@ -18,7 +18,10 @@ Python, the C compiler and SDL3. Setup and play can run offline.
 4. The PlayStation 4K preset selects D3D12, 9x, fullscreen, edge refinement,
    true color and expanded 16:9 during gameplay. Return to Original 4:3 if a scene
    looks wrong. The native controller option disables memory cards.
-   The Nintendo 64 preview is silent. No full playthrough is verified.
+5. Nintendo 64 plays stereo sound from the cartridge. The opening starts
+   quietly. Press Enter at the title. Hold Tab for muted fast-forward.
+   The optional (silent) shortcut skips sound tasks for comparison.
+   No full playthrough is verified.
 
 The two dragon seals mark the active page. Blue stones mark enabled
 options. Snowfall at the upper right remembers your choice. The snow

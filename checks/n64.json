@@ -1,25 +1,72 @@
 {
   "boot": {
     "frames": 1, "steps": 71879763, "slot": 0, "audio_skipped": 0,
+    "audio": {
+      "tasks": 0, "buffers": 0, "pending": 0, "hz": 0, "frames": 0,
+      "active": 0, "first_field": 0, "peak": 0, "fnv1a64": "cbf29ce484222325"
+    },
     "sha256_ppm": "3121f8749b7a19e995f3cad7abc84630bcda2f38a55fbb69ebd75a2d53ad4590"
   },
   "title": {
-    "frames": 900, "steps": 2881267953, "slot": 0, "audio_skipped": 1561,
+    "frames": 900, "steps": 2881267955, "slot": 0, "audio_skipped": 0,
+    "audio": {
+      "tasks": 1561, "buffers": 1560, "pending": 1, "hz": 22048, "frames": 573568,
+      "active": 0, "first_field": 0, "peak": 0, "fnv1a64": "4a1883fdf4414b25"
+    },
     "sha256_ppm": "5fc9510435202cec1235a16b9de378a9d1e0edf439ccbf13459c712b43716329"
   },
-  "temple": {
-    "frames": 1330, "steps": 4287587645, "slot": 132, "audio_skipped": 2461,
+  "start": {
+    "frames": 900, "steps": 2881267979, "slot": 0, "audio_skipped": 0,
     "route": "n64-temple.txt",
+    "audio": {
+      "tasks": 1561, "buffers": 1560, "pending": 1, "hz": 22048, "frames": 573568,
+      "active": 3510, "first_field": 1790, "peak": 1587, "fnv1a64": "1e19a63435207306"
+    },
+    "sha256_ppm": "e0b13793dbb440eb8c7930c8cc67ce9723e23c78945f7c5ec753818a16c2f5ed"
+  },
+  "temple": {
+    "frames": 1330, "steps": 4287586476, "slot": 132, "audio_skipped": 0,
+    "route": "n64-temple.txt",
+    "audio": {
+      "tasks": 2461, "buffers": 2460, "pending": 1, "hz": 22048, "frames": 904272,
+      "active": 292020, "first_field": 1790, "peak": 6267, "fnv1a64": "a3e2c36e58b06a0d"
+    },
     "sha256_ppm": "4ddc64e8adea6f6e02a968c0319c5fe46a8bbad7a4ddcf6d40776e18af9e6b6f"
   },
   "still": {
-    "frames": 1540, "steps": 4943846156, "slot": 132, "audio_skipped": 2881,
+    "frames": 1540, "steps": 4943855231, "slot": 132, "audio_skipped": 0,
     "route": "n64-temple.txt",
+    "audio": {
+      "tasks": 2881, "buffers": 2880, "pending": 1, "hz": 22048, "frames": 1058624,
+      "active": 446366, "first_field": 1790, "peak": 6319, "fnv1a64": "216aba7509d8ad35"
+    },
     "sha256_ppm": "5b39cb08394c5bd58897c902fe4746a8c29b5c0b1177c10cec8c5e16e95a67aa"
   },
   "move": {
+    "frames": 1540, "steps": 4943861126, "slot": 132, "audio_skipped": 0,
+    "route": "n64-move.txt",
+    "audio": {
+      "tasks": 2881, "buffers": 2880, "pending": 1, "hz": 22048, "frames": 1058624,
+      "active": 446366, "first_field": 1790, "peak": 6319, "fnv1a64": "216aba7509d8ad35"
+    },
+    "sha256_ppm": "f150097b0287f7061443b23c9525c252d82ffda0d9d259c6ef86a573491ac88b"
+  },
+  "silent": {
     "frames": 1540, "steps": 4943852052, "slot": 132, "audio_skipped": 2881,
     "route": "n64-move.txt",
+    "audio": {
+      "tasks": 0, "buffers": 0, "pending": 0, "hz": 0, "frames": 0,
+      "active": 0, "first_field": 0, "peak": 0, "fnv1a64": "cbf29ce484222325"
+    },
     "sha256_ppm": "f150097b0287f7061443b23c9525c252d82ffda0d9d259c6ef86a573491ac88b"
+  },
+  "combat": {
+    "frames": 2100, "steps": 6693861030, "slot": 132, "audio_skipped": 0,
+    "route": "n64-combat.txt",
+    "audio": {
+      "tasks": 4001, "buffers": 4000, "pending": 1, "hz": 22048, "frames": 1470208,
+      "active": 857933, "first_field": 1790, "peak": 7732, "fnv1a64": "b3d9b437d063c22d"
+    },
+    "sha256_ppm": "c746dee0d58b2f6cf58370b3f8ddd47880b312b39e43cd990ca3cd1df95d92eb"
   }
 }

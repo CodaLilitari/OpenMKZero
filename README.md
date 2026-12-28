@@ -2,7 +2,9 @@
 
 **[Download Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-source.zip)
 
-OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two independent static recompilations. **Bring your own US disc or cartridge.** The launcher builds the corresponding SDL3 player on your computer. The PlayStation player supports sound and optional visual upgrades. The Nintendo 64 preview is silent.
+OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two independent static recompilations. **Bring your own US disc or cartridge.** The launcher builds the corresponding SDL3 player on your computer. The PlayStation player supports sound and optional visual upgrades.
+
+**Nintendo 64 audio in the development build** — Rebuild the cartridge player from this checkout and choose **Play preview**. Press Enter at the title to hear the first cue. The player mixes stereo sound from the cartridge without a disc or enhancement pack. The Windows Preview 3 download above still uses the earlier silent player.
 
 Both editions have reached the first Temple encounter using recorded button inputs. **No full playthrough has been verified.** The project is gradually replacing translated routines with native code.
 
@@ -55,15 +57,16 @@ Read [how the recipes select and process material](docs/enhancements.md) or [set
 | Path | Toolchain | Verified boundary |
 | --- | --- | --- |
 | PlayStation | [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp/tree/9768e420671e3415d8ab076cc3177f7234740beb) and [a local BIOS correction](patches/psyq-bios.patch) | Startup, menu, mission, Temple, combat and damage. A separate native controller mode runs with SIO0 switched off. |
-| Nintendo 64 | [r4300-recomp](https://github.com/CodaLilitari/r4300-recomp/tree/b5ad70360617b280ce93237dc0f1618785f1d3b9) | Post-boot entry, title, level loading, Temple and digital input. Native software display-list rendering and SDL3 presentation. Audio tasks explicitly skipped after the first graphics test. |
+| Nintendo 64 | [r4300-recomp](r4300-recomp/) | Post-boot entry, title, level loading, Temple combat and digital input. Native software display-list rendering, cartridge sound tasks and SDL3 stereo playback. [Audio checks and limits](docs/verification.md#cartridge-sound). |
 
 ## Controls and direct launch
 
-The build also creates three shortcuts in the work folder. They run with the original assets. Use the graphical launcher for saved preferences.
+Building both players creates four shortcuts in the work folder. They run with the original assets. Use the graphical launcher for saved preferences.
 
 - **Play OpenMKZero.cmd** starts the PlayStation player. It keeps the virtual card at `play/OpenMKZero.mcd`. Start here.
 - **Play OpenMKZero (native pad).cmd** uses native digital input with the serial controller and card interface disabled. The timing of combat can differ. This mode leaves your usual card alone.
-- **Play OpenMKZero N64 (silent).cmd** starts the N64 preview. Hold Tab to run the intro without the pacing delay.
+- **Play OpenMKZero N64.cmd** starts the N64 preview with sound. Hold Tab for muted fast-forward. Release it to resume playback at the current point.
+- **Play OpenMKZero N64 (silent).cmd** skips sound tasks and keeps the old timing for comparison. The CLI equivalent is `play-n64 --silent`.
 
 Press Enter for Start. Use the arrow keys or a gamepad D-pad. Escape quits and F11 toggles fullscreen. The two versions have different button layouts.
 
@@ -105,7 +108,7 @@ python -B tools/openmkzero.py launcher
 python -B tools/openmkzero.py play
 ```
 
-A single-track MODE2/2352 CUE with a sibling raw BIN, the raw BIN itself or a ZIP with one matching BIN works. Only the US SLUS-00476 image is supported. Setup verifies the raw disc, boot executable and all eight overlays. The build applies the signed-length BIOS correction to an external copy of one source file. Both submodules stay at their published commits.
+A single-track MODE2/2352 CUE with a sibling raw BIN, the raw BIN itself or a ZIP with one matching BIN works. Only the US SLUS-00476 image is supported. Setup verifies the raw disc, boot executable and all eight overlays. The build applies the signed-length BIOS correction to an external copy of one source file. Both submodules stay at their pinned commits.
 
 ```powershell
 # Optional, independent Nintendo 64 path

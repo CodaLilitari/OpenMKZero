@@ -164,10 +164,11 @@ def build(work, jobs=3, sdl=None, headless=False):
             if license_file.exists():
                 shutil.copyfile(license_file, dest.parent / "SDL3-license.txt")
         if WINDOWS:
-            atomic(work / "Play OpenMKZero N64 (silent).cmd", (
-                '@echo off\r\nsetlocal DisableDelayedExpansion\r\npushd "%~dp0play" || exit /b 1\r\n'
-                f'OpenMKZero-N64.exe "..\\inputs\\{MEDIA["n64"]["filename"]}"\r\n'
-                'set "rc=%errorlevel%"\r\npopd\r\nif not "%rc%"=="0" pause\r\nexit /b %rc%\r\n'))
+            for suffix, flag in (("", ""), (" (silent)", " --silent")):
+                atomic(work / f"Play OpenMKZero N64{suffix}.cmd", (
+                    '@echo off\r\nsetlocal DisableDelayedExpansion\r\npushd "%~dp0play" || exit /b 1\r\n'
+                    f'OpenMKZero-N64.exe "..\\inputs\\{MEDIA["n64"]["filename"]}"{flag}\r\n'
+                    'set "rc=%errorlevel%"\r\npopd\r\nif not "%rc%"=="0" pause\r\nexit /b %rc%\r\n'))
     receipt = {"sha256": sha(dest), "compiler": info, "translation": stats, "rom": sha(cart),
                "sources": source_id(), "binaries": outputs}
     save(dest.parent / "n64-build.json", receipt)
@@ -193,6 +194,9 @@ def ready(work, window):
     return player, cart
 
 
-def play(work):
+def play(work, silent=False):
     player, cart = ready(work, True)
-    return subprocess.call([player, cart], cwd=player.parent)
+    args = [player, cart]
+    if silent:
+        args.append("--silent")
+    return subprocess.call(args, cwd=player.parent)

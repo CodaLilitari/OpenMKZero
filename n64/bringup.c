@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "n64.h"
+#include "rsp.h"
 #include "display.h"
 #ifdef MKZ_FRONTEND
 #include "r43_sdl.h"
@@ -15,6 +16,7 @@ static const int verified_output = 0;
 #endif
 
 static n64 board;
+static n64_rsp rsp;
 static uint8_t ram[4u << 20], cart[16u << 20];
 static uint32_t tail[16];
 static uint32_t seen;
@@ -22,6 +24,10 @@ static FILE *logfile;
 static n64_display display;
 static unsigned target_frames = 1;
 static int silent;
+static struct {
+    uint32_t tasks, buffers, rate, first_field, peak, submitted;
+    uint64_t samples, active, hash;
+} audio;
 static uint64_t limit, idle;
 typedef struct { unsigned first, stop, buttons; } press;
 static press input[256];
@@ -74,10 +80,55 @@ static void wait_idle(r43 *c) {
     idle += pairs * 2;
 }
 
+/* Only aggregate evidence is reported. The player never writes a soundtrack. */
+static void pcm(n64 *s, const uint8_t *data, uint32_t bytes, uint32_t hz) {
+    ++audio.buffers;
+    audio.rate = hz;
+    audio.samples += bytes / 4;
+#ifdef MKZ_FRONTEND
+    if (live) r43_sdl_pace(video, s->fields, 60);
+    static int failed;
+    if (!failed && !r43_sdl_audio(video, data, bytes, hz)) {
+        fprintf(stderr, "SDL audio unavailable: %s\n", r43_sdl_error());
+        failed = 1;
+        if (!live) r43_fail(&s->cpu, R43_HOST, 0);
+    }
+    if (!failed && !r43_sdl_fast_forward(video)) ++audio.submitted;
+    if (live) return;
+#endif
+    for (uint32_t i = 0; i < bytes; i += 4) {
+        int active = 0;
+        for (uint32_t j = i; j < i + 4; j += 2) {
+            unsigned value = data[j] << 8 | data[j + 1];
+            unsigned level = value & 0x8000 ? 65536 - value : value;
+            if (level) active = 1;
+            if (level > audio.peak) audio.peak = level;
+            audio.hash = (audio.hash ^ data[j]) * UINT64_C(1099511628211);
+            audio.hash = (audio.hash ^ data[j + 1]) * UINT64_C(1099511628211);
+        }
+        if (active) {
+            if (!audio.active) audio.first_field = s->fields;
+            ++audio.active;
+        }
+    }
+}
+
 static int task(n64 *s) {
     int drew = n64_draw(s, &display);
-    if (!drew && (!silent || display.task != 2)) return 0;
-    if (!drew) ++display.audio_ignored;
+    if (!drew) {
+        if (display.task != 2) return 0;
+        if (!silent) {
+            rsp_result result = n64_rsp_run(s, &rsp, 3000000);
+            if (result != RSP_BREAK || !(s->sp[4] & 0x200)) {
+                fprintf(stderr, "Audio task %u failed (result %d, pc %04x, word %08x, status %08x)\n",
+                        audio.tasks, result, rsp.pc, rsp.word, s->sp[4]);
+                return 0;
+            }
+            ++audio.tasks;
+            return 1; /* The program set SIG2 and executed BREAK. */
+        }
+        ++display.audio_ignored;
+    }
     if (drew) {
         buttons(s);
 #ifdef MKZ_FRONTEND
@@ -155,7 +206,7 @@ static int bootstrap(r43 *c) {
 
 int main(int argc, char **argv) {
     if (argc < 2 || argc > 9) {
-        fprintf(stderr, "usage: bringup US.Z64 [steps [dma.tsv [ram.bin|- [frame.ppm [target [--silent [input]]]]]]]\n");
+        fprintf(stderr, "usage: bringup US.Z64 [--silent | steps [dma.tsv [ram.bin|- [frame.ppm [target [--audio|--silent [input]]]]]]]\n");
         return 2;
     }
     FILE *f = fopen(argv[1], "rb");
@@ -166,20 +217,26 @@ int main(int argc, char **argv) {
     board.vector = 0x80095dd0;
     board.dma = dma;
     board.task = task;
+    if (argc == 3 && !strcmp(argv[2], "--silent")) {
+        silent = 1;
+        argc = 2;
+    }
     if (argc >= 7) target_frames = (unsigned)strtoul(argv[6], NULL, 0);
     if (argc >= 8) {
-        if (strcmp(argv[7], "--silent")) return 2;
-        silent = 1;
+        if (!strcmp(argv[7], "--silent")) silent = 1;
+        else if (strcmp(argv[7], "--audio")) return 2;
     }
     if (argc >= 9 && !script(argv[8])) return 2;
+    audio.hash = UINT64_C(14695981039346656037);
+    if (!silent) board.audio = pcm;
 #ifdef MKZ_FRONTEND
     if (argc == 2) {
-        silent = 1;
         target_frames = 0;
-        fprintf(stderr, "N64 preview, audio tasks skipped. Enter starts, Tab speeds up, Esc exits.\n");
+        fprintf(stderr, "N64 preview (%s). Enter starts, Tab speeds up and mutes, Esc exits.\n",
+                silent ? "audio tasks skipped" : "cartridge audio");
     }
     live = argc == 2;
-    video = r43_sdl_open("OpenMKZero | N64 preview | silent",
+    video = r43_sdl_open(silent ? "OpenMKZero | N64 preview | silent" : "OpenMKZero | N64 preview",
                          live ? 960 : 320, live ? 720 : 240, !live);
     if (!video) {
         fprintf(stderr, "SDL startup error: %s\n", r43_sdl_error());
@@ -214,6 +271,11 @@ int main(int argc, char **argv) {
     if (argc >= 6 && reached && !n64_ppm(&board, &display, argv[5])) return 2;
     printf("{\"readback\":%s,\"slot\":%u,\"triangles\":%u,\"audio_skipped\":%u,\"idle_steps\":%" PRIu64 ",",
            verified_output ? "true" : "false", bank_slot, display.triangles, display.audio_ignored, idle);
+    printf("\"audio_submitted\":%u,\"audio\":{\"tasks\":%u,\"buffers\":%u,\"pending\":%u,"
+           "\"hz\":%u,\"frames\":%" PRIu64 ",\"active\":%" PRIu64 ",\"first_field\":%u,"
+           "\"peak\":%u,\"fnv1a64\":\"%016" PRIx64 "\"},",
+           audio.submitted, audio.tasks, audio.buffers, !!board.ai_bytes, audio.rate, audio.samples,
+           audio.active, audio.first_field, audio.peak, audio.hash);
     printf("\"frames\":%u,\"rectangles\":%u,\"task\":%u,\"last_dl\":\"%08x\","
            "\"dl_word\":\"%08x\",\"framebuffer\":\"%08x\",",
            display.frames, display.rects, display.task, display.last_pc, display.bad_word, display.address);

@@ -1,6 +1,6 @@
 # Choosing the sound source
 
-**Disc only** reconstructs 428 one-shot voices and effects. **Best match** starts with the same set. With both verified US images installed, it compares 34 denser cartridge candidates and selects 24. That leaves 404 WAVs identical to the disc-only build. The PlayStation player consumes this pack. The N64 player remains silent.
+**Disc only** reconstructs 428 one-shot voices and effects. **Best match** starts with the same set. With both verified US images installed, it compares 34 denser cartridge candidates and selects 24. That leaves 404 WAVs identical to the disc-only build. The PlayStation player consumes this pack. The N64 player independently [runs the cartridge's audio tasks](verification.md#cartridge-sound) and needs no pack.
 
 ## What the comparison measures
 

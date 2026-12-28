@@ -65,9 +65,9 @@ TOOLS = [
          schema({"scene":choice(enhanced.SCENES), "driver":choice(enhanced.DRIVERS),
                  "scale":{"type":"integer", "enum":list(enhanced.SCALES)}, "packs":{"type":"boolean"},
                  "edges":{"type":"boolean"}})),
-    tool("n64_replay", "Verify a pinned, silent Nintendo 64 replay from boot and return its PNG and timing.",
+    tool("n64_replay", "Verify a Nintendo 64 replay from boot. Return its PNG, timing and stereo mix metrics. The silent scene skips sound tasks.",
          schema({"scene":choice(CART), "sdl":{"type":"boolean"}})),
-    tool("n64_play", "Replay from boot or Temple with consecutive digital button holds, up to 1800 additional frames. Returns the last silent frame.",
+    tool("n64_play", "Replay from boot or Temple with consecutive digital button holds, up to 1800 additional frames. Returns the last frame and audio metrics.",
          schema({"start":choice(["boot","temple"]),
                  "holds":{"type":"array", "items":schema({"frames":integer(1,1800),"buttons":buttons(PAD)},["frames"]),
                           "minItems":1,"maxItems":96}}, ["holds"])),
@@ -166,16 +166,18 @@ def n64_run(work, args, fixed):
             path, frame = folder/"route.txt", folder/"frame.ppm"
             atomic(path,script)
             p = subprocess.run([player, cart, str(100000000 + end*6600000), folder/"events.tsv", "-",
-                                frame, str(end), "--silent", path], cwd=folder, capture_output=True, timeout=240)
+                                frame, str(end), "--audio", path], cwd=folder, capture_output=True, timeout=240)
             if p.returncode or not frame.is_file():
                 raise RuntimeError(f"Cartridge stopped before frame {end}")
             obj = json.loads(p.stdout)
-            if obj["stop"]!="frame" or obj["frames"]!=end or not obj["bootstrap"]:
+            if (obj["stop"]!="frame" or obj["frames"]!=end or not obj["bootstrap"] or
+                    obj["audio_skipped"] or obj["rsp"] != end + obj["audio"]["tasks"]):
                 raise ValueError("Cartridge stopped early")
             ppm = frame.read_bytes()
             obj["sha256_ppm"] = digest(ppm)
             png = frame_png(ppm)[0]
-        return {k:obj[k] for k in ("frames","steps","slot","audio_skipped","sha256_ppm","readback")}, png
+        return {k:obj[k] for k in ("frames","steps","slot","audio_skipped","audio","audio_submitted",
+                                   "sha256_ppm","readback")}, png
 
 
 class Session:

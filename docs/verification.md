@@ -80,18 +80,38 @@ The [host](../n64/bringup.c) starts at the post-boot handoff at `0x80000400`. It
 
 | Check | Graphics tasks | Input | Result |
 | --- | ---: | --- | --- |
-| Boot | 1 | None | First complete display list with audio skipping disabled |
-| Title | 900 | None | Start/Options menu |
-| Temple | 1,330 | Three Start presses | Loaded slot 132 and rendered the room and both fighters |
+| Boot | 1 | None | First complete display list, before the first sound task |
+| Title | 900 | None | Start/Options menu and a zero-valued mix |
+| Start | 900 | Start at frame 870 | First audible cue at VI field 1,790 |
+| Temple | 1,330 | Three Start presses | Loaded slot 132 and rendered the room |
 | Still | 1,540 | Same Start presses | Control image |
 | Move | 1,540 | Start, Right and face buttons | Different position and frame from the control |
-| SDL3 | 1,540 | Movement replay | Same frame as the headless movement test and verified RGB555 readback |
+| Silent | 1,540 | Movement replay with `--silent` | Original movement image and Preview 3 timing |
+| Combat | 2,100 | [Extended encounter](../checks/n64-combat.txt) | First opponent visible, 4,001 sound tasks completed |
+| SDL3 | 1,540 | Movement replay | Same image and stereo mix as headless, RGB555 readback and 2,880 buffers submitted |
 
 The Temple run observes a 19,536-byte transfer from ROM offset `0x000ca510` to physical `0x002ece30` at VI field 2,555. A bank becomes executable only after its full contents agree with the cartridge. A later overlapping write through cartridge DMA retires the mapping. The test also checks the entire character file in RDRAM at `0x001b3330`.
 
-After the first strict graphics check the preview explicitly acknowledges audio tasks without rendering them. The movement case skips 2,881 audio tasks. The toolkit has a software Fast3D-family subset with approximate lighting, blending, coverage, depth, clipping and texture sampling. See [the runtime contract](../r4300-recomp/docs/runtime.md). It is possible to reach a scene with incorrect rendering. Screenshots need inspection alongside hashes.
+The toolkit has a software Fast3D-family subset with approximate lighting, blending, coverage, depth, clipping and texture sampling. See [the runtime contract](../r4300-recomp/docs/runtime.md). It is possible to reach a scene with incorrect rendering. Screenshots need inspection alongside hashes.
 
-[The reference pins](../checks/n64.json) cover the step count, graphics tasks, skipped audio, slot and framebuffer. Fresh results go to `checks/n64/result.json`. The hidden SDL3 window reads every RGB channel back at 1:1, with comparison at the guest framebuffer's five bits per channel.
+[The reference pins](../checks/n64.json) cover CPU steps, graphics tasks, sound tasks, mix metrics, slot and framebuffer. Fresh results go to `checks/n64/result.json`. The hidden SDL3 window reads every RGB channel back at 1:1, with comparison at the guest framebuffer's five bits per channel.
+
+### Cartridge sound
+
+The development player runs each type 2 task with the [bounded RSP interpreter](../r4300-recomp/docs/runtime.md#cartridge-audio). The cartridge supplies the signal-processor program and sample data. The guest receives the remaining length of the active audio transfer and can queue one more. That feedback lets it vary buffer size to maintain the nominal 22,048 Hz output. SDL3 converts big-endian stereo to the playback device format. With no working device the live player reports a warning and continues. The bounded SDL test fails on an output error.
+
+Run `python -B tools/openmkzero.py check-n64` for the following comparisons. The tests write metrics and checksums without exporting audio.
+
+- With no input through frame 900, all 573,568 stereo frames were zero. Pressing Start produced 3,510 nonzero frames at the same duration. In a separate check, the [independent VADPCM decoder](../tools/soundbank.py) and the RSP agreed on all 103 successive 16-sample blocks of the first non-looping cue, bank entry 536. The comparison used SP data memory before resampling at fields 1,790 through 1,798.
+- At frame 1,540 the movement and standing routes have different pictures and the same sound. The movement run executes 2,881 audio tasks, sends 2,880 buffers and leaves one queued at the stop. The mix contains 1,058,624 stereo frames, 446,366 nonzero, with an absolute peak of 6,319. FNV-1a covers every byte of the interleaved 16-bit stream before SDL conversion.
+- The five original framebuffer hashes are unchanged. Relative to Preview 3, the CPU step changes are 0 at boot, +2 at title, −1,169 at Temple, +9,075 standing and +9,074 moving. The explicit silent replay retains the old 4,943,852,052-step movement result and skips exactly 2,881 tasks.
+- The combat replay produced 1,470,208 stereo frames with a peak of 7,732. A separate control continued the standing route to frame 2,100. It had the same duration, a peak of 6,325 and a different checksum. The first differing waveform transfer occurred at field 3,133.
+
+Separate paced Windows tests used SDL's WASAPI output and measured postmix callbacks before zeroing their output. All 938 measured blocks from fields 2,600 through 3,163 contained a stereo signal. The time between first and last buffer submissions was 47.980 seconds against 47.983 seconds of guest time.
+
+An instrumented live run injected SDL keyboard events through frame 2,100. Holding Tab cleared the queue. The first nonzero callback followed release by about 72 ms. All 2,805 measured blocks from field 2,600 to the end carried distinct left and right samples. With an unavailable audio driver the live player warned once and continued to a scripted Escape. The automated suite uses dummy drivers and checks submission and readback. These tests do not establish speaker quality or a sample-perfect match to original hardware. Later levels, other audio programs and a full playthrough remain unverified.
+
+A fresh build with the Preview 3 kit's LLVM-MinGW 23.1.8 and SDL 3.4.2 matched the Clang 20.1.8 development results at Start and in combat. The combat window passed RGB555 readback and accepted 4,000 audio buffers. Both tests compiled the updated sources. The published Preview 3 archive itself contains the older silent player.
 
 ## Windows Preview 1 release checks
 
@@ -163,4 +183,4 @@ A separate Windows session checked the animation timer during first focus, page 
 1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.
 2. Compare the original and native controller behavior at the first differing update. Preserve the reference when experimenting with faster timing.
 3. Extend the two live pose checks to more rooms and costumes. Keep substitutions optional and check both editions independently.
-4. Model one verified N64 audio task format before allowing any claim of sound support. Test physical gamepads and frame pacing separately.
+4. Compare the N64 mix with a hardware capture and check later levels for new RSP operations. Test physical gamepads separately.

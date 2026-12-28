@@ -21,5 +21,5 @@
     {"label": "Replay results", "url": "https://github.com/CodaLilitari/OpenMKZero/blob/main/docs/verification.md"}
   ],
   "tags": ["SDL3", "widescreen"],
-  "notes": "Windows preview. Both US editions reach the first Temple encounter in input replays. PlayStation has sound and optional local texture, movie and voice packs. N64 is silent. Full playthroughs are unverified."
+  "notes": "Both US editions reach the first Temple encounter in input replays. PlayStation has sound and optional local texture, movie and voice packs. N64 stereo audio is in development builds. The Preview 3 download is silent on N64. Full playthroughs are unverified."
 }

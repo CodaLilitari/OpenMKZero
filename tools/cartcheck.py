@@ -13,12 +13,16 @@ from work import MEDIA, ROOT, atomic, digest, save, sha
 
 def validate(report, expected, frame_hash, window):
     required = dict(bootstrap=True, stop="frame", readback=window, task=1)
-    required.update({k: expected[k] for k in ("frames", "steps", "slot", "audio_skipped")})
+    required.update({k: expected[k] for k in ("frames", "steps", "slot", "audio_skipped", "audio")})
+    required["audio_submitted"] = expected["audio"]["buffers"] if window else 0
     for name, value in required.items():
         if report.get(name) != value:
             raise ValueError(f"N64 {name} is {report.get(name)}, expected {value}")
-    if report["rsp"] != report["frames"] + report["audio_skipped"]:
+    audio = report["audio"]
+    if report.get("rsp") != report["frames"] + report["audio_skipped"] + audio["tasks"]:
         raise ValueError("Unaccounted RSP task")
+    if audio["tasks"] != audio["buffers"] + audio["pending"] or audio["pending"] not in (0, 1):
+        raise ValueError("Unaccounted N64 audio buffer")
     if frame_hash != expected["sha256_ppm"]:
         raise ValueError("N64 framebuffer mismatch " + frame_hash)
 
@@ -40,8 +44,7 @@ def run_case(folder, player, cart, name, expected, window=False):
     snapshot = folder / "temple.ram"
     args = [player, cart, str(expected["steps"] + 10000000), log,
             snapshot if name == "temple" else "-", frame, str(expected["frames"])]
-    if expected["audio_skipped"]:
-        args.append("--silent")
+    args.append("--silent" if expected["audio_skipped"] else "--audio")
     if "route" in expected:
         route = ROOT / "checks" / expected["route"]
         args.append(route)
@@ -87,11 +90,22 @@ def check(work, headless=False):
     results = {}
     with tempfile.TemporaryDirectory(dir=dst) as tmp:
         folder = Path(tmp)
-        for name in ("boot", "title", "temple", "still", "move"):
+        for name in ("boot", "title", "start", "temple", "still", "move", "silent", "combat"):
             results[name] = run_case(folder, binary, cart, name, cases[name])
         if (results["still"]["frames"] != results["move"]["frames"] or
                 results["still"]["sha256_ppm"] == results["move"]["sha256_ppm"]):
             raise ValueError("No movement difference at the comparison frame")
+        move, silent = results["move"], results["silent"]
+        title, start = results["title"], results["start"]
+        if (title["frames"] != start["frames"] or title["audio"]["frames"] != start["audio"]["frames"]
+                or title["audio"]["active"] or not start["audio"]["active"]):
+            raise ValueError("Start did not change the title mix at equal playback time")
+        if any(r["audio_skipped"] or not r["audio"]["active"]
+               for r in (move, results["temple"], results["combat"])):
+            raise ValueError("Missing cartridge audio")
+        if (move["sha256_ppm"] != silent["sha256_ppm"] or move["script"] != silent["script"] or
+                move["audio"]["tasks"] != silent["audio_skipped"] or silent["audio"]["frames"]):
+            raise ValueError("Silent comparison disagrees with the audio replay")
         if not headless:
             results["window"] = run_case(folder, player, cart, "move", cases["move"], True)
         for p in folder.iterdir():
