@@ -108,6 +108,27 @@ After release, a Windows test ran SDL's `windows` video driver on a separate, in
 
 The source build and the installed Windows kit produced the same two-edition result with both graphics drivers. Each of those four runs recorded 60 replacement uploads, zero failed uploads and 122 HUD frames. Physical 4K output, controller hardware, refresh pacing and sustained frame rates remain untested.
 
+## Windows Preview 2 release checks
+
+The [Windows kit](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.2) and the complete source ZIP were built from [ae11b7b](https://github.com/CodaLilitari/OpenMKZero/commit/ae11b7b93b61369b444b1197d506e84b03f8c910). Both archives and the checksum file were downloaded anonymously after publication and matched the local release. The [source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.2/OpenMKZero-v0.1.0-preview.2-source.zip) passed all 32 synthetic tests.
+
+The [extended launcher check](release.md#build-and-exercise) used a fresh library with no system Python or C compiler on the search path. It installed the PlayStation ZIP, built and checked all packs, then installed the cartridge ZIP and repeated the checks. The sound selector changed from 24 cartridge cues to zero and back to 24 while keeping the paired textures. The launcher wrote the local MCP configuration and passed the stdio smoke test. The three populated launcher views were byte-identical to the documentation PNGs.
+
+Both private reports passed all five tabs, comparison controls and single-clip playback tests at 1340×920 and 580×820. The game ran at 4× in those tests. Six listening pairs were identical between the two reports. The paired report gained three later sound examples. The disc-only fighter output matched the disc side of the paired comparison. The original Temple and movie frames matched across reports. Only the enhanced Temple images changed with the texture source. The separate 9× development report matched the nine paired listening examples byte for byte.
+
+The [Windows front-end profile](../frontends/windows.json) installed the disc through its CUE sheet and the big-endian cartridge into a separate library with spaces in its path. Both editions passed initial setup, repeat setup, readiness checks and input replays. An 80-frame PlayStation boot created a 131,072-byte memory card in the test library. The next reference replay left its SHA-256 unchanged. Saving and loading gameplay progress still need a separate test.
+
+### Normal-speed fullscreen replay
+
+The [5,020-frame input sequence](../checks/temple.txt) was also run without `--unthrottled` on an RTX 5070 Ti. The source-built Windows player used the 4K settings, all three paired packs, SDL's Windows video driver and a dummy audio output. Each borderless window covered an inactive 1280×720 test desktop. The last image came from the **3840×2160 internal target**.
+
+| Driver | End-to-end elapsed | Emulated duration | Texture uploads | Edge draws |
+| --- | ---: | ---: | ---: | ---: |
+| Direct3D 12 | 84.824 s | 83.927 s | 136 | 1,637 |
+| Vulkan | 84.738 s | 83.927 s | 136 | 1,637 |
+
+Both runs reached 2,842,470,266 cycles, 807 HUD frames, 25 sound replacements and zero failed texture uploads. The final PNG SHA-256 was `6cf8817ea530744a9cefa73345a890afffa7f2b63c15e76b4dbf8bae90f5f620` for both. Elapsed time includes startup, capture and shutdown. These individual observations do not measure per-frame latency, physical monitor scanout, speaker quality or sustained performance in later rooms.
+
 ## Next evidence to collect
 
 1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.
