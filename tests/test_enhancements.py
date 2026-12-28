@@ -16,6 +16,7 @@ from unittest.mock import patch
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 import work
+import gui
 import library
 import mkzero_mcp as mcp
 import overrides
@@ -147,6 +148,15 @@ class Reader(unittest.TestCase):
             self.assertFalse(package.runtime_source(path))
         self.assertTrue(package.runtime_source("psyq-recomp/tools/psxagent.py"))
         self.assertTrue(package.runtime_source("r4300-recomp/NOTICE"))
+
+    def test_launcher_artwork(self):
+        self.assertEqual({"launcher/"+f for f in gui.ART},set(package.ARTWORK))
+        self.assertNotIn("launcher/unreviewed.png",package.APPROVED_PNG)
+        for name,expected in package.ARTWORK.items():
+            self.assertEqual(work.sha(work.ROOT/name),expected)
+            self.assertTrue(package.runtime_source(name))
+        for name in package.SCREENS:
+            self.assertFalse(package.runtime_source("docs/screenshots/"+name))
 
 
 class Protocol(unittest.TestCase):

@@ -1,6 +1,8 @@
 # Windows front ends
 
-[windows.json](windows.json) describes the [Preview 2 Windows kit](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.2) for a launcher that can run an executable with an argument array. The [recomp.board manifest](../.recomp.json) points to this file. The kit already includes the regular graphical launcher. Players can follow the [setup guide](../README.md#play-on-windows) without this file.
+For third-party launchers, use the [latest verified Windows profile](https://raw.githubusercontent.com/CodaLilitari/OpenMKZero/main/frontends/windows.json). The [recomp.board manifest](../.recomp.json) points to this file. Each profile pins a specific download and its SHA-256. A [snapshot bundled with source](windows.json) can point to the previous kit because the new checksum is recorded after publication.
+
+The Windows kit already includes the graphical launcher. Players can follow the [setup guide](../README.md#play-on-windows) without this file.
 
 ## Use the profile
 

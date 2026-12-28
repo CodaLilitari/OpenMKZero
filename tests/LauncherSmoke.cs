@@ -38,6 +38,55 @@ namespace OpenMKZero {
                 bmp.Save(Path.Combine(dir,name+".png"),ImageFormat.Png);
             }
         }
+        void CheckSnowfall(Library state) {
+            // The disposable preferences predate the snowfall key.
+            File.WriteAllText(FilePath,"{\"wide\":true,\"scale\":6,\"driver\":\"vulkan\"}");
+            Adopt(state,true);
+            if(!cfg.snowfall || !cfg.wide || cfg.scale!=6 || cfg.driver!="vulkan")
+                throw new Exception("Old launcher settings failed to migrate");
+            string command=PlayCommand();
+            using(Bitmap first=new Bitmap(W,Temple.Horizon))
+            using(Bitmap next=new Bitmap(W,Temple.Horizon)) {
+                using(Graphics g=Graphics.FromImage(first)) PaintSky(g,1);
+                using(Graphics g=Graphics.FromImage(next)) {
+                    g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    temple.Paint(g,1,0.5);
+                }
+                int different=0;
+                for(int y=0;y<Temple.Horizon;y+=2) for(int x=0;x<W;x+=2)
+                    if(first.GetPixel(x,y)!=next.GetPixel(x,y)) different++;
+                if(different<128) throw new Exception("Snow has stopped");
+            }
+            TestPress("snow");
+            cfg=new Settings(); Adopt(state,true);
+            if(cfg.snowfall || PlayCommand()!=command || animation.Enabled)
+                throw new Exception("Snowfall preference changed player flags or did not persist");
+            TestPress("snow");
+            if(!cfg.snowfall || PlayCommand()!=command) throw new Exception("Snowfall toggle");
+            Console.WriteLine("Title animation, legacy preferences and isolated snowfall setting OK");
+        }
+        void ScaledControls() {
+            Size original=ClientSize;
+            foreach(Size size in new[]{new Size(828,552),new Size(1370,805),new Size(1656,1104)}) {
+                ClientSize=size;
+                using(Bitmap b=new Bitmap(ClientSize.Width,ClientSize.Height))
+                using(Graphics g=Graphics.FromImage(b)) {
+                    for(page=0;page<3;page++) {
+                        OnPaint(new PaintEventArgs(g,new Rectangle(Point.Empty,ClientSize)));
+                        foreach(Hit item in hits) {
+                            Rectangle r=item.box;
+                            int x=(int)((ClientSize.Width-W*Zoom)/2+(r.X+r.Width*0.5f)*Zoom);
+                            int y=(int)((ClientSize.Height-H*Zoom)/2+(r.Y+r.Height*0.5f)*Zoom);
+                            if(KeyAt(new Point(x,y))!=item.key || !new Rectangle(0,0,W,H).Contains(r)
+                               || hits.Any(a=>a!=item && (a.box.IntersectsWith(r) || a.key==item.key)))
+                                throw new Exception("Invalid control at "+Zoom+"x: "+item.key);
+                        }
+                    }
+                }
+            }
+            page=0;
+            ClientSize=original;
+        }
         void ComparePacks(string output,string name) {
             TestPress("tab.2");
             TestPress("hd");
@@ -80,6 +129,8 @@ namespace OpenMKZero {
             // Point preference writes at an empty test directory, never the installed user's settings.
             state.work=temp;
             Adopt(state,true);
+            CheckSnowfall(state);
+            ScaledControls();
             page=0;cfg=new Settings();
             TestPress("4K");
             TestPress("tab.1");

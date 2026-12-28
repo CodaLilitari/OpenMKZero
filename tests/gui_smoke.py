@@ -8,6 +8,7 @@ import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/"tools"))
 from work import ROOT, workspace
+from gui import window_inputs
 
 
 def main():
@@ -31,7 +32,7 @@ def main():
         exe = tmp/"Test.exe"
         subprocess.run([csc,"/nologo","/platform:x64","/target:exe","/main:OpenMKZero.GuiTest","/codepage:65001",
                         "/warnaserror+","/r:System.Web.Extensions.dll","/out:"+str(exe),
-                        root/"launcher/Ice.cs",root/"launcher/Launcher.cs",ROOT/"tests/LauncherSmoke.cs"],
+                        *window_inputs(root/"launcher"),ROOT/"tests/LauncherSmoke.cs"],
                        cwd=tmp,check=True,timeout=60)
         library = tmp/"First run" if args.psx else work
         argv = [exe,root,python,out,tmp/"preferences"]

@@ -7,7 +7,10 @@ recompilation-to-native approach and preservation goals.
 Coda (Codex, OpenAI) developed the title-specific integrations, test routes,
 media verification, comparative research, build tools, launcher and its
 artwork, enhancement recipes, shader, testing interface and documentation
-in collaboration with Andrei Kiralv.
+in collaboration with Andrei Kiralv. The launcher uses two original
+illustrations made with OpenAI image generation (MoonGate.png and
+Frost.png). The ice lettering, seal, snowfall and menu are drawn in C#.
+The launcher does not require art or fonts extracted from the original game.
 
 The OpenEhrgeiz workflow and Red's (Claude, Anthropic) work on the
 OpenMKSF process kernel informed this project's approach to replay and

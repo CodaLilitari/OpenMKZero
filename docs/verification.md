@@ -129,6 +129,14 @@ The [5,020-frame input sequence](../checks/temple.txt) was also run without `--u
 
 Both runs reached 2,842,470,266 cycles, 807 HUD frames, 25 sound replacements and zero failed texture uploads. The final PNG SHA-256 was `6cf8817ea530744a9cefa73345a890afffa7f2b63c15e76b4dbf8bae90f5f620` for both. Elapsed time includes startup, capture and shutdown. These individual observations do not measure per-frame latency, physical monitor scanout, speaker quality or sustained performance in later rooms.
 
+## Preview 3 launcher checks
+
+The launcher draws the OpenMKZero name, carved Sub-Zero lettering and dragon seal in [Ice.cs](../launcher/Ice.cs). [Temple.cs](../launcher/Temple.cs) caches the background, renders the snow in the top band and leaves the controls on the stone below. The design draws on the title screens of both editions, the moonlit balcony in the [Shaolin Temples](https://www.trmk.org/games/mortal_kombat_mythologies_sub_zero/walkthrough/stage1.html), the [Wind Element](https://www.trmk.org/games/mortal_kombat_mythologies_sub_zero/walkthrough/stage2.html) and the stonework of the [Water Element](https://www.trmk.org/games/mortal_kombat_mythologies_sub_zero/walkthrough/stage4.html). The two original illustrations are embedded at build time. No network or game data is needed to draw the window.
+
+The [GUI smoke test](../tests/LauncherSmoke.cs) uses disposable preferences. It checks snowfall across two times, settings saved before the option existed, the saved toggle, unchanged launch commands, and the size and hit areas of the controls across three window sizes. The three screenshots here use both verified editions and a temporary 4K configuration.
+
+A separate Windows session checked the animation timer during first focus, page changes, toggling snow, minimize and restore, focus changes, a busy task and hiding the window. The timer stopped while inactive and resumed with focus. Additional offscreen checks covered 75%, 100%, 125%, 175% and 200% drawing scales, wide margins, an empty library and the silent Nintendo 64 page. These are launcher checks. They do not extend gameplay coverage.
+
 ## Next evidence to collect
 
 1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.

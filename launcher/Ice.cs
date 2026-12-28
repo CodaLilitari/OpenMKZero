@@ -1,214 +1,255 @@
-// Original launcher art. All coordinates are in a 1104 x 202 design space.
+// Letterforms, silvered edges and cut stones share the launcher and icon design.
+// No installed display font, title bitmap or ROM asset is needed.
 using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
-using System.Drawing.Text;
 
 namespace OpenMKZero {
     static class Ice {
-        public static Color C(int rgb) { return Color.FromArgb(255, (rgb>>16)&255, (rgb>>8)&255, rgb&255); }
-        public static Color A(int a, int rgb) { return Color.FromArgb(a, C(rgb)); }
+        public static Color C(int rgb) { return Color.FromArgb(rgb>>16,(rgb>>8)&255,rgb&255); }
+        public static Color A(int a,int rgb) { return Color.FromArgb(a,C(rgb)); }
+        public static void Box(Graphics g,Color c,float x,float y,float w,float h) {
+            using(Brush b=new SolidBrush(c)) g.FillRectangle(b,x,y,w,h);
+        }
+        public static void Line(Graphics g,Color c,float w,float x,float y,float x1,float y1) {
+            using(Pen p=new Pen(c,w)) g.DrawLine(p,x,y,x1,y1);
+        }
+        public static void Poly(Graphics g,Color c,params float[] xy) {
+            PointF[] pts=new PointF[xy.Length/2];
+            for(int i=0;i<pts.Length;i++) pts[i]=new PointF(xy[i*2],xy[i*2+1]);
+            using(Brush b=new SolidBrush(c)) g.FillPolygon(b,pts);
+        }
+        public static void Disc(Graphics g,Color c,float x,float y,float r) {
+            using(Brush b=new SolidBrush(c)) g.FillEllipse(b,x-r,y-r,r*2,r*2);
+        }
+        public static void Glow(Graphics g,Color c,float x,float y,float rx,float ry) {
+            using(GraphicsPath p=new GraphicsPath()) {
+                p.AddEllipse(x-rx,y-ry,rx*2,ry*2);
+                using(PathGradientBrush b=new PathGradientBrush(p)) {
+                    b.CenterColor=c;
+                    b.SurroundColors=new[]{Color.FromArgb(0,c)};
+                    g.FillPath(b,p);
+                }
+            }
+        }
+        public static LinearGradientBrush Metal(RectangleF r,params Color[] stops) {
+            LinearGradientBrush brush=new LinearGradientBrush(r,stops[0],stops[stops.Length-1],90f);
+            float[] pos=new float[stops.Length];
+            for(int i=0;i<pos.Length;i++) pos[i]=i/(pos.Length-1f);
+            brush.InterpolationColors=new ColorBlend { Positions=pos,Colors=stops };
+            return brush;
+        }
+        public static void Stroke(Graphics g,GraphicsPath p,Color c,float width) {
+            using(Pen pen=new Pen(c,width)) {
+                pen.LineJoin=LineJoin.Round;
+                g.DrawPath(pen,p);
+            }
+        }
 
-        public static void Box(Graphics g, Color c, float x, float y, float w, float h) {
-            using (Brush b = new SolidBrush(c)) g.FillRectangle(b,x,y,w,h);
+        // The flared Z uses an undercut diagonal.
+        static void Zed(GraphicsPath p,float x) {
+            p.StartFigure();
+            p.AddLine(x+6,0,x+56,0);
+            p.AddLine(x+56,0,x+17,86);
+            p.AddBezier(x+17,86,x+28,85,x+46,88,x+55,81);
+            p.AddLine(x+55,81,x+55,98);
+            p.AddLine(x+55,98,x,98);
+            p.AddLine(x,98,x+38,12);
+            p.AddBezier(x+38,12,x+24,12,x+14,10,x+6,16);
+            p.CloseFigure();
         }
-        public static void Line(Graphics g, Color c, float w, float x, float y, float x1, float y1) {
-            using (Pen p = new Pen(c,w)) g.DrawLine(p,x,y,x1,y1);
+        static GraphicsPath Wordmark() {
+            GraphicsPath p=new GraphicsPath(FillMode.Alternate);
+            // S
+            p.AddBezier(48,7,32,-9,7,1,12,25);
+            p.AddBezier(12,25,14,41,42,57,38,75);
+            p.AddBezier(38,75,35,90,16,87,9,76);
+            p.AddLine(9,76,0,91);
+            p.AddBezier(0,91,20,104,48,102,51,77);
+            p.AddBezier(51,77,55,49,26,33,25,21);
+            p.AddBezier(25,21,24,11,35,8,42,16);
+            p.CloseFigure();
+            // U, carved to a point at the heel
+            p.StartFigure();
+            p.AddLine(61,1,82,1);
+            p.AddBezier(82,1,65,18,79,59,106,78);
+            p.AddLine(106,78,106,10);
+            p.AddBezier(106,10,106,6,105,3,103,1);
+            p.AddLine(103,1,121,1);
+            p.AddBezier(121,1,118,4,118,7,118,13);
+            p.AddLine(118,13,118,100);
+            p.AddBezier(118,100,84,88,60,53,62,17);
+            p.AddBezier(62,17,63,9,65,6,61,1);
+            p.CloseFigure();
+            // B, two differently proportioned counters
+            p.StartFigure();
+            p.AddBezier(130,100,132,87,132,13,130,1);
+            p.AddLine(130,1,170,1);
+            p.AddBezier(170,1,190,1,193,20,181,29);
+            p.AddBezier(181,29,206,39,194,78,130,100);
+            p.CloseFigure();
+            p.StartFigure();
+            p.AddLine(144,13,168,13);
+            p.AddBezier(168,13,176,13,175,22,168,22);
+            p.AddLine(168,22,144,22);
+            p.CloseFigure();
+            p.StartFigure();
+            p.AddLine(144,34,165,34);
+            p.AddBezier(165,34,192,35,178,63,144,80);
+            p.CloseFigure();
+            p.AddRectangle(new RectangleF(203,43,12,12));
+            Zed(p,227);
+            // E
+            p.StartFigure();
+            p.AddLine(291,1,344,1);
+            p.AddLine(344,1,344,16);
+            p.AddBezier(344,16,338,11,322,13,306,13);
+            p.AddLine(306,13,306,23);
+            p.AddBezier(306,23,316,23,333,24,338,21);
+            p.AddLine(338,21,338,37);
+            p.AddBezier(338,37,332,34,319,35,306,35);
+            p.AddLine(306,35,306,86);
+            p.AddBezier(306,86,319,86,339,87,346,82);
+            p.AddLine(346,82,346,98);
+            p.AddLine(346,98,291,98);
+            p.AddBezier(291,98,295,88,295,10,291,1);
+            p.CloseFigure();
+            // R with diagonal counter
+            p.StartFigure();
+            p.AddLine(353,1,392,1);
+            p.AddBezier(392,1,409,1,412,13,401,27);
+            p.AddLine(401,27,386,47);
+            p.AddBezier(386,47,394,62,403,89,413,98);
+            p.AddLine(413,98,390,98);
+            p.AddBezier(390,98,392,92,381,69,377,58);
+            p.AddLine(377,58,368,69);
+            p.AddBezier(368,69,368,78,367,92,370,98);
+            p.AddLine(370,98,353,98);
+            p.AddBezier(353,98,357,89,357,11,353,1);
+            p.CloseFigure();
+            p.StartFigure();
+            p.AddLine(368,13,389,13);
+            p.AddBezier(389,13,396,13,391,19,388,23);
+            p.AddLine(388,23,368,48);
+            p.CloseFigure();
+            // O
+            p.AddEllipse(414,0,80,99);
+            p.AddEllipse(427,12,54,75);
+            return p;
         }
-        public static void Poly(Graphics g, Color c, params float[] a) {
-            PointF[] pts = new PointF[a.Length/2];
-            for (int i=0;i<pts.Length;i++) pts[i]=new PointF(a[2*i],a[2*i+1]);
-            using (Brush b=new SolidBrush(c)) g.FillPolygon(b,pts);
-        }
-        static void Disc(Graphics g,Color c,float x,float y,float r) {
-            using (Brush b=new SolidBrush(c)) g.FillEllipse(b,x-r,y-r,2*r,2*r);
-        }
-        static void Glow(Graphics g,Color c,float x,float y,float r) {
-            using (GraphicsPath shape = new GraphicsPath()) {
-                shape.AddEllipse(x-r,y-r,r*2,r*2);
-                using(PathGradientBrush brush = new PathGradientBrush(shape)) {
-                    brush.CenterColor=c;
-                    brush.SurroundColors=new Color[] {Color.Transparent};
-                    g.FillPath(brush,shape);
-                }
+        static void Carve(Graphics g,GraphicsPath path) {
+            // The lower edge is in shadow. An opposite pair of fine displaced
+            // contours inside the face catches the moonlight like a cut bevel.
+            RectangleF r=path.GetBounds();
+            for(int i=13;i>=5;i-=2) Stroke(g,path,A(11,0x436ffc),i);
+            Stroke(g,path,A(130,0x0b091c),5);
+            Stroke(g,path,C(0x4c487f),2);
+            using(Brush b=Metal(new RectangleF(r.X,r.Y-2,r.Width,r.Height+5),
+                C(0xffffff),C(0xf5f8ff),C(0xcbebff),C(0x9ba9ee),C(0x8080cb),
+                C(0x7277cd),C(0x97a7ff),C(0x6953ae))) g.FillPath(b,path);
+            GraphicsState s=g.Save();
+            g.SetClip(path,CombineMode.Intersect);
+            Random rng=new Random(1997);
+            for(int i=0;i<r.Width;i++) {
+                float x=r.X+rng.Next(-70,(int)r.Width), y=r.Y+rng.Next(-5,(int)r.Height+20);
+                Line(g,A(rng.Next(12,71),i%3==0?0x372369:0xffffff),i%5==0?1.22f:0.58f,
+                     x,y,x+rng.Next(20,80),y-rng.Next(-4,32));
             }
+            g.TranslateTransform(1f,1f);
+            Stroke(g,path,A(160,0xf4ffff),1.9f);
+            g.TranslateTransform(-2f,-2f);
+            Stroke(g,path,A(145,0x43377d),1.7f);
+            g.Restore(s);
+            Stroke(g,path,A(185,0xcddeff),0.72f);
         }
-        public static void Seal(Graphics g,float x,float y,float r,bool small) {
-            GraphicsState st = g.Save();
-            g.TranslateTransform(x,y);
-            g.ScaleTransform(r/50,r/50);
-            Poly(g,C(0x06223c),0,-50,48,0,0,50,-48,0);
-            for (int i=0;i<4;i++) {
-                Line(g,i<2?C(0x65fbff):C(0xbaf6ff),small?4:1.7f,0,-50,49,0);
-                if (!small) Line(g,C(0x338bb3),1,1,-44,43,-1);
-                g.RotateTransform(90);
-            }
-            for (int i=0;i<6;i++) {
-                Poly(g,i%2==0 ? C(0xebffff):C(0x59dcfc),-3,0,-2,-27,0,-36,2,-27,3,0);
-                if (!small) {
-                    Poly(g,C(0x97f8ff),-1,-16,-9,-24,-10,-20,-1,-11);
-                    Poly(g,C(0x6ce5ff),1,-16,9,-24,10,-20,1,-11);
-                    Poly(g,C(0xbcffff),0,-9,6,-13,9,-11,0,-5);
-                } else Line(g,Color.White,4,-9,-23,2,-12);
-                g.RotateTransform(60);
-            }
-            Poly(g,C(0x103553),0,-6,6,0,0,6,-6,0);
-            g.Restore(st);
+        static void FullWidth(GraphicsPath p,float x,float y,float width,float height) {
+            RectangleF r=p.GetBounds();
+            float sx=width/r.Width,sy=height/r.Height;
+            using(Matrix m=new Matrix(sx,0,0,sy,x-r.X*sx,y-r.Y*sy)) p.Transform(m);
         }
-        static void Pine(Graphics g,Random rng,float x,float y,float h,Color ink) {
-            Line(g,ink,Math.Max(0.6f,h/36),x,y,x,y-h);
-            for(int i=0;i<9;i++) {
-                float end=y-h+h*(0.18f+0.088f*i);
-                for (int side=-1;side<=1;side+=2) {
-                    float a=x+side*h*(0.04f+0.018f*i)*(float)(0.7+0.44*rng.NextDouble());
-                    float b=end+(float)(rng.NextDouble()*0.05*h);
-                    Poly(g,ink,x,end-h*0.25f,a,b,(a+3*x)/4,b-h*0.055f,x,end+h*0.05f);
-                    if(h>35) Line(g,A(78,0x84dbfe),0.8f,x,end-h*0.16f,a,b-1);
-                }
+        public static void Title(Graphics g) {
+            const int center=552;
+            using(GraphicsPath name=new GraphicsPath())
+            using(FontFamily font=new FontFamily("Times New Roman")) {
+                name.AddString("O P E N M K Z E R O",font,(int)FontStyle.Regular,40,
+                               PointF.Empty,StringFormat.GenericTypographic);
+                FullWidth(name,center-150,29,300,24);
+                for(int i=15;i>=2;i--) Stroke(g,name,A(140/(i+1),0x3b76f7),i);
+                Stroke(g,name,A(86,0xbbe8ff),1.5f);
+                g.FillPath(Brushes.White,name);
+                Stroke(g,name,A(172,0xffffff),0.31f);
             }
-        }
-        static void Ridge(Graphics g,Random rand,int baseY,int amp,int step,Color c,Color snow,bool trees) {
-            float past=baseY;
-            for(int x=-step;x<1110;x+=step) {
-                float y = (float)(baseY-amp*(Math.Sin(x*0.03+amp)*0.38+Math.Sin(x*0.057+step)*0.17+
-                                            Math.Cos(x*0.013+step)*0.23+0.4*rand.NextDouble()));
-                Poly(g,c,x-1,past,x+step+1,y,x+step+1,204,x-1,204);
-                if(y<past) {
-                    Poly(g,snow,x-1,past,x+step,y,x+step*0.43f,y+amp*0.46f,x+step*0.6f,y+amp*0.28f,x-1,past+amp*0.48f);
-                }
-                if(trees) for(int k=0;k<step;k+=3) Pine(g,rand,x+k,past+(y-past)*k/step+2,4+rand.Next(17),c);
-                past=y;
+            for(int side=-1;side<=1;side+=2) {
+                int x=center+side*168,y=41;
+                Glow(g,A(158,0x487bff),x,y,14,12);
+                Poly(g,C(0xe1f6ff),x-5,y,x,y-4,x+5,y,x,y+4);
+                Poly(g,C(0xa9c5ff),x+side*8,y-1,x+side*77,y,x+side*8,y+1);
             }
-        }
-        static void Tower(Graphics g,float x,float ground,float size,int floors,Color wall,Color roof,Color snow) {
+            for(int i=8;i>0;i--)
+                Line(g,A(i==1?230:20,i==1?0xe7fcff:0x438aff),i,332,63,772,63);
             GraphicsState state=g.Save();
-            g.TranslateTransform(x,ground);
-            g.ScaleTransform(size,size);
-            for(int i=0;i<floors;i++) {
-                float w=39-4*i, h=-i*26;
-                Box(g,wall,-w*0.66f,h-25,w*1.32f,25);
-                Box(g,roof,-w*0.46f,h-20,w*0.92f,20);
-                for(int k=-2;k<=2;k++) {
-                    float bx=w*k*0.21f;
-                    Box(g, A(140,0xff9c46),bx-1.65f,h-15,3.3f,7.5f);
-                    Box(g, C(0xffdf91),bx-1,h-14,1.3f,5);
-                    Line(g, wall,0.8f,bx-2,h-11,bx+2,h-11);
-                }
-                for(int side=-1;side<=1;side+=2) {
-                    Box(g,wall,side*w*0.76f-1,h-23,2,21);
-                    if(i==0) {
-                        Glow(g,A(180,0xff8240),side*w*0.75f,h-10,16);
-                        Disc(g,C(0xffdb84),side*w*0.75f,h-10,2.2f);
-                    }
-                }
-                Box(g,roof,-w*0.86f,h-5,w*1.72f,4);
-                Line(g, snow,0.8f,-w*0.9f,h-5.5f,w*0.9f,h-5.5f);
-                float e=h-24, top=i==floors-1 ? e-20 : e-11;
-                using(GraphicsPath p=new GraphicsPath()) {
-                    p.AddBezier(-w-8,e-6,-w-3,e+2,-w*0.4f,e-4,0,top);
-                    p.AddBezier(0,top,w*0.4f,e-4,w+3,e+2,w+8,e-6);
-                    using(Pen pen=new Pen(snow,2)) g.DrawPath(pen,p);
-                    p.AddLine(w+8,e-6,w*0.74f,e+3);
-                    p.AddLine(w*0.74f,e+3,0,e+5);
-                    p.AddLine(0,e+5,-w*0.74f,e+3);
-                    p.CloseFigure();
-                    using(Brush brush = new SolidBrush(roof)) g.FillPath(brush,p);
-                }
-                if(i==floors-1) {
-                    Line(g,roof,1.2f,0,top,0,top-14);
-                    for(int j=1;j<=3;j++) Disc(g,roof,0,top-3*j,2.8f-j*0.5f);
-                }
-            }
+            g.TranslateTransform(center-228,75);
+            g.ScaleTransform(456f/494,0.92f);
+            using(GraphicsPath p=Wordmark()) Carve(g,p);
             g.Restore(state);
         }
-        static void Title(Graphics g,string label,float left,float width,bool frost) {
-            using(GraphicsPath path = new GraphicsPath())
-            using(FontFamily font = new FontFamily("Arial")) {
-                path.AddString(label,font,(int)FontStyle.Bold,80,new PointF(0,0),StringFormat.GenericTypographic);
-                RectangleF r=path.GetBounds();
-                using(Matrix m=new Matrix(width/r.Width,0,-0.235f,54/r.Height,
-                    left-r.X*width/r.Width+0.235f*r.Bottom,61-r.Top*54/r.Height)) path.Transform(m);
-                using (Pen outline = new Pen(A(172,0x021128),4)) g.DrawPath(outline,path);
-                using (LinearGradientBrush fill = new LinearGradientBrush(new RectangleF(0,59,1,60),
-                    C(frost?0xc5fbff:0xffffff), C(frost?0x2fa7e0:0xa1c1d4),90)) {
-                    ColorBlend colors = new ColorBlend(4);
-                    colors.Positions=new float[]{0,0.54f,0.55f,1};
-                    colors.Colors=frost ? new Color[]{C(0xcdffff),C(0x62f9ff),C(0x52dcfc),C(0x1594dc)}
-                        :new Color[]{C(0xffffff),C(0xe9fcff),C(0xc1deec),C(0xa2c6dc)};
-                    fill.InterpolationColors=colors;
-                    g.FillPath(fill,path);
-                }
-                using(Pen stroke=new Pen(A(172,0xbbf6ff),0.8f)) g.DrawPath(stroke,path);
-            }
+        // A horned ice guardian coiled into the Z, on a black enamel coin.
+        static GraphicsPath Guardian() {
+            GraphicsPath p=new GraphicsPath(FillMode.Alternate);
+            p.AddBezier(-22,-15,-17,-17,-27,-25,-19,-29);
+            p.AddBezier(-19,-29,-15,-30,-14,-25,-7,-26);
+            p.AddBezier(-7,-26,-12,-30,-13,-34,-13,-36);
+            p.AddBezier(-13,-36,-5,-29,1,-33,8,-24);
+            p.AddLine(8,-24,15,-25);
+            p.AddLine(15,-25,13,-21);
+            p.AddLine(13,-21,26,-15);
+            p.AddBezier(26,-15,34,-16,29,-9,25,-5);
+            p.AddLine(25,-5,21,-10);
+            p.AddLine(21,-10,20,-6);
+            p.AddBezier(20,-6,10,-20,1,-15,9,-10);
+            p.AddLine(9,-10,20,-3);
+            p.AddBezier(20,-3,13,1,4,-8,0,0);
+            p.AddLine(0,0,-15,17);
+            p.AddBezier(-15,17,0,13,23,29,31,5);
+            p.AddBezier(31,5,29,29,15,34,0,31);
+            p.AddBezier(0,31,-9,30,-16,24,-26,27);
+            p.AddLine(-26,27,-8,1);
+            p.AddLine(-8,1,-16,4);
+            p.AddBezier(-16,4,-15,-3,-10,-6,-7,-13);
+            p.AddBezier(-7,-13,-17,-9,-25,-9,-31,-6);
+            p.AddLine(-31,-6,-22,-15);
+            p.CloseFigure();
+            p.StartFigure();
+            p.AddLine(-3,-24,9,-20);
+            p.AddBezier(9,-20,6,-15,2,-19,-3,-24);
+            p.CloseFigure();
+            return p;
         }
-        public static void Header(Graphics g) {
-            Random rng=new Random(100605);
-            using(Brush b=new LinearGradientBrush(new Rectangle(0,0,1104,204),C(0x041129),C(0x59b6d7),87f))
-                g.FillRectangle(b,0,0,1104,204);
-            Glow(g,A(202,0x3fc8f4),835,88,257);
-            Glow(g,A(163,0xb0faff),834,72,98);
-            Disc(g,C(0xd8fcff),834,71,47);
-            Disc(g,C(0xedffff),834,71,45.8f);
-            for(int i=0;i<42;i++) {
-                float x=rng.Next(545,1138),y=rng.Next(30,142);
-                Poly(g,A(rng.Next(8,37),0xc0f3ff),x-111,y+5,x-12,y,x+rng.Next(42,168),y-1,x+35,y+2);
+        public static void Seal(Graphics g,float x,float y,float radius,bool small) {
+            GraphicsState saved=g.Save();
+            g.TranslateTransform(x,y);
+            g.ScaleTransform(radius/50,radius/50);
+            Disc(g,C(0x05081c),0,0,50);
+            using(Brush b=Metal(new RectangleF(-51,-51,102,102),C(0xf7ffff),C(0x84baec),
+                      C(0x3b4b80),C(0x707bbe),C(0xc3deff)))
+            using(Pen p=new Pen(b,small?6:3.6f)) g.DrawEllipse(p,-47,-47,94,94);
+            using(Brush b=Metal(new RectangleF(-45,-45,90,90),C(0x1f3676),C(0x050720),C(0x242e70)))
+                g.FillEllipse(b,-42,-42,84,84);
+            if(!small) {
+                using(Pen p=new Pen(C(0x899cd8),1.1f)) g.DrawEllipse(p,-41,-41,82,82);
+                for(int i=0;i<2;i++) {
+                    Poly(g,C(0xbbd5ff),39,0,36,4,33,0,36,-4);
+                    g.RotateTransform(180);
+                }
             }
-            Ridge(g,rng,115,54,29,C(0x34628b),A(132,0x95dbe9),false);
-            Ridge(g,rng,136,44,21,C(0x244c75),A(72,0x98eafb),false);
-            Tower(g,722,152,0.56f,2,C(0x1f4163),C(0x17324f),C(0x8ab8d7));
-            Tower(g,982,146,0.65f,3,C(0x1f4163),C(0x13324e),C(0xa4dafa));
-            Ridge(g,rng,158,21,21,C(0x143958),A(65,0x5ba3ca),true);
-            Poly(g,C(0x0a1f34),624,203,680,179,730,171,789,164,845,166,898,146,982,148,1025,156,1104,115,1104,204);
-            for(int i=0;i<80;i++) {
-                int x=rng.Next(742,1020);
-                float y=(x>881 ? 154 : 175-(x-742)*0.13f)+rng.Next(16);
-                Pine(g,rng,x,y,rng.Next(5,37),C(0x0b2034));
+            using(GraphicsPath p=Guardian()) {
+                if(small) {
+                    Stroke(g,p,A(168,0xa4dcff),3);
+                    using(Brush b=Metal(new RectangleF(-40,-38,80,76),C(0xffffff),C(0x85cdff),C(0x747fea)))
+                        g.FillPath(b,p);
+                } else Carve(g,p);
             }
-            Box(g,C(0x081525),850,145,118,25);
-            for(int i=0;i<12;i++) {
-                float y=152+3*i,x=905-i*2.3f;
-                Line(g,A(120-i*6,0xa1e3ee),1.2f,x-11-i*1.5f,y,x+11+i*1.5f,y);
-            }
-            Tower(g,905,153,1.15f,3,C(0x10283c),C(0x061726),C(0xb7ecfe));
-            for(int x=809;x<=990;x+=6) { if(x<888||x>920) Box(g,C(0x071725),x,148,1.5f,12); }
-            for(int side=0;side<2;side++) {
-                int lo=side==0?809:920, hi=side==0?888:990;
-                Line(g,C(0x051529),2,lo,150,hi,150);
-                Line(g,C(0x86c6dc),0.8f,lo,149,hi,149);
-            }
-            for(int x=885;x<=925;x+=40) {
-                Line(g,C(0x031520),2,x,144,x,158);
-                Glow(g,A(141,0xff9f36),x,144,13); Disc(g,C(0xffde85),x,144,2);
-            }
-            for(int i=0;i<50;i++) {
-                int x=rng.Next(982,1123);
-                Pine(g,rng,x,201,rng.Next(8,46)+(x-974)*0.65f,C(0x051424));
-            }
-            Pine(g,rng,1089,183,167,C(0x051123));
-            Pine(g,rng,1035,185,105,C(0x08172b));
-            using(LinearGradientBrush fade=new LinearGradientBrush(new Rectangle(0,0,735,208),
-                C(0x040f20),A(0,0x041627),0f)) {
-                fade.InterpolationColors = new ColorBlend(4) { Positions=new float[]{0,0.35f,0.72f,1},
-                    Colors=new Color[]{C(0x071525),C(0x05152c),A(199,0x061c34),A(0,0x07172b)} };
-                g.FillRectangle(fade,0,0,735,204);
-            }
-            for(int i=0;i<470;i++) {
-                float x=rng.Next(1104),y=rng.Next(201),r=0.22f+(float)Math.Pow(rng.NextDouble(),6)*1.18f;
-                Disc(g,A(rng.Next(28,183),0xccfaff),x,y,r);
-            }
-            using(Brush b=new LinearGradientBrush(new Rectangle(0,139,1104,65),A(0,0x041020),C(0x050f1b),90f))
-                g.FillRectangle(b,0,140,1104,63);
-            Glow(g,A(115,0x0777a8),91,100,90);
-            Seal(g,91,100,49,false);
-            Title(g,"OPENMK",164,276,false);
-            Title(g,"ZERO",447,168,true);
-            Line(g,C(0x4d97b8),1,168,141,216,141);
-            Line(g,C(0x4d97b8),1,558,141,604,141);
-            using(Font f=new Font("Segoe UI",14,FontStyle.Bold,GraphicsUnit.Pixel))
-            using(Brush t=new SolidBrush(C(0xb3e5fc)))
-            using(StringFormat center=new StringFormat{ Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center }) {
-                g.DrawString("M Y T H O L O G I E S     /     S U B - Z E R O",f,t,new RectangleF(205,126,364,29),center);
-            }
+            g.Restore(saved);
         }
     }
 }

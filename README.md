@@ -1,16 +1,18 @@
 # OpenMKZero
 
-**[Download Preview 2 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.2/OpenMKZero-v0.1.0-preview.2-windows-x64.zip)** · [Release notes and checksums](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.2) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.2/OpenMKZero-v0.1.0-preview.2-source.zip)
+**[Download Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-source.zip)
 
 OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two independent static recompilations. **Bring your own US disc or cartridge.** The launcher builds the corresponding SDL3 player on your computer. The PlayStation player supports sound and optional visual upgrades. The Nintendo 64 preview is silent.
 
 Both editions have reached the first Temple encounter using recorded button inputs. **No full playthrough has been verified.** The project is gradually replacing translated routines with native code.
 
-[Replay results](docs/verification.md) · [Front-end integration](frontends/README.md) · [Tracker manifest](.recomp.json)
+[Replay results](docs/verification.md) · [Windows front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/README.md) · [Tracker manifest](.recomp.json)
 
 Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-ps1) and [Nintendo 64](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-n64). The two listings share one project. The board's **Released** status means a public build is available.
 
-![OpenMKZero displaying both verified editions and the optional 4K preset](docs/screenshots/launcher.png)
+![OpenMKZero Preview 3 with the ice dragon, moonlit temple, both verified editions and the optional 4K preset](docs/screenshots/launcher.png)
+
+**New in Preview 3** — The ice dragon faces a moonlit temple across the OpenMKZero title. Two dragon seals mark the active page and blue stones show enabled options. **Snowfall** at the upper right turns the drifting snow on or off and remembers your choice. The snow pauses during play, builds and checks, and when you switch away from the launcher.
 
 ## Play on Windows
 
@@ -19,7 +21,15 @@ Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mort
 3. Choose **Play game** or **Play preview**. Press Enter for Start. Escape quits. The default is 4:3 with the original assets. Keep native pad off to use a virtual PlayStation memory card.
 4. For a high-end GPU, try **4K preset**. It selects 9× rendering, widescreen gameplay, fullscreen, true color, edge refinement and Direct3D 12. Choose 6× for 2560×1440 or select Vulkan. Menus and cinematics keep their 4:3 framing.
 
-The launcher keeps files under `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before starting it to choose a different dedicated folder. **Work folder** opens the active location. Back up `play/OpenMKZero.mcd` before moving a PlayStation build. Reuse the same work folder after an upgrade and rebuild when prompted.
+The launcher keeps files under `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before starting it to choose a different dedicated folder. **Work folder** opens the active location.
+
+### Upgrading to Preview 3
+
+Extract the new ZIP to a separate folder and keep using your existing work folder. Back up `play/OpenMKZero.mcd` before moving saves. Preview 2 settings and packs carry over. If you are coming from Preview 1, use **Enhancements → Build all** to pick up the newer recipes. Rebuild either player if the launcher prompts you.
+
+The **Compare** button needs a report from the current version. Once all three packs are built, choose **Test lab → All three packs → Run** to refresh it. Your comparison stays on your computer.
+
+Use **Ctrl+1**, **Ctrl+2** or **Ctrl+3** to open Play, Enhancements or Test lab. Tab and the arrow keys move focus. Enter or Space selects a control. F5 refreshes the library.
 
 ## Optional enhancements
 

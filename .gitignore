@@ -21,6 +21,8 @@ SLUS_*
 *.64dd
 *.ppm
 *.png
+!launcher/MoonGate.png
+!launcher/Frost.png
 !docs/screenshots/launcher.png
 !docs/screenshots/enhancements.png
 !docs/screenshots/test-lab.png

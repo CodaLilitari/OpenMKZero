@@ -1,4 +1,4 @@
-# Building Preview 2 on Windows
+# Building Preview 3 on Windows
 
 Users of the [Windows kit](../README.md) do not need this procedure. Maintainers can rebuild it from the reviewed Git tree with initialized submodules. Only the specified toolkit commits are read. The runtime package excludes screenshots, game images, game-derived builds, reports, saved settings and asset packs. The source archive includes both toolkits, notices, tests and the six documentation images.
 
@@ -12,7 +12,7 @@ Prepare these three official ZIPs in a dedicated external folder. The [packager]
 | [LLVM-MinGW 20261215 UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) | `3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797` |
 | [SDL3 3.4.2 VC](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.2) | `fd4c60400634df13a86b69432b22b32f23bccd6a2f4c6a34b42b471c65eb4fd2` |
 
-The launcher is built with the Windows .NET Framework 4.8 C# compiler. [The LLVM file list](../launcher/llvm-mingw-files.txt) selects the x64 tools and headers for both players and the C filters. The offline build uses Python's embedded interpreter and a relative module path. No Git or external compiler is needed on the player's machine.
+The launcher is built with the Windows .NET Framework 4.8 C# compiler. The packager checks the SHA-256 of the original `MoonGate.png` and `Frost.png` illustrations. Both are embedded in the launcher. [The LLVM file list](../launcher/llvm-mingw-files.txt) selects the x64 tools and headers for both players and the C filters. The offline build uses Python's embedded interpreter and a relative module path. No Git or external compiler is needed on the player's machine.
 
 ## Build and exercise
 
@@ -20,7 +20,7 @@ Run from a clean, committed checkout. Choose a new output directory each time. F
 
 ```powershell
 python -B -m unittest discover -s tests -v
-python -B tools/package.py --out E:\out\preview-2 `
+python -B tools/package.py --out E:\out\preview-3 `
   --python E:\deps\python-3.13.15-embed-amd64.zip `
   --compiler E:\deps\llvm-mingw-20261215-ucrt-x86_64.zip `
   --sdl E:\deps\SDL3-devel-3.4.2-VC.zip
@@ -29,14 +29,14 @@ python -B tools/package.py --out E:\out\preview-2 `
 Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing dual-edition library and complete packs.
 
 ```powershell
-python -B tests/gui_smoke.py --work E:\checks\preview-2 `
-  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.2 `
+python -B tests/gui_smoke.py --work E:\checks\preview-3 `
+  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.3 `
   --psx E:\media\disc.bin --n64 E:\media\cart.z64 --compare
 ```
 
 The `--compare` option tests the disc alone, adds the cartridge, rebuilds, checks the sound source switch and repeats the presentation test. This extended install check needs a Direct3D 12 device. The two HTML outputs under `checks/gui` embed local game assets. Keep them private. Omit the option for the shorter install check.
 
-Use the released CLI in a separate work folder to run the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download.
+Use the released CLI in a separate work folder to run the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download. Pin the verified Windows ZIP in the [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) on `main` after publication. The tag records the source used to build that ZIP.
 
 ## Rebuilding the optional shader
 

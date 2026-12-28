@@ -7,6 +7,7 @@ import struct
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 import zipfile
 from unittest.mock import patch
 
@@ -77,6 +78,18 @@ class MediaTests(unittest.TestCase):
                            [(16, 15, 0), (16, 64, 0), (16, 32, 2), (0, 16, 0), (17, 32, 0)])):
             with self.assertRaises(ValueError):
                 list(cartridge.directory(bad, cfg))
+
+    def test_launcher_version(self):
+        release = json.loads((work.ROOT / "config/release.json").read_bytes())
+        base, _, preview = release["version"].partition("-preview.")
+        version = base + "." + (preview or "0")
+        launcher = work.ROOT / "launcher"
+        identity = ET.parse(launcher / "Launcher.manifest").find("{urn:schemas-microsoft-com:asm.v1}assemblyIdentity")
+        self.assertEqual(identity.get("version"), version)
+        self.assertIn(f'AssemblyVersion("{version}")', (launcher / "Launcher.cs").read_text(encoding="utf-8"))
+        if preview:
+            self.assertTrue((launcher / "Readme.txt").read_text(encoding="utf-8").splitlines()[0]
+                            .endswith("Preview " + preview))
 
     def test_tracker(self):
         record = json.loads((work.ROOT / ".recomp.json").read_bytes())

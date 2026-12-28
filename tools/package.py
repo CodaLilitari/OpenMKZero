@@ -14,7 +14,7 @@ import zipfile
 
 import gui
 import psx
-from work import ROOT, atomic, save, sha, verified, workspace
+from work import ROOT, atomic, digest, save, sha, verified, workspace
 
 PYTHON = "d1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf"
 COMPILER = "3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797"
@@ -25,6 +25,12 @@ FORBIDDEN = {".bin",".cue",".chd",".zip",".iso",".z64",".v64",".n64",".ovr",".st
              ".txp",".mkz",".htm",
              ".sav",".sra",".ppm",".bmp",".tim",".wav",".mp3",".srm",".dll",".exe",".o",".obj",".pyc"}
 SCREENS = {"launcher.png","enhancements.png","test-lab.png","temple.png","cinema.png","n64.png"}
+# Original illustrations. The renderer embeds these in the executable.
+ARTWORK = {
+    "launcher/MoonGate.png": "bb9c006656ed8c4bef35282b645b9da190249be2328409ea6324ea3a1462233d",
+    "launcher/Frost.png": "eb4bb18e0c4e9db36a9631fb67555e4e7d4e1864ba37b8cccf3abf244cd756d8",
+}
+APPROVED_PNG = set(ARTWORK) | {"docs/screenshots/"+name for name in SCREENS}
 
 
 def git(path, *args):
@@ -60,13 +66,15 @@ def collect():
                 path = PurePosixPath(name)
                 if (path.suffix.lower() in FORBIDDEN or path.name.upper().startswith("SLUS_") or
                         ".git" in path.parts or (item.external_attr>>28)==10 or name in source or
-                        (path.suffix.lower()==".png" and (path.parent.as_posix()!="docs/screenshots" or
-                                                         path.name not in SCREENS))):
+                        (path.suffix.lower()==".png" and name not in APPROVED_PNG)):
                     raise ValueError("Unexpected file in source package: "+name)
                 source[name] = z.read(item)
                 if path.suffix.lower()==".html" and (name!="tools/compare.html" or
                         len(source[name])>65536 or source[name].count(b"@REPORT@")!=1):
                     raise ValueError("Only the empty comparison template can be packaged")
+    for file, expected in ARTWORK.items():
+        if digest(source.get(file,b""))!=expected:
+            raise ValueError("Unexpected launcher illustration: "+file)
     for file in ("tools/package.py","tools/gui.py","tools/psx.py","tools/work.py"):
         if source[file]!=(ROOT/file).read_bytes():
             raise ValueError("Commit the packaging tools before assembling the release")

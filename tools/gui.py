@@ -10,6 +10,13 @@ from work import ROOT, WINDOWS, atomic, files_id, run, sha
 
 SOURCES = ROOT / "launcher"
 TITLE = "OpenMKZero Launcher.exe"
+ART = ("MoonGate.png", "Frost.png")
+
+
+def window_inputs(source):
+    """Keep the installed and test executables on exactly the same art and code."""
+    return [*(f"/resource:{source / name},OpenMKZero.{name}" for name in ART),
+            source/"Ice.cs", source/"Temple.cs", source/"Menu.cs", source/"Launcher.cs"]
 
 
 def compile_gui(dest, source=SOURCES):
@@ -23,7 +30,7 @@ def compile_gui(dest, source=SOURCES):
         run([icon, ico], root, timeout=20)
         run([*flags, "/target:winexe", "/r:System.Web.Extensions.dll", "/win32icon:"+str(ico),
              "/win32manifest:"+str(source/"Launcher.manifest"), "/out:"+str(exe),
-             source/"Ice.cs", source/"Launcher.cs"], root, timeout=60)
+             *window_inputs(source)], root, timeout=60)
         exe.replace(dest)
 
 
@@ -36,7 +43,8 @@ def start(work, capture):
     else:
         binary = work/"launcher"/TITLE
         receipt = binary.with_suffix(".txt")
-        signature = files_id([*SOURCES.glob("*.cs"), SOURCES/"Launcher.manifest", Path(__file__)])
+        signature = files_id([*SOURCES.glob("*.cs"), *(SOURCES/name for name in ART),
+                              SOURCES/"Launcher.manifest", Path(__file__)])
         if (not receipt.is_file() or not binary.is_file() or
                 receipt.read_text() != signature+" "+sha(binary)):
             compile_gui(binary)
