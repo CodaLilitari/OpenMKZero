@@ -151,9 +151,10 @@ static void put_back(void) {
 }
 
 // The two frames keep the address of a list nobody uses. Drawing a mesh puts a register there that it has
-// not set, and nothing reads it.
-static const u32 leftovers[] = {0x80118e4cu, 0x801288f4u};
-bool port_leftover(u32 at) { return at == leftovers[0] || at == leftovers[1]; }
+// not set, and nothing reads it. The geometry library keeps the address it was called from.
+static const u32 leftovers[] = {0x80118e4cu, 0x801288f4u, 0x800d2308u};
+enum { LEFTOVERS = sizeof leftovers / sizeof *leftovers };
+bool port_leftover(u32 at) { for (u32 a : leftovers) if (a == at) return true; return false; }
 
 static bool differs(const routine &r, u32 low, u32 high, const psx_cpu &start, const psx_cpu &original, const psx_cpu &native) {
     unsigned shown = 0;
@@ -326,8 +327,8 @@ static u64 checksum(u32 from, u32 to, u64 h) {
 // each process's saved registers and stack, the scheduler's own, and the main program's stack.
 static u64 memory_checksum(void) {
     enum { PROCESSES = 0xF9428, SIZE = 0x420, COUNT = 60 };
-    u32 kept[2];
-    for (int i = 0; i < 2; i++) { memcpy(&kept[i], host_of(leftovers[i]), 4); memset(host_of(leftovers[i]), 0, 4); }
+    u32 kept[LEFTOVERS];
+    for (int i = 0; i < LEFTOVERS; i++) { memcpy(&kept[i], host_of(leftovers[i]), 4); memset(host_of(leftovers[i]), 0, 4); }
     u64 h = checksum(0x10000, PROCESSES, 1);
     for (unsigned i = 0; i < COUNT; i++) {
         u32 p = PROCESSES + i * SIZE;
@@ -337,7 +338,7 @@ static u64 memory_checksum(void) {
     }
     h = checksum(PROCESSES + COUNT * SIZE, 0x12E660, h);
     h = checksum(0x12E6A0, 0x1F8000, h);
-    for (int i = 0; i < 2; i++) memcpy(host_of(leftovers[i]), &kept[i], 4);
+    for (int i = 0; i < LEFTOVERS; i++) memcpy(host_of(leftovers[i]), &kept[i], 4);
     return h;
 }
 
