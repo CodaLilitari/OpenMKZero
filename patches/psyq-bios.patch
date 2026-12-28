@@ -1,0 +1,74 @@
+diff --git a/runtime/bios.c b/runtime/bios.c
+index 0675ab5..89ee813 100644
+--- a/runtime/bios.c
++++ b/runtime/bios.c
+@@ -805,9 +805,19 @@ void psx_bios_call(psx_cpu *c, char table, uint32_t number, uint32_t pc) {
+             break;
+         }
+         case 0x28: /* bzero(dst, len) */
+-            for (uint32_t i = 0; i < a1; i++) write8(a0 + i, 0);
++        case 0x2B: { /* memset(dst, value, len) */
++            /* psx-spx, BIOS Memory Fill/Copy/Compare: both use signed lengths.
++             * Some callers supply an end pointer in KSEG0 instead of a count. */
++            uint32_t len = number == 0x28 ? a1 : a2;
++            uint8_t value = number == 0x28 ? 0 : (uint8_t)a1;
++            if (a0 == 0 || len == 0 || len > 0x7fffffffu) {
++                RET(0);
++                break;
++            }
++            for (uint32_t i = 0; i < len; i++) write8(a0 + i, value);
+             RET(a0);
+             break;
++        }
+         case 0x29: case 0x2D: { /* bcmp, memcmp(a, b, len) */
+             int32_t r = 0;
+             for (uint32_t i = 0; i < a2; i++) {
+@@ -821,10 +831,6 @@ void psx_bios_call(psx_cpu *c, char table, uint32_t number, uint32_t pc) {
+             for (uint32_t i = 0; i < a2; i++) write8(a0 + i, read8(a1 + i));
+             RET(a0);
+             break;
+-        case 0x2B: /* memset(dst, value, len) */
+-            for (uint32_t i = 0; i < a2; i++) write8(a0 + i, (uint8_t)a1);
+-            RET(a0);
+-            break;
+         case 0x2C: { /* memmove(dst, src, len) */
+             if (a0 < a1 || a0 >= a1 + a2) {
+                 for (uint32_t i = 0; i < a2; i++) write8(a0 + i, read8(a1 + i));
+diff --git a/tests/test_runtime.py b/tests/test_runtime.py
+index 84ebf2b..0549410 100644
+--- a/tests/test_runtime.py
++++ b/tests/test_runtime.py
+@@ -581,6 +581,33 @@ class Runtime(unittest.TestCase):
+         a.sw(A0, base, T9); a.sw(A1, base + 4, T9); a.sw(RA, base + 8, T9)
+         a.lw(V0, answer_off, T9); a.jr(RA); a.nop()
+ 
++    def test_bios_fill_signed_lengths(self):
++        """A(28h)/A(2Bh) reject nonpositive lengths and null destinations."""
++        a = Asm(BASE)
++        a.label("main")
++        a.addiu(SP, SP, -32); a.sw(RA, 28, SP)
++        a.li(S0, DATA)
++        cases = [(0, 5), (BUFFER + 0x80, 0), (BUFFER + 0x80, 0x80000000),
++                 (BUFFER + 0x80, 0x800f8e00), (BUFFER + 0x80, 0xffffffff)]
++        for n, name in enumerate(("bzero", "memset")):
++            dst = DATA + 0x100 + 4 * n
++            for off in (0x90, 0x100 + 4 * n):
++                a.li(T1, 0x55555555); a.sw(T1, off, S0)
++            for i, (addr, size) in enumerate(cases + [(dst, 3)]):
++                a.li(A0, addr); a.li(A1, 0x1ab if n else size); a.li(A2, size)
++                a.jal(name); a.nop(); a.sw(V0, n * 0x20 + 4 * i, S0)
++            a.lw(T1, 0x90, S0); a.nop(); a.sw(T1, 0x40 + n * 4, S0)
++        a.lw(RA, 28, SP); a.jr(RA); a.addiu(SP, SP, 32)
++        bios_stub(a, "bzero", 0xA0, 0x28)
++        bios_stub(a, "memset", 0xA0, 0x2B)
++        stop, _, ram = self.run_program(a, "main", "biosfills")
++        self.assertEqual(stop, 5, self.last_stderr + self.last_trace[-1000:])
++        for n in range(2):
++            self.assertEqual(struct.unpack_from("<6I", ram, 0x20 * n),
++                             (0, 0, 0, 0, 0, DATA + 0x100 + n * 4))
++        self.assertEqual(ram[0x40:0x48], b"\x55" * 8)
++        self.assertEqual(ram[0x100:0x108], bytes.fromhex("00000055 ababab55"))
++
+     def test_bios_strstr(self):
+         """BIOS A(24h) strstr: finds a needle in the middle and at the last
+         character, answers the haystack itself for an empty needle, and 0

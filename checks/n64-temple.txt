@@ -1,0 +1,4 @@
+# First frame, exclusive end, N64 digital word in hex. Start only.
+870 877 1000
+923 931 1000
+1050 1059 1000

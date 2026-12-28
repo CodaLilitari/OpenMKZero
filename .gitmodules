@@ -1,0 +1,6 @@
+[submodule "psyq-recomp"]
+	path = psyq-recomp
+	url = https://github.com/CodaLilitari/psyq-recomp.git
+[submodule "r4300-recomp"]
+	path = r4300-recomp
+	url = https://github.com/CodaLilitari/r4300-recomp.git

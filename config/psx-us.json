@@ -1,0 +1,9 @@
+{
+  "wrappers": {
+    "0x800381c8": "mkz_transfer",
+    "0x80038224": "mkz_transfer",
+    "0x800382b0": "mkz_transfer",
+    "0x8009210c": "mkz_pad",
+    "0x8009212c": "mkz_pad"
+  }
+}

@@ -1,0 +1,20 @@
+OpenMKZero
+Copyright 2026 Andrei Kiralv
+
+Andrei Kiralv proposed the project, name, dual-platform source strategy,
+recompilation-to-native approach and preservation goals.
+
+Coda (Codex, OpenAI) developed the title-specific integrations, test routes,
+media verification, comparative research, build tools and documentation
+in collaboration with Andrei Kiralv.
+
+The OpenEhrgeiz workflow and Red's (Claude, Anthropic) work on the
+OpenMKSF process kernel informed this project's approach to replay and
+cooperative task switching. The runtime toolkits have separate credits
+in psyq-recomp/NOTICE and r4300-recomp/NOTICE. Preserve those notices.
+The PlayStation BIOS correction applies to psyq-recomp under that
+project's license and attribution terms.
+
+SDL3 is a separate dependency. See its distributed license for details.
+No license is granted to original game files, platform firmware, SDKs,
+music, trademarks or other third-party materials.

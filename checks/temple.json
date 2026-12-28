@@ -1,0 +1,28 @@
+{
+  "route": "temple.txt",
+  "frames": 5020,
+  "cycles": 2842470285,
+  "sha256_ppm": "d7af24015199cf34e6f790d093624ab0fdfe7a6250a3527345296ab83edecb4b",
+  "fresh_card": {
+    "cycles": 2842470279,
+    "sha256_ppm": "117eafa3d26915f44d07ca98600dddd2c29e24842222e4fb4a1e5fa3903fab49"
+  },
+  "gpu": {
+    "frames": 3650,
+    "cycles": 2066722832,
+    "sha256_ppm": "c4484b0a0536fe22164ba458eaf2d41296131466deb223a1043f4e92ce958bc3"
+  },
+  "native_pad": {
+    "cycles": 2842470271,
+    "sha256_ppm": "9154fca9aae9a90c0a8aca2d7f43b5a88a3ab8114d7651360456decc514c13a9",
+    "damage": "6afde8d67d8207c74a8627ea3265f5d9b6e14b78d6e162724b6bca943e0a8aa6"
+  },
+  "agent_checkpoints": {
+    "2630": ["title", "322be72b29eeedbc86aeb15d82734ca3e66a4c52d04ba57da042c658c8d63e11"],
+    "3320": ["mission", "96cdbf103b97edfdaf07438051965edc548a50c8d7ece3c160942802b4bf4516"],
+    "3650": ["temple", "23883e7ac0aedb1c9fbc848646b748d7cc2babe7c0fef0ad8d6d47bbe94bc7e7"],
+    "4400": ["encounter", "9500dc3e96a2c1477c4b2405632cd6566fd055cb1b947186c56f01caa3d108a7"],
+    "4810": ["damage", "33f2bbc20fe97112a5250b00dc8152b39c125de8d4698f44243fd837eaee5bf5"]
+  },
+  "agent_stops": [2380, 2630, 3320, 3540, 3650, 3730, 3779, 3900, 4170, 4400, 4810, 5020]
+}

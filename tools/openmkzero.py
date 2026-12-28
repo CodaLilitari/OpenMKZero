@@ -1,0 +1,90 @@
+"""Local build, research and verification entry point."""
+from __future__ import annotations
+
+import argparse
+import os
+from pathlib import Path
+import subprocess
+import sys
+import zipfile
+
+sys.dont_write_bytecode = True
+from work import MEDIA, workspace
+import media
+import psx
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--work", type=Path, default=os.getenv("OPENMKZERO_WORK", Path.home() / "OpenMKZero-work"),
+                   help="dedicated folder outside any Git working tree")
+    cmds = p.add_subparsers(dest="command", required=True)
+    setup = cmds.add_parser("setup", help="verify US media and prepare private inputs")
+    setup.add_argument("--psx", type=Path, help="US raw BIN, single-track CUE or ZIP")
+    setup.add_argument("--n64", type=Path, help="US Z64, V64, N64 or ZIP")
+    cmds.add_parser("assets", help="compare PS1 and N64 files and pose metadata")
+    build = cmds.add_parser("build", help="build PS1 reference and windowed player")
+    build.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
+    build.add_argument("--sdl", type=Path, help="Windows SDL3 VC SDK root")
+    build.add_argument("--headless", action="store_true", help="skip SDL and build only the reference")
+    nbuild = cmds.add_parser("build-n64", help="translate and compile the US N64 cartridge")
+    nbuild.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
+    nbuild.add_argument("--sdl", type=Path, help="Windows SDL3 VC SDK root")
+    nbuild.add_argument("--headless", action="store_true", help="skip the N64 preview window")
+    cmds.add_parser("play-n64", help="launch the experimental silent N64 player")
+    ncheck = cmds.add_parser("check-n64", help="verify N64 startup, Temple, input and SDL output")
+    ncheck.add_argument("--headless", action="store_true")
+    play = cmds.add_parser("play", help="launch the game")
+    play.add_argument("options", nargs=argparse.REMAINDER, help="player flags after --")
+    check = cmds.add_parser("check", help="verify Temple and the current build using digital input")
+    check.add_argument("--headless", action="store_true")
+    check.add_argument("--pad", choices=["both", "native", "reference"], default="both")
+    gpu = cmds.add_parser("check-gpu", help="verify optional 4x PS1 SDL3 GPU readback")
+    gpu.add_argument("--driver", choices=("direct3d12", "vulkan", "both"),
+                     default="direct3d12" if os.name == "nt" else "vulkan")
+    args = p.parse_args()
+    work = workspace(args.work)
+    if args.command == "setup":
+        if not args.psx and not args.n64:
+            p.error("supply --psx and/or --n64")
+        for key in MEDIA:
+            path = getattr(args, key)
+            if path:
+                target = media.install(work, key, path)
+                if key == "psx":
+                    media.prepare_psx(work)
+                print("Verified", MEDIA[key]["serial"], target)
+    elif args.command == "assets":
+        import assets
+        assets.compare(work)
+    elif args.command == "build":
+        psx.build(work, args.jobs, args.sdl.resolve() if args.sdl else None, args.headless)
+    elif args.command == "build-n64":
+        import cartridge
+        cartridge.build(work, args.jobs, args.sdl.resolve() if args.sdl else None, args.headless)
+    elif args.command == "play-n64":
+        import cartridge
+        return cartridge.play(work)
+    elif args.command == "check-n64":
+        import cartcheck
+        cartcheck.check(work, args.headless)
+    elif args.command == "play":
+        return psx.play(work, args.options[1:] if args.options[:1] == ["--"] else args.options)
+    elif args.command == "check":
+        import replay
+        if args.pad != "native":
+            replay.check(work, args.headless)
+        if args.pad != "reference":
+            replay.check(work, args.headless, native=True)
+    elif args.command == "check-gpu":
+        import gpucheck
+        for driver in (("direct3d12", "vulkan") if args.driver == "both" else [args.driver]):
+            gpucheck.check(work, driver)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, zipfile.BadZipFile, subprocess.SubprocessError) as exc:
+        sys.exit(f"OpenMKZero: {exc}")

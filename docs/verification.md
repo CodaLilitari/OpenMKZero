@@ -1,0 +1,58 @@
+# Verified scope on 28 December 2026
+
+The first target is a PlayStation reference that can be compared with individual native replacements. The N64 build provides a second rendition of the same scenes and a separate test of the new compiler. Use [the commands in the README](../README.md) to regenerate all results. Captures, logs and binaries remain external.
+
+## PlayStation
+
+The US boot program enters at `0x80090e70`. The disc supplies the initial stack `0x801fff00`. The recompiler reports 2,309 candidate functions and 153,291 instructions. Eight level overlays share `0x80130ff8`. Their hashes in [media.json](../config/media.json) identify the versions used. Counts include heuristic discoveries. They do not measure the percentage of a native port.
+
+The local [PSY-Q patch](../patches/psyq-bios.patch) corrects the BIOS A0 memory fills. One startup call hands the BIOS a KSEG0 value where a signed length is expected. Treating it as a positive count lets it run through mapped memory. A(28h) and A(2Bh) now reject a null destination or nonpositive signed length. See [psx-spx BIOS memory functions](https://psx-spx.consoledev.net/kernelbios/). The fix has a small synthetic regression test for both entries, guard bytes, return values and a normal fill. The local patched toolkit suite ran 279 tests, with 7 skips and no failures. The build applies only the runtime hunk to an external file and checks its complete SHA-256.
+
+[The task bridge](../src/tasks.c) maintains host stacks across guest context transfers. The translated scheduler still owns its register state. [The pad bridge](../src/pad.c) optionally replaces two digital TAP calls with native libpad. This is the first device that can be turned off. Passing `--option pad=native --disable-device sio0` disables the reference serial device. The ordinary player keeps the serial device for the memory card.
+
+### Input and output checks
+
+[The button route](../checks/temple.txt) runs from boot. Each test starts with a fresh process. It uses Start, Right and Triangle. No scene jumps, game-state writes or save states are used. The continuous tests require the expected budget stop, frame, cycle count and PPM digest in [temple.json](../checks/temple.json). The PS1 runner returns 6 when it reaches the requested budget. That return code alone never passes a check.
+
+| Mode | Frames | Virtual cycles | Observed boundary |
+| --- | ---: | ---: | --- |
+| Reference, no card | 5,020 | 2,842,470,285 | Equal CPU and SDL3 software output |
+| Reference, new card | 5,020 | 2,842,470,279 | Separate SDL3 pin, temporary formatted blank 128 KiB card |
+| Native digital pad | 5,020 | 2,842,470,271 | Equal CPU and SDL3 software output, 5,020 native refreshes, SIO0 off |
+| SDL3 GPU at 4× | 3,650 | 2,066,722,832 | Direct3D 12 and Vulkan produced the same 1280×960 PPM |
+
+The reference reported 7,794 sectors read, 185,100 MDEC macroblocks decoded and 3,701,120 samples mixed. The software checks use dummy SDL drivers. These counters establish activity. Listening quality, a real display, physical controls and game save/load are separate tests.
+
+The stepped checks stop at the title (2,630), mission (3,320), Temple (3,650), encounter (4,400) and damage (4,810). Both pad modes agree through the encounter. At the damage checkpoint their outputs differ, so each has its own pin. The fresh-card run differs from the no-card reference at the continuous endpoint as well. Keep these modes separate when investigating game timing.
+
+At frame 3,650 the test compares the first 18,856 bytes of Temple code with live RAM and checks the digital pad packet for Right held. It also compares the entire resident Sub-Zero file against the disc at physical offset `0x13ff20`. See `checks/temple/result.json` and `checks/temple-native/result.json` under the work folder.
+
+The optional hardware check requests a specific GPU driver. It verifies the renderer line, dimensions and full RGB output with a fixed route. Vulkan uses SDL's offscreen video driver here. The driver warns about an unavailable headless surface extension. The GPU rendered to an offscreen target and returned a complete matching frame. No swapchain or monitor behavior was tested. See `checks/gpu/direct3d12.json` and `checks/gpu/vulkan.json`.
+
+## Nintendo 64
+
+[The cartridge map](../config/n64-us.json) covers a resident image and eight interchangeable programs, in slots 127 through 134. Together the generator reports 202,973 distinct word locations across nine address maps, 36,492 basic blocks and 186 unresolved indirect jump sites. Some instructions have multiple meanings across different banks. Detection can include data or miss code. Unknown execution stops instead of switching to an interpreter.
+
+The [host](../n64/bringup.c) starts at the post-boot handoff at `0x80000400`. It checks an actual guest clear of 2,329,200 bytes, a sentinel at the end, stack `0x802e83c0` and PC `0x80000450` after 1,746,909 steps. It coalesces pairs of idle instructions up to the next known event. It uses an approximate count and device timing model. No boot firmware is included.
+
+| Check | Graphics tasks | Input | Result |
+| --- | ---: | --- | --- |
+| Boot | 1 | None | First complete display list with audio skipping disabled |
+| Title | 900 | None | Start/Options menu |
+| Temple | 1,330 | Three Start presses | Loaded slot 132 and rendered the room and both fighters |
+| Still | 1,540 | Same Start presses | Control image |
+| Move | 1,540 | Start, Right and face buttons | Different position and frame from the control |
+| SDL3 | 1,540 | Movement replay | Same frame as the headless movement test and verified RGB555 readback |
+
+The Temple run observes a 19,536-byte transfer from ROM offset `0x000ca510` to physical `0x002ece30` at VI field 2,555. A bank becomes executable only after its full contents agree with the cartridge. A later overlapping write through cartridge DMA retires the mapping. The test also checks the entire character file in RDRAM at `0x001b3330`.
+
+After the first strict graphics check the preview explicitly acknowledges audio tasks without rendering them. The movement case skips 2,881 audio tasks. The toolkit has a software Fast3D-family subset with approximate lighting, blending, coverage, depth, clipping and texture sampling. See [the runtime contract](../r4300-recomp/docs/runtime.md). It is possible to reach a scene with incorrect rendering. Screenshots need inspection alongside hashes.
+
+[The reference pins](../checks/n64.json) cover the step count, graphics tasks, skipped audio, slot and framebuffer. Fresh results go to `checks/n64/result.json`. The hidden SDL3 window reads every RGB channel back at 1:1, with comparison at the guest framebuffer's five bits per channel.
+
+## Next evidence to collect
+
+1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.
+2. Compare the original and native controller behavior at the first differing update. Preserve the reference when experimenting with faster timing.
+3. Compare decoded character poses and their palettes using [the two verified copies](assets.md). Keep substitutions optional and allow a pristine frame for comparison.
+4. Model one verified N64 audio task format before allowing any claim of sound support. Test on physical gamepads and a real window separately.

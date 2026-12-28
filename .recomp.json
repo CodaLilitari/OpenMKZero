@@ -1,0 +1,19 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Mortal Kombat Mythologies: Sub-Zero",
+  "wikidata": "Q1300673",
+  "system": ["PS1", "N64"],
+  "type": "recomp",
+  "original": [
+    {"region": "USA", "serial": "SLUS-00476", "size": 538586832, "crc32": "83988529", "sha1": "bf5803d35aa7f55dc60bebbac645fc0d4e99c978"},
+    {"region": "USA", "serial": "NMYE", "revision": "0", "size": 16777216, "crc32": "51a07fd9", "sha1": "ef3df4e1496260d44c44ab7dd145751141f11c60"}
+  ],
+  "project": "OpenMKZero",
+  "status": "in-progress",
+  "targets": ["Windows"],
+  "toolchain": ["psyq-recomp", "r4300-recomp"],
+  "approach": "Static recompilation from owner-supplied media, replacing platform services and gameplay incrementally with native C under replay tests.",
+  "started": "2026-12-28",
+  "maintainers": [{"name": "Andrei Kiralv", "link": "https://github.com/CodaLilitari"}],
+  "notes": "Separate SDL3 players reach the Temple from each US edition. The PlayStation version includes an optional native controller path. The N64 preview skips audio tasks. Full playthroughs and HD assets remain unverified."
+}

@@ -1,0 +1,25 @@
+{
+  "boot": {
+    "frames": 1, "steps": 71879763, "slot": 0, "audio_skipped": 0,
+    "sha256_ppm": "3121f8749b7a19e995f3cad7abc84630bcda2f38a55fbb69ebd75a2d53ad4590"
+  },
+  "title": {
+    "frames": 900, "steps": 2881267953, "slot": 0, "audio_skipped": 1561,
+    "sha256_ppm": "5fc9510435202cec1235a16b9de378a9d1e0edf439ccbf13459c712b43716329"
+  },
+  "temple": {
+    "frames": 1330, "steps": 4287587645, "slot": 132, "audio_skipped": 2461,
+    "route": "n64-temple.txt",
+    "sha256_ppm": "4ddc64e8adea6f6e02a968c0319c5fe46a8bbad7a4ddcf6d40776e18af9e6b6f"
+  },
+  "still": {
+    "frames": 1540, "steps": 4943846156, "slot": 132, "audio_skipped": 2881,
+    "route": "n64-temple.txt",
+    "sha256_ppm": "5b39cb08394c5bd58897c902fe4746a8c29b5c0b1177c10cec8c5e16e95a67aa"
+  },
+  "move": {
+    "frames": 1540, "steps": 4943852052, "slot": 132, "audio_skipped": 2881,
+    "route": "n64-move.txt",
+    "sha256_ppm": "f150097b0287f7061443b23c9525c252d82ffda0d9d259c6ef86a573491ac88b"
+  }
+}
