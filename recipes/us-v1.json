@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "edition": "SLUS-00476",
+  "optional": "NMYE",
+  "textures": {
+    "label": "Fighters and scenery",
+    "recipe": "Decode type 5 characters and TXD/LVL pairs. Match the PlayStation CLUT and exact runtime tile. Select a cartridge pose only after geometry, palette, coverage and block tests.",
+    "scale": 2,
+    "hero_scale": 4,
+    "level_scale": 4,
+    "filter": "Clamped directional cubic with alpha protection",
+    "min_gain_percent": 2,
+    "max_mean_error": 8
+  },
+  "movies": {
+    "label": "Cinematics",
+    "recipe": "Profile all STR streams from the disc. Restore 24-bit frames at presentation with cut-aware cleaning and separable cubic reconstruction. Keep MDEC and XA as the clock.",
+    "scale": 3,
+    "clips": 28
+  },
+  "sounds": {
+    "label": "Voices and effects",
+    "recipe": "Read WMD lengths and LCD indices. Decode non-looping SPU ADPCM, render four phases with a windowed sinc and preserve relative peak levels. Exclude music banks, CD audio and looped cues.",
+    "oversample": 4,
+    "reference_hz": 44100,
+    "taps": 160,
+    "banks": 21
+  }
+}

@@ -1,0 +1,5 @@
+# US PlayStation. Skip the title, then let the camera move down to the Temple.
+2280 start 10
+2370 start 10
+2500 start 10
+2630 start 10

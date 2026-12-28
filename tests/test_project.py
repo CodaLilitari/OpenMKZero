@@ -79,7 +79,7 @@ class MediaTests(unittest.TestCase):
                 list(cartridge.directory(bad, cfg))
 
     def test_tracker(self):
-        record = json.loads((work.ROOT / ".recomp.json").read_bytes())
+        record = json.loads((work.ROOT / "config/tracker.json").read_bytes())
         self.assertEqual(record["project"], "OpenMKZero")
         self.assertEqual(record["system"], ["PS1", "N64"])
         for src, item in zip(work.MEDIA.values(), record["original"], strict=True):

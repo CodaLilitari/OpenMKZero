@@ -19,12 +19,19 @@ The matcher tests in-file pointers to a sequence, frame, part and image. It chec
 | Fire God | `CHARS/FIREGOD.BIN` / slot 5 | First pose 68×132 at (36, 4) on disc and 56×122 at (28, 0) on cartridge. Review framing and placement before choosing. |
 | Monk | `CHARS2/MONK.BIN` / slot 108 | First pose 96×110. The 130 single-part records have equal geometry and normalized payload prefixes in storage order. |
 
-The Sub-Zero pairing has independent runtime evidence. At PS1 frame 3,650 the full 235,144 bytes match live RAM. At N64 graphics task 1,330 the full 285,152 bytes match live RDRAM. The checks keep the hashes and addresses in each receipt. This establishes residency. Identifying which individual record is drawn at that instant requires a further observation.
+The Sub-Zero pairing has independent runtime evidence. At PS1 frame 3,650 the full 235,144 bytes match live RAM. At N64 graphics task 1,330 the full 285,152 bytes match live RDRAM. The checks keep the hashes and addresses in each receipt.
 
 ## Choosing a source for higher resolution
 
-The comparison labels only byte-identical files equivalent. Every other pair stays under review. File size, record order, a hash of a compressed prefix and dimensions alone cannot establish the best artwork.
+The file comparison labels only byte-identical files equivalent. The [pack builder](../tools/packs.py) takes the comparison further by decoding both dictionaries and comparing palette indices. Of the 4,303 records in 28 matched banks, 3,741 have identical indices and placement. Another 276 have different indices at the same placement. The last 286 differ in geometry or placement. This count covers the matched banks only.
 
-For the first replacement, decode matching poses from each edition with their palettes. Check transparency, edge detail, color banding, compression, frame timing and the original attachment point. Verify the pose against a capture of the game actually displaying it. Keep a record of both hashes, the chosen edition, the transformation and the original logical dimensions. Preserve the hit boxes and ground contact.
+For the first mixed-source set, both palettes in the disc Sub-Zero bank match their cartridge counterparts after byte-order conversion. Of 341 records, 258 are cleaner cartridge candidates under the [documented checks](enhancements.md). The remainder retain the disc source, including 58 identical poses, 11 layout differences and 14 conservative choices. The Fire God changes layout too often to trust an ordinal pairing. No substitution is made there.
 
-Keep generated packs external. The PlayStation runtime already provides optional `--dump-textures` and `--texture-pack` controls for its GPU renderer. Their texture identifiers refer to runtime graphics, so confirm which tile and palette a replacement affects. The project has no selected HD pack yet. The 4× GPU check tests rendering resolution only.
+At PlayStation frame 3,650 the [enhanced replay](../tools/enhanced.py) checks the following zero-based pose ordinals against VRAM. Each match includes every palette index and the 64-word color table. The test hashes the full resolved words with the width, height and texture depth, then requires that key in the resident GPU atlas. Both records select the cartridge in a paired build. The same test accepts a verified disc-only build.
+
+| Pose | Size | VRAM word position | PS1 CLUT | Color offset in MKSZ.BIN |
+| --- | --- | --- | --- | --- |
+| 221 | 48×110 | 512, 256 | `0x7c80` | `0x39500` |
+| 225 | 44×110 | 384, 0 | `0x7f00` | `0x39584` |
+
+The receipt records the selected edition and the exact key. A resident tile is evidence for that upload. Other rooms, costumes, palettes and poses still need their own runtime checks. Unrecognized graphics use the original rendering path.

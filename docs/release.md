@@ -1,0 +1,43 @@
+# Building Preview 1 on Windows
+
+Users of the [Windows kit](../README.md) do not need this procedure. Maintainers can rebuild it from the reviewed Git tree with initialized submodules. Only the specified toolkit commits are read. The runtime package excludes screenshots, game images, game-derived builds, reports, saved settings and asset packs. The source archive includes both toolkits, notices, tests and the six documentation images.
+
+## Inputs
+
+Prepare these three official ZIPs in a dedicated external folder. The [packager](../tools/package.py) validates every digest before reading the dependency files. Keep these files and all test output outside any checkout.
+
+| Distribution | SHA-256 |
+| --- | --- |
+| [Python 3.13.15 Windows embeddable x64](https://www.python.org/ftp/python/3.13.15/python-3.13.15-embed-amd64.zip) | `d1f04d990aee1253d8569e8e5104e30fa9f5fa830899f14843448872d936a2cf` |
+| [LLVM-MinGW 20261215 UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) | `3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797` |
+| [SDL3 3.4.2 VC](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.2) | `fd4c60400634df13a86b69432b22b32f23bccd6a2f4c6a34b42b471c65eb4fd2` |
+
+The launcher is built with the Windows .NET Framework 4.8 C# compiler. [The LLVM file list](../launcher/llvm-mingw-files.txt) selects the x64 tools and headers for both players and the C filters. The offline build uses Python's embedded interpreter and a relative module path. No Git or external compiler is needed on the player's machine.
+
+## Build and exercise
+
+Run from a clean, committed checkout. Choose a new output directory each time. For a source ZIP without Git history, follow the regular player build instructions instead.
+
+```powershell
+python -B -m unittest discover -s tests -v
+python -B tools/package.py --out E:\out\preview-1 `
+  --python E:\deps\python-3.13.15-embed-amd64.zip `
+  --compiler E:\deps\llvm-mingw-20261215-ucrt-x86_64.zip `
+  --sdl E:\deps\SDL3-devel-3.4.2-VC.zip
+```
+
+Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing dual-edition library and complete packs.
+
+```powershell
+python -B tests/gui_smoke.py --work E:\checks\preview-1 `
+  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.1 `
+  --psx E:\media\disc.bin --n64 E:\media\cart.z64
+```
+
+Use the released CLI in a separate work folder to run the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download.
+
+## Rebuilding the optional shader
+
+[The original HLSL](../src/presentation/edges.hlsl) and its small embedded DXIL and SPIR-V arrays are versioned together. To change it, use a SPIR-V enabled [DirectX Shader Compiler](https://github.com/microsoft/DirectXShaderCompiler/releases/tag/v1.10.2611). Preview 1 used the x64 compiler from `dxc_2026_11_26.zip` with SHA-256 `c3a3a2ae487b80907671eb2b141749a875fe316f50de228d1bf20eb96374f113`. Run `python -B tools/shader.py E:\deps\dxc.exe` to regenerate the header or append `--check` to test it without writing. Recompile the player, then repeat `check-packs --driver both --scale 9`.
+
+The patch loader checks all pinned inputs and modifies only private build copies. Keep changes to the upstream toolkits separate from the title-specific overlays.

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -12,6 +13,7 @@ sys.dont_write_bytecode = True
 from work import MEDIA, workspace
 import media
 import psx
+import library
 
 
 def main():
@@ -22,6 +24,19 @@ def main():
     setup = cmds.add_parser("setup", help="verify US media and prepare private inputs")
     setup.add_argument("--psx", type=Path, help="US raw BIN, single-track CUE or ZIP")
     setup.add_argument("--n64", type=Path, help="US Z64, V64, N64 or ZIP")
+    setup.add_argument("--build", action="store_true", help="also build the selected players")
+    cmds.add_parser("status", help="inspect installed editions and local packs as JSON")
+    launcher = cmds.add_parser("launcher", help="build and open the Windows launcher")
+    launcher.add_argument("--capture", choices=("play", "packs", "lab", "n64"),
+                          help="save a launcher-only PNG under checks instead of opening a window")
+    recipes = cmds.add_parser("packs", help="prepare optional local PlayStation enhancements")
+    recipes.add_argument("kind", nargs="?", choices=("all", *library.packs.KINDS), default="all")
+    recipes.add_argument("--source", choices=("auto", "psx"), default="auto")
+    recipes.add_argument("--force", action="store_true", help="regenerate even if a pack verifies")
+    server = cmds.add_parser("mcp", help="run a local test server on stdin/stdout")
+    mode = server.add_mutually_exclusive_group()
+    mode.add_argument("--write-config", action="store_true", help="write a client configuration to the work folder")
+    mode.add_argument("--smoke", action="store_true", help="exercise the stdio transport with installed players")
     cmds.add_parser("assets", help="compare PS1 and N64 files and pose metadata")
     build = cmds.add_parser("build", help="build PS1 reference and windowed player")
     build.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
@@ -35,6 +50,9 @@ def main():
     ncheck = cmds.add_parser("check-n64", help="verify N64 startup, Temple, input and SDL output")
     ncheck.add_argument("--headless", action="store_true")
     play = cmds.add_parser("play", help="launch the game")
+    play.add_argument("--packs", default="", help="all or any combination of textures,movies,sounds")
+    play.add_argument("--fullscreen", action="store_true")
+    play.add_argument("--edges", action="store_true", help="smooth high contrast corners and refine scene detail")
     play.add_argument("options", nargs=argparse.REMAINDER, help="player flags after --")
     check = cmds.add_parser("check", help="verify Temple and the current build using digital input")
     check.add_argument("--headless", action="store_true")
@@ -42,6 +60,10 @@ def main():
     gpu = cmds.add_parser("check-gpu", help="verify optional 4x PS1 SDL3 GPU readback")
     gpu.add_argument("--driver", choices=("direct3d12", "vulkan", "both"),
                      default="direct3d12" if os.name == "nt" else "vulkan")
+    hd = cmds.add_parser("check-packs", help="verify 16:9, cinematic reconstruction and audio replacements")
+    hd.add_argument("--driver", choices=("direct3d12", "vulkan", "both"),
+                    default="direct3d12" if os.name == "nt" else "vulkan")
+    hd.add_argument("--scale", type=int, choices=(4, 6, 9), default=6)
     args = p.parse_args()
     work = workspace(args.work)
     if args.command == "setup":
@@ -54,6 +76,22 @@ def main():
                 if key == "psx":
                     media.prepare_psx(work)
                 print("Verified", MEDIA[key]["serial"], target)
+                if args.build:
+                    if key == "psx":
+                        psx.build(work)
+                    else:
+                        import cartridge
+                        cartridge.build(work)
+    elif args.command == "status":
+        print(json.dumps(library.status(work)))
+    elif args.command == "launcher":
+        import gui
+        return gui.start(work, args.capture)
+    elif args.command == "packs":
+        library.packs.build(work, args.kind, args.source, args.force)
+    elif args.command == "mcp":
+        import mkzero_mcp
+        return mkzero_mcp.main(work, args)
     elif args.command == "assets":
         import assets
         assets.compare(work)
@@ -69,7 +107,9 @@ def main():
         import cartcheck
         cartcheck.check(work, args.headless)
     elif args.command == "play":
-        return psx.play(work, args.options[1:] if args.options[:1] == ["--"] else args.options)
+        flags, env = library.presentation(work, args.packs, args.fullscreen, args.edges)
+        flags += args.options[1:] if args.options[:1] == ["--"] else args.options
+        return psx.play(work, flags, env)
     elif args.command == "check":
         import replay
         if args.pad != "native":
@@ -80,6 +120,9 @@ def main():
         import gpucheck
         for driver in (("direct3d12", "vulkan") if args.driver == "both" else [args.driver]):
             gpucheck.check(work, driver)
+    elif args.command == "check-packs":
+        import enhanced
+        enhanced.check(work, args.driver, args.scale)
     return 0
 
 

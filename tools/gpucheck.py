@@ -50,6 +50,8 @@ def check(work, driver):
             "--unthrottled", "--report", report, "--frame", frame]
         video = "offscreen" if driver == "vulkan" else "dummy"
         env = dict(os.environ, SDL_VIDEODRIVER=video, SDL_AUDIODRIVER="dummy")
+        for setting in ("OPENMKZERO_EDGES","OPENMKZERO_FULLSCREEN","OPENMKZERO_CINEMA"):
+            env.pop(setting, None)
         proc = subprocess.run(args, env=env, cwd=folder, timeout=240, capture_output=True)
         if not frame.exists() or not report.exists():
             raise RuntimeError(f"No {driver} readback: " + proc.stderr.decode(errors="replace")[-600:])

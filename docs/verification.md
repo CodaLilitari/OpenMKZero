@@ -29,6 +29,26 @@ At frame 3,650 the test compares the first 18,856 bytes of Temple code with live
 
 The optional hardware check requests a specific GPU driver. It verifies the renderer line, dimensions and full RGB output with a fixed route. Vulkan uses SDL's offscreen video driver here. The driver warns about an unavailable headless surface extension. The GPU rendered to an offscreen target and returned a complete matching frame. No swapchain or monitor behavior was tested. See `checks/gpu/direct3d12.json` and `checks/gpu/vulkan.json`.
 
+### Widescreen, edge refinement and local packs
+
+The 4:3 GPU comparison above uses original textures. The separate `check-packs` command starts fresh for each API, scene and setting. It verifies the renderer, timing, image dimensions, GPU upload status, HUD, [two live sprite and palette matches](assets.md) and actual sound hits. It also checks that edge refinement changes the scene while preserving a HUD crop and leaving the cinematic unchanged.
+
+The Windows RTX 5070 Ti run returned these identical PNG hashes on Direct3D 12 and Vulkan at 9×. They are observations for this host. Other GPUs can have different rasterization behavior.
+
+| Scene | Settings | Output | SHA-256 of PNG |
+| --- | --- | --- | --- |
+| Temple | Original assets, widescreen | 3840×2160 | `9d1a205f32477bf35f1eefaf984d12193538cd751fe23ad107e3639cc30a5d7f` |
+| Temple | All packs, both source editions | 3840×2160 | `d0ea23f7fe2a5042423308429c1890334bb6b3595ea1d04ce575e9a135f41f90` |
+| Temple | All packs and edge refinement | 3840×2160 | `0fc4f3fb579e273612f46324da48cfd0de97aaacbba0a59b60b92ab13d32b90d` |
+| Temple movie | Original | 320×240 | `6bd986d3142963c81e34734c3d45659e8ac00b9b17ed9b5a448805af70db3a06` |
+| Temple movie | Restored, edge switch off or on | 960×720 | `8d94c5fbd185f7e0ba14917819ebc1ccacd7fb155764e901c5d6bdfa22525763` |
+
+The [opening movie route](../checks/cinema.txt) stops at 3,540 frames and 2,004,436,567 cycles. The enhanced pass reconstructed 483 distinct pictures and retained 2,224 repeated display submissions. At Temple frame 3,650, the renderer had uploaded 60 distinct replacements with zero failures and adjusted 122 HUD frames. The 5,020-frame fight sample recorded 136 uploads with zero failures and 25 one-shot sound replacements.
+
+Widening the GTE projection can change arithmetic seen by the game. The wide route ends at 2,066,722,835 cycles at frame 3,650 and 2,842,470,266 cycles at 5,020. Compare only runs with the same aspect and controller mode. The 16:9 preset can expose missing background geometry beyond the original frame. Use 4:3 for the reference.
+
+The separate audio comparison runs in 4:3 without a card. Both mixes produced 3,701,120 stereo frames at 44.1 kHz, with 456 voices keyed on. Of those frames 367,434 changed. The enhanced mix peaked at 15,609 in signed 16-bit units with no clipping. Timing remained at 2,842,470,285 cycles. The test discards both temporary WAVs.
+
 ## Nintendo 64
 
 [The cartridge map](../config/n64-us.json) covers a resident image and eight interchangeable programs, in slots 127 through 134. Together the generator reports 202,973 distinct word locations across nine address maps, 36,492 basic blocks and 186 unresolved indirect jump sites. Some instructions have multiple meanings across different banks. Detection can include data or miss code. Unknown execution stops instead of switching to an interpreter.
@@ -54,5 +74,5 @@ After the first strict graphics check the preview explicitly acknowledges audio 
 
 1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.
 2. Compare the original and native controller behavior at the first differing update. Preserve the reference when experimenting with faster timing.
-3. Compare decoded character poses and their palettes using [the two verified copies](assets.md). Keep substitutions optional and allow a pristine frame for comparison.
+3. Extend the two live pose checks to more rooms and costumes. Keep substitutions optional and check both editions independently.
 4. Model one verified N64 audio task format before allowing any claim of sound support. Test on physical gamepads and a real window separately.

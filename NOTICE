@@ -5,7 +5,8 @@ Andrei Kiralv proposed the project, name, dual-platform source strategy,
 recompilation-to-native approach and preservation goals.
 
 Coda (Codex, OpenAI) developed the title-specific integrations, test routes,
-media verification, comparative research, build tools and documentation
+media verification, comparative research, build tools, launcher and its
+artwork, enhancement recipes, shader, testing interface and documentation
 in collaboration with Andrei Kiralv.
 
 The OpenEhrgeiz workflow and Red's (Claude, Anthropic) work on the
@@ -13,8 +14,13 @@ OpenMKSF process kernel informed this project's approach to replay and
 cooperative task switching. The runtime toolkits have separate credits
 in psyq-recomp/NOTICE and r4300-recomp/NOTICE. Preserve those notices.
 The PlayStation BIOS correction applies to psyq-recomp under that
-project's license and attribution terms.
+project's license and attribution terms. The same applies to the presentation
+overlay. This project uses the setup and private pack workflows developed for
+OpenMKSF and OpenMKGold. The offline compiler file list and the accompanying
+llvm-mingw wrapper notice are based on the OpenMKSF distribution.
 
-SDL3 is a separate dependency. See its distributed license for details.
+SDL3, Python and LLVM-MinGW are separate dependencies. The Windows archive
+retains their license files under app/runtime and the additional wrapper
+notice under app/runtime/cc. The original screenshots are for documentation.
 No license is granted to original game files, platform firmware, SDKs,
 music, trademarks or other third-party materials.

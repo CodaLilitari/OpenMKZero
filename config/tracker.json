@@ -15,5 +15,5 @@
   "approach": "Static recompilation from owner-supplied media, replacing platform services and gameplay incrementally with native C under replay tests.",
   "started": "2026-12-28",
   "maintainers": [{"name": "Andrei Kiralv", "link": "https://github.com/CodaLilitari"}],
-  "notes": "Separate SDL3 players reach the Temple from each US edition. The PlayStation version includes an optional native controller path. The N64 preview skips audio tasks. Full playthroughs and HD assets remain unverified."
+  "notes": "Separate SDL3 players reach the Temple from each US edition. PlayStation has an optional native controller and locally built enhancement packs. The N64 preview is silent. Full playthroughs remain unverified."
 }

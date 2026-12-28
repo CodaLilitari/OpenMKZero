@@ -16,6 +16,11 @@ N64 = ROOT / "r4300-recomp"
 MEDIA = json.loads((ROOT / "config/media.json").read_bytes())
 WINDOWS = os.name == "nt"
 EXE = ".exe" if WINDOWS else ""
+PORTABLE = ROOT / "runtime"
+if WINDOWS and (ROOT / "portable.json").is_file():
+    # Use only this distribution's compiler. Launchers can inherit another project's CC.
+    os.environ["CC"] = str(PORTABLE / "cc/bin/clang.exe")
+    os.environ["PATH"] = str(PORTABLE / "cc/bin") + os.pathsep + os.environ.get("PATH", "")
 sys.path.insert(0, str(PSY / "tools"))
 
 
@@ -26,7 +31,7 @@ def workspace(path):
             raise ValueError("Choose --work outside all Git checkouts")
     if work == work.parent:
         raise ValueError("Use a dedicated work folder")
-    for name in ("inputs", "build", "deps", "checks", "assets", "play"):
+    for name in ("inputs", "build", "deps", "checks", "assets", "play", "launcher"):
         sub = work / name
         if sub.resolve() != sub:
             raise ValueError(f"Refusing redirected work folder {sub}")

@@ -1,17 +1,49 @@
 # OpenMKZero
 
-OpenMKZero is an in-progress Windows port of *Mortal Kombat Mythologies: Sub-Zero*. It starts with two independent static recompilations from your own US game media. The PlayStation version is the main player. The Nintendo 64 version is an experimental second player and an independent source for asset comparison.
+**[Download Preview 1 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.1/OpenMKZero-v0.1.0-preview.1-windows-x64.zip)** · [Release notes and checksums](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.1) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.1/OpenMKZero-v0.1.0-preview.1-source.zip)
 
-Both use SDL3. Both have reached the first Temple encounter on recorded button input. The project has no verified full playthrough. The N64 preview is silent. No game image, movie, sound, sprite, firmware, SDK, generated translation or prebuilt game is shipped here.
+OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two independent static recompilations. **Bring your own US disc or cartridge.** The launcher builds the corresponding SDL3 player on your computer. The PlayStation player supports sound and optional visual upgrades. The Nintendo 64 preview is silent.
+
+Both editions have reached the first Temple encounter using recorded button inputs. **No full playthrough has been verified.** The project is gradually replacing translated routines with native code.
+
+![OpenMKZero displaying both verified editions and the optional 4K preset](docs/screenshots/launcher.png)
+
+## Play on Windows
+
+1. Extract the entire Windows ZIP. Open **OpenMKZero Launcher.exe**. The kit includes the compiler, Python and SDL3. Setup works offline on Windows x64 with .NET Framework 4.8. Allow around 2 GB free for both builds and the optional packs.
+2. Pick **PlayStation** and drop a US BIN, CUE or ZIP onto the window. For **Nintendo 64**, use a US Z64, V64, N64 or ZIP. The launcher checks the image before compiling. Each edition works independently.
+3. Choose **Play game** or **Play preview**. Press Enter for Start. Escape quits. The default is 4:3 with the original assets. Keep native pad off to use a virtual PlayStation memory card.
+4. For a high-end GPU, try **4K preset**. It selects 9× rendering, widescreen gameplay, fullscreen, true color, edge refinement and Direct3D 12. Choose 6× for 2560×1440 or select Vulkan. Menus and cinematics keep their 4:3 framing.
+
+The launcher keeps files under `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before starting it to choose a different dedicated folder. **Work folder** opens the active location. Back up `play/OpenMKZero.mcd` before moving a PlayStation build. Reuse the same work folder after an upgrade and rebuild when prompted.
+
+## Optional enhancements
+
+Open **Enhancements**, click **Build all** and switch on the packs you want. **Best match** compares eligible fighter poses if both editions are installed. **Disc only** builds the whole set from PlayStation data. If you install a cartridge later, click **Build all** again. The original images remain unchanged.
+
+| Fighters and scenery | Cinematics | Voices and effects |
+| --- | --- | --- |
+| 2× and 4× texture replacements, with automatic fallback for unmatched tiles | 3× reconstruction during playback, following the original video and audio clocks | 4× oversampled one-shot cues, preserving pitch control, loops and music playback |
+
+[![PlayStation Temple scene with widescreen and all three packs at 2560 by 1440](docs/screenshots/temple.png)](docs/screenshots/temple.png)
+
+| Local packs | Test lab |
+| --- | --- |
+| [![Enabled texture, movie and sound packs](docs/screenshots/enhancements.png)](docs/screenshots/enhancements.png) | [![Input replays, graphics tests and MCP tools](docs/screenshots/test-lab.png)](docs/screenshots/test-lab.png) |
+| [Restored cinematic, 960×720](docs/screenshots/cinema.png) | [Nintendo 64 preview, 320×240](docs/screenshots/n64.png) |
+
+Read [how the recipes select and process material](docs/enhancements.md) or [set up the local testing MCP](docs/agent.md). No game image, asset pack, generated game code or prebuilt game is distributed.
+
+## What runs
 
 | Path | Toolchain | Verified boundary |
 | --- | --- | --- |
 | PlayStation | [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp/tree/9768e420671e3415d8ab076cc3177f7234740beb) and [a local BIOS correction](patches/psyq-bios.patch) | Startup, menu, mission, Temple, combat and damage. A separate native controller mode runs with SIO0 switched off. |
 | Nintendo 64 | [r4300-recomp](https://github.com/CodaLilitari/r4300-recomp/tree/b5ad70360617b280ce93237dc0f1618785f1d3b9) | Post-boot entry, title, level loading, Temple and digital input. Native software display-list rendering and SDL3 presentation. Audio tasks explicitly skipped after the first graphics test. |
 
-## Start an existing build
+## Controls and direct launch
 
-Open the work folder used during setup. The Windows build writes these launchers there.
+The build also creates three shortcuts in the work folder. They run with the original assets. Use the graphical launcher for saved preferences.
 
 - **Play OpenMKZero.cmd** starts the PlayStation player. It keeps the virtual card at `play/OpenMKZero.mcd`. Start here.
 - **Play OpenMKZero (native pad).cmd** uses native digital input with the serial controller and card interface disabled. The timing of combat can differ. This mode leaves your usual card alone.
@@ -33,7 +65,7 @@ On the N64 preview the left stick also acts as a D-pad and the right stick as C 
 
 ## Build from source
 
-Use Python 3.10 or newer, Git and a C11 compiler. The verified host is 64-bit Windows with Clang 20.1.8, Microsoft C build tools and SDL 3.4.2. Set `CC` to the compiler executable if necessary. All commands below start in the source root.
+Use Python 3.10 or newer and a C11 compiler. The verified host is 64-bit Windows with Clang 20.1.8, Microsoft C build tools and SDL 3.4.2. The portable release uses LLVM-MinGW 23.1.8. Set `CC` to the compiler executable if necessary. All commands below start in the source root. The Windows ZIP also has `OpenMKZero CLI.cmd` as a substitute for `python -B tools/openmkzero.py`.
 
 The self-contained source ZIP includes both toolkits. A Git checkout needs the submodules instead.
 
@@ -52,6 +84,8 @@ $env:CC = 'C:\Program Files\LLVM\bin\clang.exe'
 # PlayStation only
 python -B tools/openmkzero.py setup --psx 'D:\media\disc.cue'
 python -B tools/openmkzero.py build
+python -B tools/openmkzero.py launcher
+# Or use the terminal
 python -B tools/openmkzero.py play
 ```
 
@@ -74,11 +108,14 @@ python -B tools/openmkzero.py check
 python -B tools/openmkzero.py check-gpu --driver both
 python -B tools/openmkzero.py check-n64
 python -B tools/openmkzero.py assets
+python -B tools/openmkzero.py packs all
+python -B tools/openmkzero.py check-packs --driver both --scale 9
+python -B tools/openmkzero.py mcp --smoke
 ```
 
 The unit tests use synthetic data. The replay checks require the corresponding local builds. The GPU comparison needs both drivers or select just `direct3d12` or `vulkan`. The asset comparison requires both verified editions. The checks leave reports and images under `<work>\checks`. They start fresh and avoid your save file. The tools reject binaries that disagree with their build receipts.
 
-The [verification notes](docs/verification.md) describe what has run and what is still experimental. The [asset comparison](docs/assets.md) records how to select sources without changing timing or collision geometry. See [the research log](docs/research.md) for Absolute Zero and prototype evidence. Project status follows [the recomp.board specification](https://recomp.fyi/spec) in [`.recomp.json`](.recomp.json).
+The [verification notes](docs/verification.md) describe what has run and what is still experimental. The [asset comparison](docs/assets.md) records evidence for choosing between editions. See [the research log](docs/research.md) for Absolute Zero and prototype evidence, or [the packaging guide](docs/release.md) for the offline distribution.
 
 ## Attribution
 

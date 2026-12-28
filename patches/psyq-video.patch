@@ -1,0 +1,287 @@
+--- a/runtime/gpu_hw.c
++++ b/runtime/gpu_hw.c
+@@ -16,8 +16,10 @@
+ 
+ #include "gpu_hw.h"
+ #include "gpu_hw_shaders.h"
++#include "edges.h"
+ #include "png_io.h"
+ #include "presentation.h"
++#include "cinema.h"
+ 
+ enum {
+     HW_VRAM_W = 1024,
+@@ -123,6 +125,7 @@
+     char *path;
+     SDL_GPUTexture *gpu_tex;
+     uint32_t w, h;
++    uint32_t offset, size, checksum;
+     int load_failed;
+     int upload_queued;
+     uint8_t *staged_rgba;        /* temporary decoded RGBA awaiting copy-pass upload */
+@@ -166,6 +169,8 @@
+     SDL_GPUGraphicsPipeline *prim_pipes[PIPE_COUNT];
+     SDL_GPUGraphicsPipeline *present_swap_pipe;
+     SDL_GPUGraphicsPipeline *present_rgba_pipe;
++    SDL_GPUGraphicsPipeline *edges_swap, *edges_rgba;
++    unsigned edges_draws;
+ 
+     SDL_GPUBuffer *vbuf;
+     SDL_GPUTransferBuffer *vbuf_tbuf;
+@@ -195,6 +200,12 @@
+     uint32_t pack_hcap;
+     int pack_enabled;
+     uint32_t pack_hits;
++    FILE *atlas;
++    mkz_film *cinema;
++    SDL_GPUTexture *movie;
++    SDL_GPUTransferBuffer *movie_buffer;
++    int movie_visible;
++    unsigned hud_frames, failed_tiles;
+ 
+     draw_hd_bind *tri_binds;         /* per-triangle resolved HD binding during replay_frame */
+     uint32_t tri_bind_cap;
+@@ -540,7 +551,7 @@
+ 
+ static int create_vram_color(psx_gpu_hw_ctx *ctx, int scale) {
+     if (scale < 1) scale = 1;
+-    if (scale > 8) scale = 8;
++    if (scale > 9) scale = 9;
+     SDL_GPUTextureCreateInfo ti;
+     memset(&ti, 0, sizeof ti);
+     ti.type = SDL_GPU_TEXTURETYPE_2D;
+@@ -891,6 +902,8 @@
+     return h;
+ }
+ 
++#include "gpu_bridge.h"
++
+ static draw_hd_bind resolve_tri_texture(psx_gpu_hw_ctx *ctx, const hw_vertex v[3],
+                                         const psx_render_tile *tile) {
+     draw_hd_bind none = {-1, 0, 0, 256, 256};
+@@ -933,7 +946,7 @@
+         if (!pe->gpu_tex && !pe->load_failed && !pe->upload_queued) {
+             uint8_t *rgba = NULL;
+             uint32_t pw = 0, ph = 0;
+-            if (psx_png_read_rgba(pe->path, &rgba, &pw, &ph) == 0 && pw > 0 && ph > 0) {
++            if (mkz_load_tile(ctx, pe, &rgba, &pw, &ph) == 0 && pw > 0 && ph > 0) {
+                 pe->staged_rgba = rgba;
+                 pe->w = pw;
+                 pe->h = ph;
+@@ -1005,7 +1018,7 @@
+     ctx->window = window;
+     if (cfg) ctx->cfg = *cfg;
+     if (ctx->cfg.res_scale < 1) ctx->cfg.res_scale = 1;
+-    if (ctx->cfg.res_scale > 8) ctx->cfg.res_scale = 8;
++    if (ctx->cfg.res_scale > 9) ctx->cfg.res_scale = 9;
+     ctx->vram_h = psx_gpu_vram_2mb() ? 1024u : (uint32_t)HW_VRAM_H;
+ 
+     ctx->dev = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL,
+@@ -1054,6 +1067,18 @@
+     ctx->present_rgba_pipe = create_present_pipeline(ctx->dev, pres_vs, pres_fs,
+                                                      SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
+     if (!ctx->present_rgba_pipe) ok = 0;
++    if (SDL_getenv("OPENMKZERO_EDGES")) {
++        SDL_GPUShader *edges = create_shader(ctx->dev, SDL_GPU_SHADERSTAGE_FRAGMENT,
++                                             mkz_edges_spv, sizeof mkz_edges_spv,
++                                             mkz_edges_dxil, sizeof mkz_edges_dxil, 1, 1);
++        if (edges) {
++            ctx->edges_rgba = create_present_pipeline(ctx->dev, pres_vs, edges, SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
++            if (ctx->has_swapchain)
++                ctx->edges_swap = create_present_pipeline(ctx->dev, pres_vs, edges, SDL_GetGPUSwapchainTextureFormat(ctx->dev, window));
++            SDL_ReleaseGPUShader(ctx->dev, edges);
++        }
++        if (!ctx->edges_rgba || (ctx->has_swapchain && !ctx->edges_swap)) ok = 0;
++    }
+     if (ctx->has_swapchain) {
+         SDL_GPUTextureFormat sfmt = SDL_GetGPUSwapchainTextureFormat(ctx->dev, window);
+         ctx->present_swap_pipe = create_present_pipeline(ctx->dev, pres_vs, pres_fs, sfmt);
+@@ -1144,6 +1169,7 @@
+         if (ctx->dump_dir) SDL_CreateDirectory(ctx->dump_dir);
+     }
+     if (ctx->cfg.texture_pack_dir && ctx->cfg.texture_pack_dir[0]) {
++        mkz_open_tiles(ctx, ctx->cfg.texture_pack_dir);
+         SDL_EnumerateDirectory(ctx->cfg.texture_pack_dir, scan_pack_dir_cb, ctx);
+         if (ctx->pack_count > 0) {
+             pack_rebuild_htab(ctx);
+@@ -1155,6 +1181,7 @@
+         ctx->vram_gen = 1u;
+     }
+ 
++    ctx->cinema = mkz_open_profile(SDL_getenv("OPENMKZERO_CINEMA"));
+     /* Sync GTE widescreen projection scale with configured aspect mode */
+     if (ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE) psx_gte_set_widescreen(3, 4);
+     else psx_gte_set_widescreen(1, 1);
+@@ -1181,6 +1208,8 @@
+                 ctx->fences[i] = NULL;
+             }
+         }
++        if (ctx->movie) SDL_ReleaseGPUTexture(ctx->dev, ctx->movie);
++        if (ctx->movie_buffer) SDL_ReleaseGPUTransferBuffer(ctx->dev, ctx->movie_buffer);
+         if (ctx->vbuf) SDL_ReleaseGPUBuffer(ctx->dev, ctx->vbuf);
+         if (ctx->vbuf_tbuf) SDL_ReleaseGPUTransferBuffer(ctx->dev, ctx->vbuf_tbuf);
+         if (ctx->pix_tbuf) SDL_ReleaseGPUTransferBuffer(ctx->dev, ctx->pix_tbuf);
+@@ -1198,6 +1227,8 @@
+         }
+         for (int i = 0; i < PIPE_COUNT; i++)
+             if (ctx->prim_pipes[i]) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->prim_pipes[i]);
++        if (ctx->edges_swap) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->edges_swap);
++        if (ctx->edges_rgba) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->edges_rgba);
+         if (ctx->present_swap_pipe) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->present_swap_pipe);
+         if (ctx->present_rgba_pipe) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->present_rgba_pipe);
+         if (ctx->has_swapchain && ctx->window) SDL_ReleaseWindowFromGPUDevice(ctx->dev, ctx->window);
+@@ -1214,6 +1245,8 @@
+     frame_free(&ctx->frames[1]);
+     free(ctx->blits);
+     free(ctx->vram_cpu);
++    if (ctx->atlas) fclose(ctx->atlas);
++    free(ctx->cinema);
+     free(ctx->dump_dir);
+     free(ctx->dumped_hashes);
+     free(ctx->pack_entries);
+@@ -1343,6 +1376,7 @@
+     uint64_t rtps_now = psx_gte_rtps_count();
+     int had_3d = (rtps_now != ctx->last_rtps_count);
+     ctx->last_rtps_count = rtps_now;
++    mkz_submit(ctx, disp, had_3d);
+     if (psx_render_filter) filter_frame(&ctx->frames[ctx->rec_idx]);
+ 
+     SDL_LockMutex(ctx->mu);
+@@ -1847,6 +1881,7 @@
+ static void encode_present(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd,
+                            SDL_GPUTexture *target, uint32_t tw, uint32_t th,
+                            SDL_GPUGraphicsPipeline *pipe, int apply_aspect) {
++    if (mkz_blit_movie(ctx, cmd, target, tw, th, apply_aspect)) return;
+     SDL_GPUColorTargetInfo cti;
+     memset(&cti, 0, sizeof cti);
+     cti.texture = target;
+@@ -1880,6 +1915,11 @@
+         }
+     }
+     SDL_SetGPUViewport(rp, &vp);
++    int edges = ctx->edges_rgba && !ctx->last_disp.rgb24 && ctx->frames_since_3d < 6;
++    if (edges) {
++        pipe = apply_aspect ? ctx->edges_swap : ctx->edges_rgba;
++        ctx->edges_draws++;
++    }
+     SDL_BindGPUGraphicsPipeline(rp, pipe);
+ 
+     SDL_GPUTextureSamplerBinding sbs[2] = {
+@@ -1887,7 +1927,7 @@
+         {ctx->vram_color, (ctx->cfg.filter_linear || apply_aspect) ? ctx->samp_linear : ctx->samp_nearest},
+     };
+     if (!apply_aspect) sbs[1].sampler = ctx->samp_nearest; /* exact 1:1 texel readback for PPM */
+-    SDL_BindGPUFragmentSamplers(rp, 0, sbs, 2);
++    SDL_BindGPUFragmentSamplers(rp, 0, edges ? &sbs[1] : sbs, edges ? 1 : 2);
+ 
+     present_uniforms pu = {
+         ctx->last_disp.x, ctx->last_disp.y, ctx->last_disp.w, ctx->last_disp.h,
+@@ -1916,6 +1956,7 @@
+ 
+     /* Fast path: nothing to replay on GPU and no swapchain present requested. */
+     if (work_idx >= 0 && !present_now && !ctx->need_present &&
++        !(ctx->cinema && (ctx->last_disp.rgb24 || ctx->movie_visible)) &&
+         ctx->frames[work_idx].op_count == 0 && ctx->vram_raw_inited &&
+         ctx->vram_color_inited && !ctx->pending_full_blit) {
+         SDL_LockMutex(ctx->mu);
+@@ -1945,6 +1986,7 @@
+ 
+     if (work_idx >= 0) {
+         replay_frame(ctx, cmd, &ctx->frames[work_idx]);
++        mkz_upload_movie(ctx, cmd, work_idx);
+         SDL_LockMutex(ctx->mu);
+         ctx->has_pending = 0;
+         SDL_SignalCondition(ctx->cond);
+@@ -1978,8 +2020,11 @@
+     uint32_t w = ctx->last_disp.w ? ctx->last_disp.w : 320u;
+     uint32_t h = ctx->last_disp.h ? ctx->last_disp.h : 240u;
+     uint32_t scale = ctx->last_disp.rgb24 ? 1u : (uint32_t)ctx->cfg.res_scale;
++    if (ctx->movie_visible && ctx->last_disp.rgb24) scale = MKZ_SCALE;
+     uint32_t pw = w * scale;
+     uint32_t ph = h * scale;
++    if (ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE && !ctx->last_disp.rgb24 && ctx->frames_since_3d < 6)
++        pw = (ph * 16u + 4u) / 9u;
+     uint32_t bytes = pw * ph * 4u;
+ 
+     SDL_GPUTextureCreateInfo ti;
+@@ -2058,7 +2103,7 @@
+ void psx_gpu_hw_set_res_scale(psx_gpu_hw_ctx *ctx, int scale) {
+     if (!ctx) return;
+     if (scale < 1) scale = 1;
+-    if (scale > 8) scale = 8;
++    if (scale > 9) scale = 9;
+     if (scale == ctx->cfg.res_scale) return;
+     if (create_vram_color(ctx, scale)) {
+         ctx->pending_full_blit = 1;
+--- a/runtime/play.c
++++ b/runtime/play.c
+@@ -36,6 +36,7 @@
+ #include "audio_pack.h"
+ #include "devices.h"
+ #include "gpu_hw.h"
++extern void mkz_presentation_report(psx_gpu_hw_ctx *ctx, FILE *out);
+ #include "net.h"
+ #include "runner.h"
+ 
+@@ -674,7 +675,7 @@
+         }
+         else if (!strcmp(argv[i], "--res-scale") && i + 1 < argc) {
+             res_scale = (int)number(argv[++i]);
+-            if (res_scale < 1 || res_scale > 8) return usage();
++            if (res_scale < 1 || res_scale > 9) return usage();
+             if (req_renderer == 0 && res_scale > 1) req_renderer = 1;
+         }
+         else if (!strcmp(argv[i], "--aspect") && i + 1 < argc) {
+@@ -784,6 +785,8 @@
+         return PSX_RUN_ERROR;
+     }
+     SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
++    if (!is_dummy_video && SDL_getenv("OPENMKZERO_FULLSCREEN"))
++        SDL_SetWindowFullscreen(window, true);
+ 
+     SDL_Renderer *renderer = NULL;
+     if (try_gpu) {
+@@ -881,7 +884,7 @@
+                 SDL_SetWindowFullscreen(window, !(SDL_GetWindowFlags(window) & SDL_WINDOW_FULLSCREEN));
+             else if (gpu_hw && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F1) {
+                 int s = psx_gpu_hw_res_scale(gpu_hw);
+-                psx_gpu_hw_set_res_scale(gpu_hw, s < 2 ? 2 : s < 4 ? 4 : s < 6 ? 6 : 1);
++                psx_gpu_hw_set_res_scale(gpu_hw, s < 2 ? 2 : s < 4 ? 4 : s < 6 ? 6 : s < 8 ? 8 : s < 9 ? 9 : 1);
+                 update_gpu_title(window);
+             } else if (gpu_hw && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F2) {
+                 psx_gpu_hw_set_filter(gpu_hw, !psx_gpu_hw_filter(gpu_hw));
+@@ -1019,11 +1022,12 @@
+                     aspects[psx_gpu_hw_aspect_mode(gpu_hw) & 3],
+                     psx_gpu_hw_filter(gpu_hw) ? "linear" : "nearest",
+                     psx_gpu_hw_dither(gpu_hw) ? "15-bit dither" : "24-bit true color");
++            mkz_presentation_report(gpu_hw, out);
+             if (dump_tex_dir)
+                 fprintf(out, "texture dump: %u unique PNGs written to %s\n",
+                         psx_gpu_hw_dumped_count(gpu_hw), dump_tex_dir);
+             if (tex_pack_dir)
+-                fprintf(out, "texture pack: %u PNGs indexed from %s (%u HD triangle hits)\n",
++                fprintf(out, "texture pack: %u textures indexed from %s (%u HD triangle hits)\n",
+                         psx_gpu_hw_pack_count(gpu_hw), tex_pack_dir, psx_gpu_hw_pack_hits(gpu_hw));
+         }
+         report_target(out);
+--- a/runtime/png_io.c
++++ b/runtime/png_io.c
+@@ -570,3 +570,9 @@
+     *out_h = h;
+     return 0;
+ }
++
++int mkz_inflate(const uint8_t *data, size_t n, uint8_t *out, size_t bytes, uint32_t crc) {
++    size_t got = 0;
++    return !zlib_inflate(data, n, out, bytes, &got) && got == bytes &&
++           crc32_update(0, out, got) == crc;
++}
+--- a/runtime/cdrom.c
++++ b/runtime/cdrom.c
+@@ -729,3 +729,6 @@
+                 (unsigned long long)direct_cdda_played);
+     fprintf(out, "\n");
+ }
++
++/* Guest thread only. Used to select a movie profile, never to drive picture timing. */
++uint32_t mkz_disc_cursor(void) { return position ? position - 1u : 0; }

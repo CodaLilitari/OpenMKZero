@@ -13,7 +13,8 @@ import tempfile
 import zipfile
 
 from media import prepare_psx
-from work import (EXE, MEDIA, PSY, ROOT, WINDOWS, atomic, compiler, digest,
+import overrides
+from work import (EXE, MEDIA, PORTABLE, PSY, ROOT, WINDOWS, atomic, compiler, digest,
                   files_id, run, save, sha, verified)
 
 SPEC = MEDIA["psx"]
@@ -35,20 +36,17 @@ def bios_source(work):
     output = root / "runtime/bios.c"
     if output.exists():
         return verified(output, BIOS_FIXED)
-    root.parent.mkdir(exist_ok=True, parents=True)
-    with tempfile.TemporaryDirectory(dir=root.parent) as d:
-        temp = Path(d) / "runtime/bios.c"
-        atomic(temp, source.read_bytes())
-        run(["git", "-c", "core.autocrlf=false", "apply", "--include=runtime/bios.c", BIOS_PATCH],
-            d, timeout=20)
-        verified(temp, BIOS_FIXED)
-        atomic(output, temp.read_bytes())
+    patched = overrides.overlay(source, BIOS_PATCH)
+    if digest(patched) != BIOS_FIXED:
+        raise ValueError("Unexpected BIOS patch result")
+    atomic(output, patched)
     return output
 
 
 def inputs_id():
     return files_id([*(PSY / "recomp").rglob("*.py"), ROOT / "config/psx-us.json",
-                     ROOT / "config/media.json", Path(__file__), BIOS_PATCH, ROOT / "tools/work.py"])
+                     ROOT / "config/media.json", Path(__file__), BIOS_PATCH, ROOT / "tools/work.py",
+                     overrides.PATCH, ROOT / "tools/overrides.py", *overrides.HEADERS.glob("*.h")])
 
 
 def sdl_flags(work, location=None):
@@ -57,6 +55,8 @@ def sdl_flags(work, location=None):
             return shlex.split(subprocess.check_output(["pkg-config", flag, "sdl3"],
                                                        text=True, timeout=15))
         return pkg("--cflags"), pkg("--libs"), None, ""
+    if location is None and (ROOT / "portable.json").is_file():
+        location = PORTABLE / SDK
     sdk = location or work / "deps" / SDK
     if not location and not sdk.exists():
         archive = verified(work / "deps" / SDK_FILE, SDK_HASH)
@@ -77,7 +77,9 @@ def sdl_flags(work, location=None):
 
 
 def generate(work, boot, config):
-    key = inputs_id()
+    flags = ["--per-file", "70", "--no-comments"]
+    key = digest((files_id([*(PSY / "recomp").rglob("*.py"), config, ROOT / "config/media.json", boot])
+                  + json.dumps(flags)).encode())
     target = work / "build" / "psx" / ("gen-" + key[:16])
     record = target / "generation.json"
     if record.exists():
@@ -89,7 +91,7 @@ def generate(work, boot, config):
     with tempfile.TemporaryDirectory(dir=target.parent) as scratch:
         staging = Path(scratch) / "generated"
         cmd = [sys.executable, "-B", PSY / "recomp/psxrecomp.py", boot, "--out", staging,
-               "--per-file", "70", "--no-comments", "--config", config]
+               *flags, "--config", config]
         for name in SPEC["overlays"]:
             src = work / "inputs/ovr" / f"{name}.ovr"
             cmd += ["--overlay", f"{name}={src}@{SPEC['overlay_base']}"]
@@ -111,6 +113,7 @@ def build(work, jobs=3, sdl=None, headless=False):
     config = ROOT / "config/psx-us.json"
     rt = PSY / "runtime"
     bios = bios_source(work)
+    adapted = overrides.presentation(work) if not headless else {}
     if not headless:
         sdl_c, sdl_link, dll, sdl_id = sdl_flags(work, sdl)
     gen = generate(work, boot, config)
@@ -136,10 +139,11 @@ def build(work, jobs=3, sdl=None, headless=False):
         args = flags + (["-O1", "-w"] if src.parent == gen else ["-O2"])
         headers = inc_key + (gen_key if src.parent == gen else "")
         if src in window:
-            args += sdl_c
-            headers += sdl_id
+            args += [*sdl_c, "-I", str(overrides.HEADERS)]
+            headers += sdl_id + files_id(overrides.HEADERS.glob("*.h"))
         if src.parent == ROOT / "src":
             args += ["-Wall", "-Wextra", "-Werror"]
+        src = adapted.get(src, src)
         key = digest(json.dumps([cc, info, args, headers, sha(src)]).encode())
         obj = out / (src.stem + "-" + key[:18] + ".o")
         if not obj.exists():
@@ -158,7 +162,7 @@ def build(work, jobs=3, sdl=None, headless=False):
     def finish(dest, main, libs):
         with tempfile.TemporaryDirectory(dir=dest.parent) as d:
             candidate = Path(d) / dest.name
-            run([cc, *(objects[s] for s in shared + main), *libs, *link, "-o", candidate], out)
+            run([cc, *(objects[s].name for s in shared + main), *libs, *link, "-o", candidate], out)
             candidate.replace(dest)
         print(dest, flush=True)
         return sha(dest)
@@ -196,7 +200,7 @@ def player_args(work, binary, boot, disc):
     return [str(binary), str(boot), "--disc", str(disc), "--stack", SPEC["stack"]]
 
 
-def play(work, options):
+def play(work, options, env=None):
     boot, disc = prepare_psx(work)
     _, player = names(work)
     if not player.exists():
@@ -205,7 +209,7 @@ def play(work, options):
     card = [] if "pad=native" in options or "--card" in options else ["--card", "OpenMKZero.mcd"]
     return subprocess.call(player_args(work, player, boot, disc) +
                            ["--title", "OpenMKZero", "--stick-dpad", *card,
-                            *options], cwd=player.parent)
+                            *options], cwd=player.parent, env=env)
 
 
 def validate_build(work, binaries, window):
