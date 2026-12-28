@@ -1,0 +1,591 @@
+"""The native port: its registry, its checks against the original, and how much of the game it covers.
+
+    port.py table                 read the PORT lines in port/: prototypes, addresses, the registry
+    port.py coverage [--list]     count what is native
+    port.py build                 build the checker in the work folder
+    port.py images ROUTE...       copies of the game's memory for the trials
+    port.py try [FILE,...]        start each routine on purpose in those images, original and native
+    port.py compared [--list]     how much of the originals has run in a comparison
+    port.py check ROUTE...        call by call during a run: original and native on the same memory
+    port.py compare ROUTE...      whole runs: the game's memory after every process's turn
+    port.py find ROUTE            the routine that makes the first difference of a compare
+
+A ROUTE is NAME, a file in checks/routes, or NAME:FRAMES. Nothing here writes game code or data into the
+checkout. The checker is built from the player's own disc, as the recompiled player is.
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import concurrent.futures
+import csv
+import json
+import os
+from pathlib import Path
+import re
+import struct
+import subprocess
+import sys
+
+sys.dont_write_bytecode = True
+from work import PSY, ROOT, atomic, compiler, digest, files_id, run, save, sha, workspace
+import psx
+from media import prepare_psx
+
+PORT = ROOT / "port"
+MAP = ROOT / "symbols/us.tsv"
+LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
+DEFINITION = re.compile(r"^PORT\((?:(\w+), )?([0-9a-f]{8})\) (.*?)(\w+)\((.*?)\) \{", re.M)
+PLACEHOLDER = re.compile(r"\br(8[0-9a-f]{7})\b")
+
+
+def definitions():
+    """(level or 'main', address) -> (name, signature, file) for every native routine."""
+    found, names = {}, {}
+    for path in sorted(PORT.glob("*.cpp")):
+        for m in DEFINITION.finditer(path.read_text(encoding="utf-8")):
+            level, address, returns, name, arguments = m.groups()
+            key = (level or "main", int(address, 16))
+            if key in found or name in names:
+                raise ValueError(f"{name} ({address}) is defined twice")
+            if key[0] != "main" and key[0] not in LEVELS:
+                raise ValueError(f"{path.name}: no level is called {level}")
+            found[key] = (name, f"{returns}{name}({arguments})", path.name)
+            names[name] = key
+    return found
+
+
+def routes_known():
+    with MAP.open(encoding="utf-8", newline="") as f:
+        return [(r["module"], int(r["address"], 16), int(r["bytes"]), r["kind"]) for r in csv.DictReader(f, delimiter="\t")]
+
+
+def table(work):
+    """Writes functions.h and table.inc into the work folder, and puts names in the sources.
+    Placeholders (r800389b8) stand for routines without a native version. Once there is one, the
+    sources get its name, and the compiler checks every call against its signature."""
+    folder = work / "build/psx/port"
+    folder.mkdir(parents=True, exist_ok=True)
+    found = definitions()
+    renamed = {f"r{a:08x}": name for (level, a), (name, _, _) in found.items() if level == "main"}
+    used = set()
+    for path in sorted([*PORT.glob("*.cpp"), PORT / "mkz.h"]):
+        text = path.read_text(encoding="utf-8")
+        new = PLACEHOLDER.sub(lambda m: renamed.get(m.group(0), m.group(0)), text)
+        if new != text:
+            atomic(path, new)
+        used |= set(PLACEHOLDER.findall(new))
+    lines = ["// Written by tools/port.py from the PORT lines. Do not edit.", "#pragma once"]
+    for (level, address), (name, signature, _) in sorted(found.items(), key=lambda i: (i[1][2], i[0][1])):
+        lines.append(f"{signature};")
+    lines.append("")
+    for (level, address), (name, _, _) in sorted(found.items(), key=lambda i: (i[0][0] != "main", i[0])):
+        lines.append(f"template <> inline constexpr u32 at<&{name}> = 0x{address:08x};")
+    lines += ["", "// Not native yet: called by address, with whatever arguments the call has."]
+    lines += [f"inline constexpr todo r{a}{{0x{a}}};" for a in sorted(used)]
+    atomic(folder / "functions.h", "\n".join(lines) + "\n")
+    rows = [f"ROUTINE({level.upper()}, 0x{address:08x}, {name})" for (level, address), (name, _, _) in
+            sorted(found.items(), key=lambda i: (i[0][0] != "main", i[0]))]
+    atomic(folder / "table.inc", "\n".join(["// Written by tools/port.py from the PORT lines. Do not edit.", *rows]) + "\n")
+    print(f"{len(found)} native routines, {len(used)} placeholders")
+    return found
+
+
+def map_functions(work):
+    """Addresses and sizes of the game's own functions, for symbols/us.tsv."""
+    rows = []
+    for module, p in programs(work):
+        for entry in p.entries:
+            if module == "main" and entry >= 0x800abe7c:
+                continue
+            kind = "game" if module != "main" or entry < 0x80090e70 else "sound" if 0x800a29e4 <= entry else "library"
+            rows.append(f"{module}\t{entry:08x}\t{4 * len(p.functions[entry].body)}\t{kind}")
+    atomic(MAP, "module\taddress\tbytes\tkind\n" + "\n".join(rows) + "\n")
+    print(len(rows), "functions in", MAP)
+
+
+def coverage(listing=False):
+    found = definitions()
+    total, done = collections.Counter(), collections.Counter()
+    size, native = collections.Counter(), collections.Counter()
+    for module, address, length, kind in routes_known():
+        if kind == "library":
+            continue
+        group = module if module != "main" else kind
+        total[group] += 1
+        size[group] += length
+        if (module, address) in found:
+            done[group] += 1
+            native[group] += length
+        elif listing:
+            print(f"{module} {address:08x} {length}")
+    print(f"{'part':10} {'routines':>13} {'bytes':>17}")
+    for group in total:
+        print(f"{group:10} {done[group]:5} / {total[group]:5} {native[group]:7} / {size[group]:7}  {100 * native[group] / size[group]:5.1f}%")
+    print(f"{'together':10} {sum(done.values()):5} / {sum(total.values()):5} {sum(native.values()):7} / {sum(size.values()):7}  "
+          f"{100 * sum(native.values()) / sum(size.values()):5.1f}%")
+
+
+# ---- the checker -----------------------------------------------------------------------------------
+CXX = ["-x", "c++", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
+
+
+def wrapped_config(work):
+    """The recompiler's settings with every routine of the game going through the registry."""
+    config = json.loads((ROOT / "config/psx-us.json").read_bytes())
+    levels = {name: {} for name in LEVELS}
+    for module, address, _, kind in routes_known():
+        key = f"0x{address:08x}"
+        if module != "main":
+            levels[module][key] = f"mkz_port_{module}"
+        elif kind != "library" and config["wrappers"].get(key) in (None, "mkz_transfer"):
+            config["wrappers"][key] = "mkz_port"
+    config["overlay_wrappers"] = levels
+    path = work / "build/psx/port-config.json"
+    text = json.dumps(config, indent=1).encode()
+    if not path.exists() or path.read_bytes() != text:
+        atomic(path, text)
+    return path
+
+
+# Loops that wait for an interrupt: the frame count, the disc, the sound driver. src/hooks.h has the other half.
+WAITS = {0x800310d8, 0x8008565c, 0x800857b4}
+
+
+def in_step(gen):
+    """The generated code on a CPU that takes no time. Two versions of the game never take the same time,
+    so a comparison of whole runs lets the clock move only where the game waits for it. Where a block's
+    cycles were counted, it is noted that the block ran."""
+    out = gen.with_name(gen.name + "-step-" + digest(repr((2, sorted(WAITS))).encode())[:8])
+    done = out / "blocks.tsv"
+    if not done.exists():
+        out.mkdir(exist_ok=True)
+        blocks, owner = [], None
+        for path in sorted(gen.glob("*.[ch]")):
+            lines = []
+            for line in path.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"(?:static )?void f_(?:([a-z]+)_)?([0-9A-F]{8})(?:_reference)?\(psx_cpu \*c\) \{", line)
+                if m:
+                    owner = (m.group(1) or "main", m.group(2).lower())
+                m = re.match(r"\s*c->cycles \+= (\d+);$", line)
+                if m:
+                    line = f"    MKZ_BLOCK({len(blocks)});"
+                    blocks.append((*owner, m.group(1)))
+                lines.append(re.sub(r"PSX_LOOP\(c, 0x([0-9a-fA-F]+)u\)", lambda m: f"MKZ_{'WAIT' if int(m.group(1), 16) in WAITS else 'LOOP'}(c, 0x{m.group(1)}u)", line))
+            (out / path.name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+        done.write_text("\n".join("\t".join(b) for b in blocks) + "\n")
+    return out
+
+
+def programs(work):
+    """The recompiler's analysis of the main program and of each level's."""
+    sys.path.insert(0, str(PSY))
+    from recomp import psxrecomp
+    from recomp.mips import analysis, emit
+    boot, _ = prepare_psx(work)
+    image = analysis.Image.from_bytes(boot.read_bytes())
+    base = int(psx.SPEC["overlay_base"], 0)
+    overlays = []
+    for name in LEVELS:
+        blob = (work / "inputs/ovr" / f"{name}.ovr").read_bytes()
+        overlays.append(psxrecomp.Overlay(name, blob, analysis.Image(base, blob, tables=image), set(), emit.Options(), {}, False))
+    program, levels = psxrecomp.analyse_together(image, set(), {}, overlays)
+    return [("main", program), *zip(LEVELS, levels)]
+
+
+def choices(work):
+    """What the trials choose from, read off the player's own program: the constants each routine is called
+    with, and the variables and constants it looks at."""
+    path = work / "checks/images/arguments.txt"
+    if path.exists():
+        return path
+    size = {"lb": 1, "lbu": 1, "lh": 2, "lhu": 2, "lw": 4}
+    found = collections.defaultdict(set)
+    for module, program in programs(work):
+        for entry, func in program.functions.items():
+            me = (module, entry)
+            known, call, starts = {28: 0x800d75ac}, None, set(func.labels)
+            for table in func.jump_tables.values():
+                starts |= set(table.targets)
+            for a in func.body:
+                i = program.image.insn(a)
+                if a in starts:
+                    known = {28: 0x800d75ac}
+                op, value = i.op, None
+                if op == "lui":
+                    value = i.uimm << 16
+                elif op == "addiu" and i.rs in known:
+                    value = known[i.rs] + i.imm
+                elif op == "addiu" and i.rs == 0:
+                    value = i.imm
+                elif op == "ori" and (i.rs == 0 or i.rs in known):
+                    value = known.get(i.rs, 0) | i.uimm
+                elif op == "addu" and i.rt == 0 and i.rs in known:
+                    value = known[i.rs]
+                elif op == "addu" and i.rs == 0 and (i.rt == 0 or i.rt in known):
+                    value = known.get(i.rt, 0)
+                if op in size:
+                    if i.rs in known:
+                        found[me].add(("G", (known[i.rs] + i.imm) & 0xffffffff, size[op]))
+                    elif i.rs not in (0, 29) and 0 <= i.imm < 0x420:
+                        found[me].add(("F", i.imm, size[op]))
+                if op in ("slti", "sltiu") or op == "addiu" and i.rs == 0 or op == "addiu" and i.rs not in (28, 29) and i.rs not in known:
+                    found[me] |= {("C", i.imm & 0xffffffff, 0), ("C", -i.imm & 0xffffffff, 0)}
+                elif op in ("andi", "xori", "ori") and i.uimm:
+                    found[me].add(("C", i.uimm, 0))
+                for r in i.writes:
+                    known.pop(r, None)
+                if value is not None:
+                    known[i.rt if op != "addu" else i.rd] = value & 0xffffffff
+                if call is not None:
+                    where = (module if call >= 0x80130ff8 else "main", call)
+                    found[where] |= {("A", r - 4, known[r]) for r in range(4, 8) if r in known}
+                    known = {r: v for r, v in known.items() if 16 <= r < 24 or r >= 28}
+                call = i.target if op == "jal" else None
+    path.parent.mkdir(parents=True, exist_ok=True)
+    order = ("main", *LEVELS)
+    with path.open("w") as f:
+        for (module, entry), items in sorted(found.items(), key=lambda x: (order.index(x[0][0]), x[0][1])):
+            f.write(f"R {order.index(module):x} {entry:x}\n")
+            for kind, x, y in sorted(items):
+                if kind != "G" or 0x80010000 <= x < 0x80200000:
+                    f.write(f"{kind} {x:x} {y:x}\n")
+    return path
+
+
+def build(work, jobs=2, quiet=False):
+    table(work)
+    made = work / "build/psx/port"
+    boot, _ = prepare_psx(work)
+    cc = compiler()
+    gen = in_step(psx.generate(work, boot, wrapped_config(work)))
+    rt = PSY / "runtime"
+    bios = psx.bios_source(work)
+    out = work / "build/psx/obj"
+    out.mkdir(parents=True, exist_ok=True)
+    common = ["-fwrapv", "-fno-strict-aliasing", "-I", str(rt), "-I", str(gen), "-I", str(ROOT / "src")]
+    if psx.WINDOWS:
+        common.append("-D_CRT_SECURE_NO_WARNINGS")
+    skip = {"game_none.c", "play.c", "gpu_hw.c", "png_io.c", "bios.c"}
+    sources = [bios, *(s for s in sorted(rt.glob("*.c")) if s.name not in skip), *sorted((ROOT / "src").glob("*.c")),
+               *sorted(gen.glob("*.c")), *sorted(PORT.glob("*.cpp"))]
+    headers = {True: files_id([*PORT.glob("*.h"), *made.iterdir(), *rt.glob("*.h")]), False: files_id([*rt.glob("*.h"), *(ROOT / "src").glob("*.h")])}
+    info = subprocess.check_output([cc, "--version"], text=True, timeout=15).splitlines()[0]
+
+    def compile_one(source):
+        native = source.suffix == ".cpp"
+        args = [*(CXX if native else ["-std=c11"]), *common]
+        if source.parent == gen:
+            args += ["-O1", "-w", "-include", str(ROOT / "src/hooks.h")]
+        else:
+            args += ["-O2", "-g1"]
+        if native:
+            args += ["-Wall", "-Wextra", "-Wno-unused-parameter", "-I", str(PORT), "-I", str(made)]
+        seen = headers[native] if not (native and source.name != "registry.cpp") else files_id([*PORT.glob("*.h"), made / "functions.h", *rt.glob("*.h")])
+        key = digest(json.dumps([info, args, seen, sha(source)]).encode())
+        obj = out / f"{source.stem}-{key[:18]}.o"
+        if not obj.exists():
+            tmp = obj.with_suffix(f".{os.getpid()}.tmp")
+            try:
+                run([cc, *args, "-c", source, "-o", tmp], out)
+                tmp.replace(obj)
+            finally:
+                tmp.unlink(missing_ok=True)
+        return obj
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        objects = list(pool.map(compile_one, sources))
+    target = work / "play" / ("OpenMKZero-port" + psx.EXE)
+    target.parent.mkdir(exist_ok=True, parents=True)
+    run([cc, *(o.name for o in objects), *(["-lws2_32"] if psx.WINDOWS else ["-lm", "-pthread", "-rdynamic", "-Wl,--wrap=psx_stop"]), "-o", target], out)
+    if not quiet:
+        print(target)
+    return target
+
+
+def start(work, binary, route, folder, *options, frames=None):
+    name, _, count = route.partition(":")
+    script = ROOT / "checks/routes" / (name + ".txt")
+    text = script.read_text(encoding="utf-8")
+    header = dict(re.findall(r"^# (\w+): (.+)$", text, re.M))
+    boot, disc = prepare_psx(work)
+    frames = frames or int(count or header["frames"])
+    cmd = [*psx.player_args(work, binary, boot, disc), "--frames", str(frames), "--input", str(script), "--waits", "1000000",
+           "--instant-cd", "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu", "--option", "services=native", "--option", "clock=still",
+           "--report", str(folder / "report.txt"), "--frame", str(folder / "last.ppm")]
+    for item in [*options, *(f"{k}={v}" for k, v in header.items() if k in ("level", "movies"))]:
+        cmd += ["--option", item]
+    return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
+
+
+def check(work, routes, only=None):
+    """Every routine the routes reach, its original and its native version on the same memory."""
+    binary = build(work, quiet=True)
+    together, bad = {}, 0
+    for route in routes:
+        folder = work / "checks/port" / route.replace(":", "-")
+        folder.mkdir(parents=True, exist_ok=True)
+        options = ["port=check", f"port-report={folder / 'routines.tsv'}"] + ([f"only={only}"] if only else [])
+        p = start(work, binary, route, folder, *options)
+        (folder / "differences.txt").write_text(p.stderr, encoding="utf-8")
+        print(route, (folder / "report.txt").read_text(errors="replace").splitlines()[0] if (folder / "report.txt").exists() else p.stderr[-300:])
+        rows = list(csv.DictReader((folder / "routines.tsv").open(), delimiter="\t"))
+        for r in rows:
+            have = together.setdefault((r["module"], r["address"], r["name"]), collections.Counter())
+            for k in ("calls", "checks", "differences", "waits"):
+                have[k] += int(r[k])
+        print(f"  {sum(int(r['calls']) for r in rows)} calls, {sum(int(r['checks']) for r in rows)} compared, "
+              f"{sum(1 for r in rows if int(r['differences']))} routines differ")
+        if "differs" in p.stderr:
+            bad += 1
+            print("\n".join(p.stderr.splitlines()[:60]))
+    never = [n for (_, _, n), c in together.items() if not c["calls"]]
+    print(f"{len(together) - len(never)} of {len(together)} native routines were called, "
+          f"{sum(1 for c in together.values() if c['checks'])} compared, {sum(1 for c in together.values() if c['differences'])} differ")
+    save(work / "checks/port/check.json", {n: dict(c) for (_, _, n), c in together.items()})
+    return bad
+
+
+LINE = struct.Struct("<QIIII")
+
+
+def turns(path):
+    return list(LINE.iter_unpack(path.read_bytes()))
+
+
+def names_at():
+    return {(level, a): name for (level, a), (name, _, _) in definitions().items()}
+
+
+def images(work, routes, first, step, count):
+    """Copies of the game's memory during a run of the original, for the trials."""
+    binary = build(work, quiet=True)
+    folder = work / "checks/images"
+    folder.mkdir(parents=True, exist_ok=True)
+    for route in routes:
+        sub = work / "checks/port" / route.replace(":", "-")
+        sub.mkdir(parents=True, exist_ok=True)
+        name = route.partition(":")[0]
+        for old in folder.glob(name + "-*.ram"):
+            old.unlink()
+        start(work, binary, route, sub, "port=off", f"images={first}/{step}/{count}:{folder / name}")
+        print(route, len(list(folder.glob(name + "-*.ram"))), "images")
+
+
+def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=2, folder=None):
+    """Start routines on purpose, original and native, in copies of the game's memory (port/trials.cpp)."""
+    binary = build(work, quiet=True)
+    folder = Path(folder) if folder else work / "checks/images"
+    choices(work)
+    if folder != work / "checks/images":
+        (folder / "arguments.txt").write_bytes((work / "checks/images/arguments.txt").read_bytes())
+    if files:
+        only = ",".join(name for name, _, f in definitions().values() if f.rpartition(".")[0] in files.split(","))
+    boot, disc = prepare_psx(work)
+    base = [*psx.player_args(work, binary, boot, disc), "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu"]
+    options = ["services=native", f"try={folder}", f"trials={trials}"]
+    if only:
+        options.append(f"only={only}")
+    if seed is not None:
+        options.append(f"seed={seed}")
+    if loud:
+        options.append("loud=1")
+    results = work / "checks/port"
+    results.mkdir(parents=True, exist_ok=True)
+
+    def one(part):
+        cmd = [*base]
+        for o in [*options, f"part={part}/{jobs}", f"try-report={results / f'trials-{part}.tsv'}"]:
+            cmd += ["--option", o]
+        return subprocess.run(cmd, cwd=results, capture_output=True, text=True, errors="replace")
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        done = list(pool.map(one, range(jobs)))
+    for p in done:
+        print(p.stdout, end="")
+        if p.returncode not in (0, 1):
+            print("the checker stopped:", p.returncode, p.stderr[-800:])
+    rows = []
+    for part in range(jobs):
+        rows += [line.split("\t") for line in (results / f"trials-{part}.tsv").read_text().splitlines()]
+    order = ("main", *LEVELS)
+    size = {(m, a): n for m, a, n, _ in routes_known()}
+    never = [r for r in rows if r[4] == "0"]
+    print(f"{len(rows)} routines tried {sum(int(r[3]) for r in rows)} times, {sum(int(r[4]) for r in rows)} compared; "
+          f"{sum(1 for r in rows if r[5] != '0')} differ, {len(never)} never got through")
+    if never:
+        print("  never:", " ".join(r[2] for r in never[:40]))
+    remember(work, [results / f"trials-{part}.tsv.blocks" for part in range(jobs)])
+    return any(r[5] != "0" for r in rows)
+
+
+def blocks_of(work):
+    boot, _ = prepare_psx(work)
+    gen = in_step(psx.generate(work, boot, wrapped_config(work)))
+    return [line.split("\t") for line in (gen / "blocks.tsv").read_text().splitlines()], gen.name
+
+
+def remember(work, paths):
+    """Adds the blocks that have been compared to the list of all so far."""
+    blocks, name = blocks_of(work)
+    total = work / "checks/port" / f"compared-{name}.bin"
+    have = bytearray(total.read_bytes() if total.exists() else bytes(len(blocks)))
+    for path in paths:
+        for i, b in enumerate(path.read_bytes()[:len(blocks)]):
+            have[i] |= b
+    total.write_bytes(have)
+
+
+def compared(work, listing=False):
+    """How much of what is native has been compared with the original: by block, weighted by length."""
+    blocks, name = blocks_of(work)
+    total = work / "checks/port" / f"compared-{name}.bin"
+    have = total.read_bytes() if total.exists() else bytes(len(blocks))
+    native = definitions()
+    count = collections.defaultdict(lambda: [0, 0])
+    for (module, address, length), seen in zip(blocks, have):
+        key = (module, int(address, 16))
+        if key in native:
+            count[key][0] += int(length) * bool(seen)
+            count[key][1] += int(length)
+    done, size = sum(c[0] for c in count.values()), sum(c[1] for c in count.values())
+    print(f"{done} of {size} instructions of the {len(native)} native routines' originals ran in a comparison: {100 * done / max(size, 1):.1f}%")
+    if listing:
+        for key, (d, n) in sorted(count.items(), key=lambda x: x[1][0] - x[1][1])[:60]:
+            if d < n:
+                print(f"  {native[key][0]:28} {key[0]:8} {key[1]:08x} {d:5} of {n:5}")
+
+
+def compare(work, routes, except_for=None, only=None, quiet=False):
+    """The same input to the original and to the port. The game's memory must agree after every turn."""
+    binary = build(work, quiet=True)
+    good = True
+    for route in routes:
+        folder = work / "checks/port" / route.replace(":", "-")
+        folder.mkdir(parents=True, exist_ok=True)
+        traces = {}
+        for label, options in (("original", ["port=off"]), ("native", ["port=on", *([f"except={except_for}"] if except_for else []),
+                                                                       *([f"only={only}"] if only else [])])):
+            trace = folder / (label + ".turns")
+            sub = folder / label
+            sub.mkdir(exist_ok=True)
+            p = start(work, binary, route, sub, *options, f"trace={trace}", *([f"blocks={folder / 'blocks'}"] if label == "original" else []))
+            traces[label] = turns(trace)
+            if not quiet:
+                first = (sub / "report.txt").read_text(errors="replace").splitlines()[:2] if (sub / "report.txt").exists() else [p.stderr[-300:]]
+                print(f"  {label}: {len(traces[label])} turns; {' '.join(x.strip() for x in first)}")
+        a, b = traces["original"], traces["native"]
+        same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
+        if same is None and abs(len(a) - len(b)) <= 40:
+            print(route, "in step for", min(len(a), len(b)), "turns")
+            if not only and not except_for:
+                remember(work, [folder / "blocks"])
+            continue
+        good = False
+        same = min(len(a), len(b)) if same is None else same
+        print(route, "first differs at turn", same, "of", len(a), len(b))
+        show = lambda t: f"frame {t[1]}, process {t[2]:08x} pid {t[4]:x} in {t[3]:08x}, memory {t[0]:016x}"
+        for i in range(max(0, same - 1), min(len(a), len(b), same + 1)):
+            print("    original", show(a[i])); print("    native  ", show(b[i]))
+        if not quiet and same < min(len(a), len(b)):
+            difference(work, binary, route, folder, same, except_for, only)
+        return same
+    return None if good else -1
+
+
+def difference(work, binary, route, folder, turn, except_for, only):
+    images = []
+    for label, options in (("original", ["port=off"]), ("native", ["port=on", *([f"except={except_for}"] if except_for else []),
+                                                                   *([f"only={only}"] if only else [])])):
+        path = folder / (label + ".ram")
+        path.unlink(missing_ok=True)
+        start(work, binary, route, folder / label, *options, f"dump={turn}:{path}")
+        images.append(path.read_bytes())
+    shown = 0
+    for a in range(0x10000, 0x1F8000, 4):
+        x, y = images[0][a:a + 4], images[1][a:a + 4]
+        if x == y:
+            continue
+        p = a - 0xF9428
+        if 0 <= p < 60 * 0x420 and 4 <= p % 0x420 < 0x338 or 0x12E660 <= a < 0x12E6A0:
+            continue
+        where = f" (process {p // 0x420} + {p % 0x420:x})" if 0 <= p < 60 * 0x420 else ""
+        print(f"      8{a:07x}: original {struct.unpack('<I', x)[0]:08x}, native {struct.unpack('<I', y)[0]:08x}{where}")
+        shown += 1
+        if shown == 30:
+            break
+
+
+def find(work, route):
+    """Halve the set of native routines until one is left that makes the difference."""
+    names = [name for (name, _, _) in definitions().values()]
+    whole = compare(work, [route], quiet=True)
+    if whole is None:
+        return
+    kernel = {n for n, _, f in definitions().values() if f == "process.cpp"}
+    suspects = [n for n in names if n not in kernel]
+    while len(suspects) > 1:
+        half = suspects[:len(suspects) // 2]
+        result = compare(work, [route], only=",".join([*kernel, *half]), quiet=True)
+        suspects = half if result is not None and result <= whole else suspects[len(suspects) // 2:]
+        print(len(suspects), "left")
+    print("suspect:", suspects)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--work", type=Path, default=os.getenv("OPENMKZERO_WORK", Path.home() / "OpenMKZero-work"))
+    c = p.add_subparsers(dest="command", required=True)
+    c.add_parser("table")
+    c.add_parser("map")
+    c.add_parser("coverage").add_argument("--list", action="store_true")
+    c.add_parser("build")
+    q = c.add_parser("images")
+    q.add_argument("routes", nargs="+")
+    q.add_argument("--first", type=int, default=1000)
+    q.add_argument("--step", type=int, default=800)
+    q.add_argument("--count", type=int, default=12)
+    q = c.add_parser("try")
+    q.add_argument("files", nargs="?", help="port/ files without .cpp, comma separated")
+    q.add_argument("--only")
+    q.add_argument("--trials", type=int, default=20)
+    q.add_argument("--seed", type=int)
+    q.add_argument("--loud", action="store_true")
+    q.add_argument("--folder")
+    c.add_parser("compared").add_argument("--list", action="store_true")
+    for name in ("check", "compare", "find"):
+        q = c.add_parser(name)
+        q.add_argument("routes", nargs="+")
+        q.add_argument("--only")
+        q.add_argument("--except", dest="without")
+    a = p.parse_args()
+    if a.command == "coverage":
+        coverage(a.list)
+        return 0
+    work = workspace(a.work)
+    if a.command == "table":
+        table(work)
+    elif a.command == "map":
+        map_functions(work)
+    elif a.command == "build":
+        build(work)
+    elif a.command == "images":
+        images(work, a.routes, a.first, a.step, a.count)
+    elif a.command == "try":
+        return try_out(work, a.only, a.trials, a.seed, a.files, a.loud, folder=a.folder)
+    elif a.command == "compared":
+        compared(work, a.list)
+    elif a.command == "check":
+        return check(work, a.routes, a.only)
+    elif a.command == "compare":
+        return compare(work, a.routes, a.without, a.only) is not None
+    elif a.command == "find":
+        find(work, a.routes[0])
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError) as exc:
+        sys.exit(f"port: {exc}")

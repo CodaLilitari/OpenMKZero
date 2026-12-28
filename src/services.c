@@ -13,6 +13,7 @@
  * their addresses and nothing of their code. */
 #include <string.h>
 #include "cdda.h"
+#include "hooks.h"
 #include "runtime.h"
 
 enum {
@@ -105,6 +106,7 @@ static const struct { uint32_t entry; unsigned family; service native; } service
 };
 
 static unsigned native_families;
+static int still_clock;
 
 int mkz_services_native(void) { return native_families == ALL; }
 
@@ -132,8 +134,23 @@ void mkz_services_setup(void) {
     const char *mode = psx_game_option("services"), *pad = psx_game_option("pad");
     native_families = mode ? parse(mode) : 0;
     if (native_families == ~0u) { psx_game_option_reject("services"); native_families = 0; }
+    /* The game notes how long drawing and each process take. Two versions of it never take the same time,
+     * so a comparison of their memory stops this clock. Only those notes and the random seed use it. */
+    const char *clock = psx_game_option("clock");
+    if (clock && !(still_clock = !strcmp(clock, "still"))) psx_game_option_reject("clock");
+    psx_quiet_allowed |= still_clock;
     if (pad && !strcmp(pad, "native")) native_families |= PAD;
     else if (pad && strcmp(pad, "reference")) psx_game_option_reject("pad");
+}
+
+/* Asking for the time, the last frame drawn or a voice's state changes nothing, and setting the same
+ * thing twice is as good as once. Everything else a comparison of two versions must not do twice. */
+static int repeatable(const psx_cpu *c, uint32_t entry, unsigned family) {
+    if (entry == 0x800945e4u) return (int32_t)c->r[4] < 0 || c->r[4] == 1;
+    if (entry == 0x8009fe30u) return 1;
+    if (family == SPU) return entry != 0x80092e30u;
+    if (family == GPU) return entry != 0x8009c238u && entry != 0x8009ccf8u;
+    return 0;
 }
 
 /* Every service entry point goes through here (config/psx-us.json, "wrappers"). */
@@ -145,6 +162,9 @@ void mkz_service(psx_cpu *c, psx_func reference, uint32_t entry) {
     }
     if (low == sizeof services / sizeof *services || services[low].entry != entry)
         psx_stop(PSX_STOP_ERROR, entry, "no service is listed for this entry point");
+    if (mkz_on_service && mkz_on_service(c, entry)) return;
+    if (mkz_on_wait && !repeatable(c, entry, services[low].family)) mkz_on_wait(entry);
+    if (still_clock && entry == 0x8009fe30u) { c->r[2] = 0x1234; return; }
     if (native_families & services[low].family) services[low].native(c, entry);
     else reference(c);
 }

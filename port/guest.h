@@ -1,0 +1,128 @@
+// OpenMKZero port: how native code sees the game's memory.
+//
+// The game's data stays laid out as the disc has it, in 2 MB of RAM with 32-bit addresses, because the
+// levels, characters and scripts on the disc are full of such addresses. `ptr<T>` is one of them. It
+// converts to and from an ordinary pointer, so the code that uses it reads like any other C.
+//
+// The port is C++17 used as C: no exceptions, no RTTI, no standard library beyond the C headers.
+#pragma once
+#include <stddef.h>
+#include <stdint.h>
+#include <string.h>
+#include "runtime.h"
+
+typedef int8_t s8;   typedef uint8_t u8;
+typedef int16_t s16; typedef uint16_t u16;
+typedef int32_t s32; typedef uint32_t u32;
+typedef int64_t s64; typedef uint64_t u64;
+typedef u32 addr;            // an address the port only passes on: mostly one of the game's functions
+
+extern psx_cpu *cpu;         // the registers, for the routines that are not native yet
+
+[[noreturn]] void port_stop(u32 where, const char *what, ...);
+
+inline u8 *host_of(u32 at) {
+    u32 physical = at & 0x1FFFFFFFu;
+    if (physical >= 0x00800000u) port_stop(at, "%08x is not an address in RAM", at);
+    return psx_ram + (physical & 0x1FFFFFu);
+}
+inline u32 guest_of(const void *p) {
+    if (!p) return 0;
+    size_t offset = (size_t)((const u8 *)p - psx_ram);
+    if (offset >= 0x200000u) port_stop(0, "a pointer to the host's memory was about to go into the game's");
+    return 0x80000000u + (u32)offset;
+}
+
+template <class T> struct ptr {
+    u32 at;
+    operator T *() const { return at ? (T *)host_of(at) : nullptr; }
+    T *operator->() const { return (T *)host_of(at); }
+    ptr &operator=(T *p) { at = guest_of(p); return *this; }
+};
+
+template <class T> inline T *at_address(u32 a) { return a ? (T *)host_of(a) : nullptr; }
+
+// Named variables and tables at the addresses where the game keeps them.
+#define GLOBAL(type, name, address) \
+    [[maybe_unused]] static type &name = *(type *)(psx_ram + ((address) & 0x1FFFFF))
+#define TABLE(type, name, address, count) \
+    [[maybe_unused]] static type (&name)[count] = *(type (*)[count])(psx_ram + ((address) & 0x1FFFFF))
+
+// ---- calls between native routines and the rest --------------------------------------------------
+template <size_t... I> struct indices {};
+template <size_t N, size_t... I> struct count_up : count_up<N - 1, N - 1, I...> {};
+template <size_t... I> struct count_up<0, I...> { typedef indices<I...> type; };
+
+template <class T> struct reg {                                  // one register: integers
+    static T from(u32 v) { return (T)v; }
+    static u32 to(T v) { return (u32)(s32)v; }
+};
+template <class T> struct reg<T *> {                             // and pointers
+    static T *from(u32 v) { return at_address<T>(v); }
+    static u32 to(T *v) { return guest_of(v); }
+};
+template <class T> struct reg<ptr<T>> {
+    static ptr<T> from(u32 v) { return {v}; }
+    static u32 to(ptr<T> v) { return v.at; }
+};
+
+inline u32 argument(psx_cpu *c, unsigned n) {                    // a0 to a3, then the stack
+    if (n < 4) return c->r[4 + n];
+    u32 v; memcpy(&v, host_of(c->r[29] + 4 * n), 4); return v;
+}
+
+enum { RESULT_NONE, RESULT_BYTE, RESULT_HALF, RESULT_WORD };
+template <class R> struct result { enum { kind = sizeof(R) == 1 ? RESULT_BYTE : sizeof(R) == 2 ? RESULT_HALF : RESULT_WORD }; };
+template <> struct result<void> { enum { kind = RESULT_NONE }; };
+
+// What an argument is, for whoever has to make one up (trials.cpp).
+enum : u8 { ARG_DATA, ARG_NUMBER, ARG_PROC, ARG_OBJ };
+struct proc;
+struct obj;
+template <class T> struct argument_kind { enum { value = ARG_NUMBER }; };
+template <class T> struct argument_kind<T *> { enum { value = ARG_DATA }; };
+template <class T> struct argument_kind<ptr<T>> : argument_kind<T *> {};
+template <> struct argument_kind<proc *> { enum { value = ARG_PROC }; };
+template <> struct argument_kind<obj *> { enum { value = ARG_OBJ }; };
+
+// bridge<F>::call is F as the runtime calls it, with arguments and answer in the registers.
+template <class S, S F> struct bridge;
+template <class R, class... A, R (*F)(A...)> struct bridge<R (*)(A...), F> {
+    enum { kind = result<R>::kind, count = sizeof...(A) };
+    static constexpr u8 kinds[sizeof...(A) + 1] = {(u8)argument_kind<A>::value..., 0};
+    template <size_t... I> static R go(psx_cpu *c, indices<I...>) {
+        (void)c;
+        return F(reg<A>::from(argument(c, (unsigned)I))...);
+    }
+    static void call(psx_cpu *c) {
+        typename count_up<sizeof...(A)>::type order;
+        if constexpr (kind == RESULT_NONE) go(c, order);
+        else c->r[2] = reg<R>::to(go(c, order));
+    }
+};
+
+// guest<R>(address, ...) calls a routine by its address: one that is not native yet, or a pointer in the
+// game's data. The registry sends it to native code where there is some.
+template <class T> inline u32 pass(T v) { return reg<T>::to(v); }
+inline u32 pass(decltype(nullptr)) { return 0; }
+void call_address(u32 address, const u32 *arguments, unsigned count);
+
+template <class R = void, class... A> inline R guest(u32 address, A... a) {
+    const u32 v[sizeof...(A) + 1] = {pass(a)..., 0};
+    call_address(address, v, sizeof...(A));
+    if constexpr (result<R>::kind != RESULT_NONE) return reg<R>::from(cpu->r[2]);
+}
+
+// A routine that is not native yet. r800389b8(1) calls it.
+struct todo {
+    u32 at;
+    template <class... A> u32 operator()(A... a) const { return guest<u32>(at, a...); }
+};
+
+// at<&f> is the address the game knows a routine by. functions.h has one for each.
+constexpr u32 known_address(const todo *t) { return t->at; }
+template <class F> constexpr u32 known_address(F) { return 0; }
+template <auto F> inline constexpr u32 at = known_address(F);
+template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no address: is it marked PORT?"); return A; }
+#define AT(routine) (checked<at<&routine>>())
+#define PORT(...)            /* PORT(address) or PORT(level, address): tools/port.py reads these */

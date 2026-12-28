@@ -1,0 +1,467 @@
+// OpenMKZero port: trying routines out, one at a time, beside the originals.
+//
+// A run of the game reaches only what its player happens to do. Here every native routine is started on
+// purpose: in a copy of the game's memory taken during play, with arguments the game's own code passes
+// and with some of what it looks at changed, first the original and then the native one. Both must leave
+// the same memory, give the same answer, ask the same of the picture and sound libraries and stop at
+// the same place.
+//
+//     --option try=FOLDER        the memory images (*.ram) to use, and arguments.txt for the choices
+//     --option trials=N          per routine and image
+//     --option seed=N            the first trial's number, to repeat one
+//     --option part=I/N          every Nth routine
+//     --option loud=1            say more about each difference
+//
+// Nobody else is running in a trial. A sleep returns at once, after the objects at hand have moved a
+// little, and the trial ends at the last sleep it is allowed.
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdlib.h>
+#include "trials.h"
+#include "mkz.h"
+extern "C" {
+#include "hooks.h"
+#include "devices.h"
+}
+
+void host_catch(void (*fault)(int));                   // trials_host.cpp
+void host_alarm(unsigned seconds);
+bool host_was_alarm(int number);
+void host_die(int number);
+unsigned host_files(const char *folder, const char *ending, char **names, unsigned room);
+
+bool trying;
+
+// ---- chance: the same number gives the same trial ---------------------------------------------------
+static u64 dice;
+static u32 roll(u32 sides) {
+    dice += 0x9E3779B97F4A7C15ull;
+    u64 z = (dice ^ (dice >> 30)) * 0xBF58476D1CE4E5B9ull;
+    z = (z ^ (z >> 27)) * 0x94D049BB133111EBull;
+    return (u32)((z ^ (z >> 31)) >> 33) % sides;
+}
+
+// ---- what a routine is given ------------------------------------------------------------------------
+struct look { u32 at; u8 size; };
+struct choices {
+    u32 module, address;
+    struct { u32 which, value; } *arguments; u32 argument_count;
+    look *globals; u32 global_count;
+    look *fields; u32 field_count;
+    u32 *constants; u32 constant_count;
+};
+static choices *known;
+static u32 known_count;
+
+template <class T> static void add(T *&list, u32 &count, T item) {
+    if (!(count & (count - 1))) list = (T *)realloc((void *)list, (count ? 2 * count : 1) * sizeof *list);
+    list[count++] = item;
+}
+
+static void read_choices(const char *path) {
+    FILE *f = fopen(path, "r");
+    char kind;
+    u32 a, b;
+    while (f && fscanf(f, " %c %x %x", &kind, &a, &b) == 3) {
+        if (kind == 'R') { choices c = {}; c.module = a; c.address = b; add(known, known_count, c); continue; }
+        choices &c = known[known_count - 1];
+        if (kind == 'A') add(c.arguments, c.argument_count, {a, b});
+        if (kind == 'G') add(c.globals, c.global_count, {a, (u8)b});
+        if (kind == 'F') add(c.fields, c.field_count, {a, (u8)b});
+        if (kind == 'C') add(c.constants, c.constant_count, a);
+    }
+    if (f) fclose(f);
+}
+
+static const choices *choices_of(const routine &r) {
+    static const choices none = {};
+    for (u32 i = 0; i < known_count; i++)
+        if (known[i].module == r.module && known[i].address == r.address) return &known[i];
+    return &none;
+}
+
+static u32 some_process(void) {
+    proc *found[60];
+    u32 n = 0;
+    for (proc *p = first_process; p && n < 60; p = p->next) found[n++] = p;
+    u32 which = roll(10);
+    if (which < 3 && hero) return guest_of(hero);
+    if (which < 7)
+        for (u32 i = 0, from = roll(n + 1); i < n; i++) {
+            proc *p = found[(from + i) % n];
+            if (p->pid == 2 || p->pid == 3) return guest_of(p);
+        }
+    return n ? guest_of(found[roll(n)]) : 0;
+}
+
+static bool in_ram(u32 a, u32 size = 4) { return a >= 0x80010000u && a + size <= 0x80200000u; }
+
+static u32 some_object(void) {
+    if (roll(3) == 0) return guest_of(hero_obj);
+    for (int i = 0; i < 8; i++) {
+        proc *p = at_address<proc>(some_process());
+        if (p && in_ram(p->me.at)) return p->me.at;
+    }
+    return guest_of(hero_obj);
+}
+
+static u32 some_number(const choices &c) {
+    static const u32 usual[] = {0, 1, 2, 3, 4, 5, 8, 10, 16, 32, 64, 100, 128, 256, 0x7fff, 0x8000, 0xffffffff, 0x4000, 0xffff};
+    u32 which = roll(10);
+    if (which < 5 && c.constant_count) return c.constants[roll(c.constant_count)] + (which == 0 ? roll(3) - 1 : 0);
+    if (which < 8) return usual[roll(sizeof usual / sizeof *usual)];
+    return which == 8 ? roll(64) : 0u - roll(0x10000);
+}
+
+enum { SPARE = 0x801fc000, STACK = 0x801fbf00 };              // memory the game never uses, for both
+static u32 some_argument(const choices &c, u8 kind, unsigned n) {
+    if (kind == ARG_PROC) return some_process();
+    if (kind == ARG_OBJ) return some_object();
+    u32 fits = 0;
+    for (u32 i = 0; i < c.argument_count; i++) fits += c.arguments[i].which == n;
+    if (fits && roll(8)) {
+        u32 pick = roll(fits);
+        for (u32 i = 0; i < c.argument_count; i++)
+            if (c.arguments[i].which == n && !pick--) return c.arguments[i].value;
+    }
+    if (kind == ARG_DATA) return SPARE + 0x100 * n;
+    return some_number(c);
+}
+
+// ---- one trial --------------------------------------------------------------------------------------
+enum { PAGE = 4096, PAGES = 0x200000 / PAGE, ARGUMENTS = 10, CHANGES = 24, NOTES = 400 };
+static u8 base[0x200000], after[0x200000], changed[PAGES], scratch_page[0x400];
+
+static struct trial {
+    const routine *r;
+    psx_func original;
+    u64 seed;
+    u32 process, arguments[ARGUMENTS], argument_count, sleeps_allowed;
+    struct { u32 at, value; u8 size; } changes[CHANGES];
+    u32 change_count;
+} now;
+
+static struct run {
+    ending how;
+    u32 detail, answer, sleeps, note_count;
+    u64 notes[NOTES];
+    char text[200];
+} runs[2], *running;
+
+static jmp_buf out;
+
+[[noreturn]] void trial_over(ending how, u32 detail) {
+    running->how = how;
+    running->detail = detail;
+    trying = false;
+    longjmp(out, 1);
+}
+
+static void note(u64 what) {
+    if (running->note_count < NOTES) running->notes[running->note_count++] = what;
+}
+
+static void put(u32 at, u32 value, u8 size) { memcpy(host_of(at), &value, size); }
+
+static void move(obj *o) {
+    o->x += o->vx >> 6;
+    o->y += o->vy >> 6;
+    o->z += o->vz >> 6;
+}
+
+void trial_sleep(s16 frames) {
+    note(0x51EE9000000ull | (u16)frames);
+    self->sleep = frames;
+    if (++running->sleeps > now.sleeps_allowed) trial_over(SLEPT, running->sleeps);
+    u64 kept = dice;
+    dice = now.seed * 977 + running->sleeps;
+    if (in_ram(self->me.at)) move(self->me);
+    if (hero_obj && self->me != hero_obj) move(hero_obj);
+    if (roll(4) == 0 && hero && in_ram(hero->buttons.at)) *hero->buttons ^= 1u << roll(16);
+    dice = kept;
+}
+
+// The stop of a whole run ends a trial instead. The linker sends every call here (tools/port.py).
+extern "C" {
+PSX_NORETURN void __real_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);
+PSX_NORETURN void __wrap_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
+    char text[600];
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
+    if (trying) {
+        snprintf(running->text, sizeof running->text, "%s", text);
+        trial_over(STOPPED, pc);
+    }
+    __real_psx_stop(kind, pc, "%s", text);
+}
+}
+
+static void fault(int number) {
+    if (!trying) { host_die(number); return; }
+    trial_over(host_was_alarm(number) ? HUNG : CRASHED, (u32)number);
+}
+
+// ---- the libraries: noted, not carried out ------------------------------------------------------------
+static u64 content(u32 at, u32 bytes) {
+    u64 h = bytes;
+    if (!in_ram(at & 0x9fffffffu, bytes)) return at;
+    for (u32 i = 0; i < bytes; i++) h = (h ^ host_of(at)[i]) * 0x100000001B3ull;
+    return h;
+}
+
+static int service(psx_cpu *c, uint32_t entry) {
+    // Each letter is an argument: a value, or a pointer to so many bytes (r 8, s 64, d 92, e 20, k 40).
+    static const struct { u32 entry; const char *arguments; u32 answer; } plain[] = {
+        {0x800921cc, "v", 0}, {0x800930d4, "e", 0}, {0x80093a9c, "e", 0}, {0x80093cb0, "vv", 0x800},
+        {0x80093d10, "v", 0}, {0x80093d68, "v", 1}, {0x8009c65c, "v", 0}, {0x8009c6f8, "v", 0},
+        {0x8009c88c, "rvvv", 0}, {0x8009c9bc, "rv", 0}, {0x8009ca20, "rv", 0}, {0x8009ccf8, "v", 0},
+        {0x8009cd6c, "d", 0}, {0x8009cfc4, "e", 0}, {0x8009fe30, "v", 0x1234}, {0x800a8258, "s", 0},
+        {0x800a8280, "vv", 0}, {0x800a84ac, "vv", 0}, {0x800a86a8, "s", 0}, {0x800a9924, "k", 0},
+    };
+    if (!trying) return 0;
+    if (entry == 0x8009cc00) return 0;                          // ClearOTagR only writes to memory
+    if (entry == 0x800945e4 && ((s32)c->r[4] < 0 || c->r[4] == 1)) { c->r[2] = 0x4321; return 1; }
+    if (entry == 0x800a90dc) { memset(host_of(c->r[4]), 0, 24); return 1; }
+    for (const auto &p : plain) {
+        if (p.entry != entry) continue;
+        u64 h = entry;
+        for (unsigned i = 0; p.arguments[i]; i++) {
+            u32 v = argument(c, i);
+            char k = p.arguments[i];
+            u64 w = k == 'v' ? v : content(v, k == 'r' ? 8 : k == 's' ? 64 : k == 'd' ? 92 : k == 'e' ? 20 : 40);
+            h = (h ^ w) * 0x9E3779B97F4A7C15ull;
+            h ^= h >> 32;
+        }
+        note(h);
+        c->r[2] = p.answer;
+        return 1;
+    }
+    trial_over(WAITED, entry);
+}
+
+static void waits(uint32_t entry) { if (trying) trial_over(WAITED, entry); }
+
+// ---- running both ------------------------------------------------------------------------------------
+static void begin(void) {
+    memcpy(psx_ram + (SPARE & 0x1fffff), scratch_page, sizeof scratch_page);
+    for (u32 i = 0; i < now.change_count; i++) put(now.changes[i].at, now.changes[i].value, now.changes[i].size);
+    static psx_cpu fresh;
+    fresh.r[28] = 0x800d75ac;
+    fresh.r[29] = STACK - 0x40;
+    fresh.r[31] = 0x80000080;
+    fresh.cop0[COP0_SR] = 0x40000401;
+    *cpu = fresh;
+    self = at_address<proc>(now.process);
+    for (u32 i = 0; i < now.argument_count; i++) {
+        if (i < 4) cpu->r[4 + i] = now.arguments[i];
+        else put(cpu->r[29] + 4 * i, now.arguments[i], 4);
+    }
+    psx_next_event = ~(u64)0;
+    mkz_spins = 100000000u - 2000000u;
+}
+
+static bool one(bool native) {
+    running = &runs[native];
+    running->sleeps = running->note_count = 0;
+    running->text[0] = 0;
+    begin();
+    if (!_setjmp(out)) {
+        host_alarm(4);
+        trying = true;
+        port_side(native);
+        if (native) now.r->call(cpu);
+        else now.original(cpu);
+        trying = false;
+        running->how = RETURNED;
+        running->detail = 0;
+    }
+    host_alarm(0);
+    running->answer = cpu->r[2];
+    return running->how < STOPPED;
+}
+
+static void put_base_back(void) {
+    for (unsigned p = 0; p < PAGES; p++)
+        if (memcmp(psx_ram + p * PAGE, base + p * PAGE, PAGE)) memcpy(psx_ram + p * PAGE, base + p * PAGE, PAGE);
+}
+
+static const char *const endings[] = {"returned", "still slept", "left", "went on", "waited", "stopped", "crashed", "hung"};
+
+static bool agrees(bool loud) {
+    const run &a = runs[0], &b = runs[1];
+    bool good = true;
+    unsigned shown = 0;
+    auto say = [&](const char *format, auto... values) {
+        if (good) {
+            printf("%s (%08x) trial %llu in process %08x with", now.r->name, now.r->address, (unsigned long long)now.seed, now.process);
+            for (u32 i = 0; i < now.argument_count; i++) printf(" %08x", now.arguments[i]);
+            printf("\n");
+        }
+        good = false;
+        if (shown++ < (loud ? 40u : 6u)) { printf("    "); printf(format, values...); printf("\n"); }
+    };
+    if (a.how != b.how || a.detail != b.detail) {
+        say("the original %s (%08x) after %u sleeps, the native one %s (%08x) after %u", endings[a.how], a.detail, a.sleeps,
+            endings[b.how], b.detail, b.sleeps);
+        if (b.text[0]) say("it says: %s", b.text);
+    }
+    u32 mask = now.r->result == RESULT_BYTE ? 0xff : now.r->result == RESULT_HALF ? 0xffff : 0xffffffff;
+    if (a.how == RETURNED && b.how == RETURNED && now.r->result != RESULT_NONE && ((a.answer ^ b.answer) & mask))
+        say("answer: the original %08x, native %08x", a.answer & mask, b.answer & mask);
+    for (u32 i = 0; i < (a.note_count > b.note_count ? a.note_count : b.note_count); i++)
+        if (i >= a.note_count || i >= b.note_count || a.notes[i] != b.notes[i]) {
+            say("sleep or library call %u of %u and %u differs: %llx %llx", i, a.note_count, b.note_count,
+                (unsigned long long)(i < a.note_count ? a.notes[i] : 0), (unsigned long long)(i < b.note_count ? b.notes[i] : 0));
+            break;
+        }
+    if (b.how >= STOPPED) return good;
+    for (unsigned p = 0; p < PAGES; p++) {
+        const u8 *want = changed[p] ? after + p * PAGE : base + p * PAGE, *got = psx_ram + p * PAGE;
+        if (!memcmp(want, got, PAGE)) continue;
+        for (unsigned o = 0; o < PAGE; o += 4) {
+            u32 at = 0x80000000u + p * PAGE + o, x, y, w;
+            if (at >= STACK - 0x2000 && at < STACK) continue;
+            memcpy(&x, want + o, 4); memcpy(&y, got + o, 4); memcpy(&w, base + p * PAGE + o, 4);
+            if (x == y) continue;
+            char where[60] = "";
+            if (at - 0x800f9428u < 60 * 0x420) {
+                u32 n = (at - 0x800f9428u) / 0x420;
+                snprintf(where, sizeof where, " = process %u + %x%s", n, (at - 0x800f9428u) % 0x420, 0x800f9428u + n * 0x420 == now.process ? " (self)" : "");
+            }
+            for (proc *q = first_process; q && !where[0]; q = q->next)
+                if (at - q->me.at < sizeof(obj)) snprintf(where, sizeof where, " = object of pid %x + %x", q->pid, at - q->me.at);
+            say("%08x: was %08x, the original leaves %08x, native %08x%s", at, w, x, y, where);
+        }
+    }
+    return good;
+}
+
+static void choose(const routine &r, const choices &c, u64 seed) {
+    dice = seed * 0x2545F4914F6CDD1Dull + r.address;
+    now.r = &r;
+    now.seed = seed;
+    now.process = some_process();
+    now.argument_count = r.argument_count < ARGUMENTS ? r.argument_count : ARGUMENTS;
+    for (u32 i = 0; i < now.argument_count; i++) now.arguments[i] = some_argument(c, r.arguments[i], i);
+    now.sleeps_allowed = roll(4) == 0 ? 0 : 1 + roll(40);
+    now.change_count = 0;
+    auto change = [&](u32 at, u32 value, u8 size) {
+        u32 old = 0;
+        if (now.change_count == CHANGES || !in_ram(at, size)) return;
+        memcpy(&old, host_of(at), size);
+        if (size == 4 && in_ram(old)) return;                   // a pointer stays what it is
+        now.changes[now.change_count++] = {at, value, size};
+    };
+    for (u32 n = c.global_count ? roll(5) : 0; n; n--) {
+        const look &g = c.globals[roll(c.global_count)];
+        change(g.at, some_number(c), g.size);
+    }
+    for (u32 n = c.field_count ? roll(6) : 0; n; n--) {
+        const look &f = c.fields[roll(c.field_count)];
+        u32 owner = 0;
+        if (f.at >= 0x338 && f.at < 0x420) {
+            owner = roll(3) ? now.process : guest_of(hero);
+            for (u32 i = 0; i < now.argument_count; i++) if (r.arguments[i] == ARG_PROC && roll(2)) owner = now.arguments[i];
+        } else if (f.at < 0x118) {
+            proc *p = at_address<proc>(now.process);
+            owner = p && in_ram(p->me.at) && roll(3) ? p->me.at : guest_of(hero_obj);
+            for (u32 i = 0; i < now.argument_count; i++) if (r.arguments[i] == ARG_OBJ && roll(2)) owner = now.arguments[i];
+        }
+        if (owner) change(owner + f.at, some_number(c), f.size);
+    }
+    // How far the two are apart decides most of what a fighter does.
+    if (hero && roll(3) == 0) {
+        proc *p = at_address<proc>(now.process);
+        if (p && p != hero && in_ram(p->me.at)) change(p->me.at + 0x2c, hero_obj->x + ((s32)roll(0x200) - 0x100) * 256, 4);
+    }
+}
+
+// ---- all of them -------------------------------------------------------------------------------------
+static struct tally { u32 trials, compared, differences, ends[8]; } *tallies;
+static u8 *verified;
+
+static bool belongs_to_kernel(u32 a) {
+    return a == 0x800387a8 || a == 0x800389b8 || a == 0x800386f8 || a == 0x800382b0 || a == 0x80038190 || a == 0x800383ec;
+}
+
+static int level_in(void) {
+    static const char *const names[MODULES] = {"", "bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind"};
+    const psx_overlay *o = psx_overlay_loaded(0x80130ff8);
+    for (int i = 1; o && i < MODULES; i++) if (!strcmp(o->name, names[i])) return i;
+    return -1;
+}
+
+void run_trials(const char *folder) {
+    const char *option = psx_game_option("trials"), *seed = psx_game_option("seed"), *part = psx_game_option("part"),
+               *loud = psx_game_option("loud"), *result = psx_game_option("try-report");
+    u32 per_image = option ? (u32)atoi(option) : 20, mine = 0, parts = 1;
+    u64 first = seed ? strtoull(seed, nullptr, 0) : 0;
+    if (part) sscanf(part, "%u/%u", &mine, &parts);
+    setvbuf(stdout, nullptr, _IOLBF, 0);
+    host_catch(fault);
+    mkz_on_wait = waits;
+    mkz_on_service = service;
+    tallies = (tally *)calloc(routine_count, sizeof *tallies);
+    verified = (u8 *)calloc(1, sizeof mkz_blocks);
+
+    char path[1000];
+    snprintf(path, sizeof path, "%s/arguments.txt", folder);
+    read_choices(path);
+    char *images[400];
+    u32 image_count = host_files(folder, ".ram", images, 400);
+    u32 wrong = 0;
+    for (u32 image = 0; image < image_count; image++) {
+        snprintf(path, sizeof path, "%s/%s", folder, images[image]);
+        FILE *f = fopen(path, "rb");
+        if (!f || fread(psx_ram, 1, sizeof base, f) != sizeof base) { printf("cannot read %s\n", path); exit(2); }
+        fclose(f);
+        int level = level_in();
+        memcpy(base, psx_ram, sizeof base);
+        for (unsigned i = 0; i < sizeof scratch_page; i++) scratch_page[i] = (u8)(i * 37 + (i >> 5));
+        for (unsigned n = 0; n < routine_count; n++) {
+            const routine &r = routines[n];
+            if (!port_uses(n) || n % parts != mine || belongs_to_kernel(r.address)) continue;
+            if (r.module != MAIN && r.module != level) continue;
+            const choices &c = *choices_of(r);
+            now.original = port_original(r);
+            if (!now.original) { printf("%s (%08x): no original\n", r.name, r.address); continue; }
+            tally &t = tallies[n];
+            for (u32 k = 0; k < per_image && t.differences < 3; k++) {
+                choose(r, c, seed && per_image == 1 ? first : (first + k) * image_count + image);
+                memset(mkz_blocks, 0, sizeof mkz_blocks);
+                t.trials++;
+                bool good = one(false);
+                t.ends[runs[0].how]++;
+                for (unsigned p = 0; p < PAGES; p++)
+                    if ((changed[p] = memcmp(psx_ram + p * PAGE, base + p * PAGE, PAGE) != 0)) {
+                        memcpy(after + p * PAGE, psx_ram + p * PAGE, PAGE);
+                        memcpy(psx_ram + p * PAGE, base + p * PAGE, PAGE);
+                    }
+                if (!good) continue;
+                static u8 touched[sizeof mkz_blocks];
+                memcpy(touched, mkz_blocks, sizeof touched);
+                one(true);
+                t.compared++;
+                if (agrees(loud != nullptr)) for (unsigned i = 0; i < sizeof touched; i++) verified[i] |= touched[i];
+                else { t.differences++; wrong++; printf("    image %s\n", images[image]); }
+                put_base_back();
+            }
+        }
+    }
+    if (result) {
+        FILE *f = fopen(result, "w");
+        for (unsigned n = 0; f && n < routine_count; n++)
+            if (tallies[n].trials) {
+                const tally &t = tallies[n];
+                fprintf(f, "%u\t%08x\t%s\t%u\t%u\t%u", routines[n].module, routines[n].address, routines[n].name, t.trials, t.compared, t.differences);
+                for (u32 e : t.ends) fprintf(f, "\t%u", e);
+                fprintf(f, "\n");
+            }
+        if (f) fclose(f);
+        snprintf(path, sizeof path, "%s.blocks", result);
+        if ((f = fopen(path, "wb"))) { fwrite(verified, 1, sizeof mkz_blocks, f); fclose(f); }
+    }
+    exit(wrong ? 1 : 0);
+}

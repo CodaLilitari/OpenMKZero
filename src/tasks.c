@@ -4,6 +4,7 @@
  * No game instructions or SDK routines are reproduced here. */
 #include <string.h>
 #include "runtime.h"
+#include "hooks.h"
 
 enum { MAX_TASKS = 256 };
 #define SCHEDULER 0x8012e668u
@@ -22,6 +23,16 @@ typedef struct {
 static task tasks[MAX_TASKS];
 static task *running;
 void mkz_services_setup(void);
+void (*mkz_on_init)(psx_cpu *c);
+void (*mkz_on_turn)(uint32_t process);
+void (*mkz_on_wait)(uint32_t entry);
+int (*mkz_on_service)(psx_cpu *c, uint32_t entry);
+uint8_t mkz_blocks[MKZ_BLOCKS];
+
+uint32_t mkz_spins;
+void mkz_spinning(uint32_t pc) {
+    psx_stop(PSX_STOP_SPIN, pc, "a loop here seems to wait: list it in tools/port.py");
+}
 
 static void drop(task *t) {
     psx_fiber_destroy(t->stack);
@@ -29,10 +40,10 @@ static void drop(task *t) {
 }
 
 void psx_game_init(psx_cpu *cpu) {
-    (void)cpu;
     for (unsigned i = 0; i < MAX_TASKS; ++i) drop(&tasks[i]);
     running = NULL;
     mkz_services_setup();
+    if (mkz_on_init) mkz_on_init(cpu);
 }
 
 static void enter_task(void *arg) {
@@ -78,6 +89,7 @@ static void dispatch(psx_cpu *c, uint32_t next) {
         drop(t);
     }
     if (!t->continuation) drop(t);
+    if (mkz_on_turn) mkz_on_turn(next - 8);      /* the context is at +8 of the process */
 }
 
 void mkz_transfer(psx_cpu *c, psx_func reference, uint32_t entry) {
