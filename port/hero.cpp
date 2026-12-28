@@ -75,7 +75,7 @@ static void die(obj *o) {
         play_voice(10, 0, my_side(), self->me->chr);
     }
     self->action = 0x502;
-    if (self == hero) r80048084();
+    if (self == hero) lose_life();
     for (;;) sleep(1);
 }
 

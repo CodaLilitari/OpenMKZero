@@ -90,3 +90,63 @@ PORT(8002a444) void put_small_picture_here(s32 picture, s32 palette) { last_lett
 
 // ---- palettes that several objects use: nobody uses one any more ----------------------------------------------------------------
 PORT(80028c2c) void forget_shared_palettes(void) { memset(table<u8>(0x800d8a30), 0, 64 * 8); }
+
+// ---- the thin letters of the menus, and pieces of their frames --------------------------------------------------------------------
+// A piece of a picture that is blended with what is behind it. turned: 1 left to right, 2 upside down
+LIMITS(8004a920, 1: 0..1299)
+PORT(8004a920) void put_piece(u32 colours, s32 picture, s16 x, s16 y, s32 turned) {
+    s16 palette = share_palette(colours + 4, 256, 0);
+    packet *q = new_packet();
+    q->length = 12;
+    q->code = 0x3c;
+    const texture &t = textures[picture];
+    SetSemiTrans((packet *)drawing->next, 1);                   // the one after it, by mistake
+    q->clut = palettes[palette].clut;
+    memset(&q->r0, 128, 3);
+    memset(&q->r1, 128, 3);
+    memset(&q->r2, 128, 3);
+    memset(&q->r3, 128, 3);
+    q->page = t.page;
+    s16 wide = (u16)t.w >> 8, left = x, right = x + wide, top = y, bottom = y + t.h;
+    q->x0 = q->x2 = turned & 1 ? right : left;
+    q->x1 = q->x3 = turned & 1 ? left : right;
+    q->y0 = q->y1 = turned & 2 ? bottom : top;
+    q->y2 = q->y3 = turned & 2 ? top : bottom;
+    set_corners(q, t.u, t.v, wide, t.h);
+    link_in(drawing->order[2], q);
+}
+
+enum { THIN_A = 978, THIN_COMMA = 1014, THIN_POINT = 1015, THIN_ASK = 1016, THIN_DASH = 1025, THIN_QUOTE = 1027,
+    THIN_1 = 1004, THIN_0 = 1013 };
+static s32 thin_letter(u8 c) {
+    switch (c) {
+    case ',': return THIN_COMMA;
+    case '.': return THIN_POINT;
+    case '-': return THIN_DASH;
+    case '\'': return THIN_QUOTE;
+    case '?': return THIN_ASK;
+    case '0': return THIN_0;
+    default: return c > '0' && c <= '9' ? THIN_1 + c - '1' : THIN_A + c - 'A';
+    }
+}
+static s32 thin_width_of(s32 picture) { return textures[picture].w >> 8; }
+
+NOT_TRIED(8004acd4, it is given a line of text)
+PORT(8004acd4) void print_thin(const u8 *text, s32 x, s32 y, s32 gap, u32 colours) {
+    for (; *text; text++) {
+        if (*text == ' ') { x += (u16)textures[THIN_A].w >> 8; continue; }
+        s32 picture = thin_letter(*text), lower = *text == ',' || *text == '.' ? 6 : *text == '-' ? 3 : 0;
+        put_piece(colours, picture, x, y + lower, 0);
+        x += thin_width_of(picture) + gap;
+    }
+}
+NOT_TRIED(8004aeec, it is given a line of text)
+PORT(8004aeec) s32 thin_width(const u8 *text, s32 gap) {
+    s32 wide = 0;
+    for (; *text; text++) {
+        if (*text == ' ') { wide += (u16)textures[THIN_A].w >> 8; continue; }
+        // it takes each digit for the next one, which is as wide
+        wide += thin_width_of(*text >= '0' && *text <= '9' ? THIN_1 + *text - '0' : thin_letter(*text)) + gap;
+    }
+    return wide;
+}

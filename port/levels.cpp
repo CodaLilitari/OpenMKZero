@@ -2,29 +2,9 @@
 // process that loads, starts the others, and leaves.
 #include "mkz.h"
 #include "level.h"
+#include "play.h"
 
-enum { ANYBODY = 0x15, PLACER = 0x70 };                         // pids
-enum { TEMPLE, WIND, WATER, EARTH, PRISON, FIRE, ARENA = 7, BRIDGE, FORTRESS, OPPONENTS, ENDING };
-GLOBAL(s32, loaded, 0x800d7f68);                                // what all stages of the level share is in memory
-GLOBAL(u8, skip_scene, 0x800d8110);                             // no film and no menu before it
-GLOBAL(s32, picture_time, 0x800d76cc);                          // pictures to come before the screen shows them
 GLOBAL(ptr<obj>, last_object, 0x800d7ef8);
-GLOBAL(s16, keeps_health, 0x800d806a);                          // the hero goes on with what he had
-GLOBAL(s16, may_begin, 0x800d8082);
-GLOBAL(u32, shared_end, 0x800d82fc);                            // of the memory that stays from stage to stage
-GLOBAL(u32, unpack_to, 0x800d8078);
-GLOBAL(s32, show_objects, 0x800d76d4);
-GLOBAL(s16, first_scene, 0x800d8104);                           // of the Temple, which begins with the hero hidden
-GLOBAL(s16, prison_scene, 0x800d813a);                            // and of the Prison
-GLOBAL(s16, other_prison, 0x800d7664);
-GLOBAL(u16, taken_down, 0x800d8290);                            // the Fortress's guardians, a bit each
-GLOBAL(s16, music_volume, 0x800d7846);                          // of a hundred
-GLOBAL(s16, sound_volume, 0x800d7844);
-GLOBAL(s16, kept_difficulty, 0x800d7848);
-GLOBAL(s16, lives, 0x800d8184);
-GLOBAL(s32, chances, 0x800d7d48);
-enum { TEXT_COLOURS = 449, SECOND_COLOURS = 450 };
-enum file_variables : u32 { WEAPONS = 0x800d7f2c, OWN = 0x800d82f4, BACKDROP_FILE = 0x800d7e98, DEMO_INPUT = 0x800d80e8 };
 
 // ---- pieces they are made of ----------------------------------------------------------------------------------
 static void text_palette(void) { put_palette(0x800ac158, 256, TEXT_COLOURS); }
@@ -40,7 +20,6 @@ static void straight_view(void) {
     SetRotMatrix(view);
     SetTransMatrix(view);
 }
-static void wait_for_picture(void) { guest<>(0x8009c6f8, 0); }
 
 PORT(8002a650) void drop_objects(void) {
     guest<>(0x800945e4, 0);
@@ -140,7 +119,7 @@ static void begin_loading(s32 which, s32 pictures) {
 static void gauges(void) { spawn(ANYBODY, r80078b5c); }
 static void other_company(void) {
     spawn(0x17, r80058100);
-    spawn(ANYBODY, r80049484);
+    spawn(ANYBODY, show_effects);
     difficulty = kept_difficulty;
 }
 static void show_level(void) { spawn(0x101, go_light); }       // out of the dark
@@ -242,8 +221,8 @@ PORT(800338e0) void reset_game(void) {
     U8(0x800d7678) = 0;
     S32(0x800d7670) = 0;
     unpack_to = 0x800ecb98;
-    lives = S16(0x800d784c);
-    chances = S16(0x800d784a) - 1;
+    credits = S16(0x800d784c);
+    lives = S16(0x800d784a) - 1;
     kill_all(0, 0);
     clear_level();
     S32(0x800d7b00) = S32(0x800d7ee4) = 0;
@@ -351,7 +330,7 @@ PORT(80033544) void run_demo(void) {
         S16(0x800d77f0) = 1;
         do sleep(2); while (demo);
     }
-    spawn(0, r80048084);
+    spawn(0, lose_life);
     leave();
 }
 
@@ -615,9 +594,9 @@ PORT(8002d198) void begin_prison(void) {
         if (!skip_scene) {
             film_between(7);
             if (difficulty < 2) {                               // too easy to see the rest
+                credits = 0;
                 lives = 0;
-                chances = 0;
-                r80048084();
+                lose_life();
             }
             r80050548();
         }
@@ -986,9 +965,9 @@ PORT(8002b594) void show_ending(void) {
         r80084f04(19, 1);
         r80084f04(0, 1);
     }, 0);
+    credits = 0;
     lives = 0;
-    chances = 0;
-    r80048084();
+    lose_life();
 }
 
 PORT(80032d60) void take_level(void) {

@@ -123,7 +123,7 @@ PORT(80031dd0) void select_pressed(void) {                      // his things: o
     if (game_mode != PLAY) leave();
     if (!(pad_now & 0x800) && level != -1 && stage > 0 && hero) {
         u16 now_at = hero->action;
-        if (now_at == 0x302 || now_at == 0x303 || now_at == 0x30f || hero->on_rope) spawn(0x100, r8004a1ec);
+        if (now_at == 0x302 || now_at == 0x303 || now_at == 0x30f || hero->on_rope) spawn(0x100, look_at_things);
     }
     leave();
 }
@@ -156,8 +156,8 @@ PORT(8003226c) void his_start_released(void) {
 
 // ---- the pause menu ------------------------------------------------------------------------------------------------------
 static void in_the_middle(u32 text, s32 y) {
-    s32 width = r8004aeec(text, 2);
-    r8004acd4(text, 160 - width / 2, y, 2, 0x800bdde0);
+    const u8 *line = table<u8>(text);
+    print_thin(line, 160 - thin_width(line, 2) / 2, y, 2, 0x800bdde0);
 }
 PORT(80032fd4) void pause_menu(void) {
     enum { START = 0x800, SELECT = 0x100, UP = 0x1000, DOWN = 0x4000, CHOOSE = 0x80 };

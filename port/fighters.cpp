@@ -195,7 +195,7 @@ PORT(800454bc) void clear_move(void) {
     if (self == hero) U16(0x800d7fa8) = 0;
     if (self->hits >= 2 && self != hero) {                      // he has been hit in a row: points, and a word about it
         kill_all(0x4e, 0xffff);
-        r8003fe34(self, self->hits * 2 & 0xfffe);
+        give_points(self, self->hits * 2 & 0xfffe);
         if (S32(0x800d7dc4) < table<s16>(0x800ad200)[level]) {
             proc *p = spawn(0x4e, r80080d1c);
             p->a9 = self->hits;
