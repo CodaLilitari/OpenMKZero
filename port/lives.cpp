@@ -39,7 +39,7 @@ static bool wants_to_go_on(s32 dragon_colours) {
         text_at(126 - S16(0x80013968 + picture / 2 * 2), yes ? 112 : 130, 2);     // a dragon beside the answer
         put_small_picture_here(DRAGON + picture / 2, dragon_colours);
         if (++picture / 2 >= 9) picture = 0;
-        if (++half >= 30) { seconds--; half = 0; }
+        if (half++ >= 30) { seconds--; half = 0; }
         sleep(2);
         if (ticks <= 0) break;
     }
@@ -172,7 +172,7 @@ PORT(80048af4) void next_level(void) {
     if (self->a0) { sleep(30); go_dark_first(); }
     drop_objects();
     sleep(4);
-    r80051dc8();
+    drop_level_things();
     pad_now = 0;
     loaded = 0;
     stage = 0;

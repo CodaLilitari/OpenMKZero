@@ -184,6 +184,12 @@ PORT(8004c0b0) s32 take_thing(s32 thing) {                      // is there room
     for (s32 &place : things) if (place == NOTHING_) { place = thing; return 1; }
     return 0;
 }
+PORT(80051d8c) void drop_thing(s32 which) { for (s32 &thing : things) if (thing == which) thing = NOTHING_; }
+PORT(80051dc8) void drop_level_things(void) {                   // keys and the like serve in one level only
+    enum { MAP = 13, STRENGTH = 11 };
+    for (s32 &thing : things) if ((u32)(thing - MAP) < 34 || thing == STRENGTH) thing = NOTHING_;
+}
+PORT(80051e18) void things_at_first(void) { for (s32 n = 0; n < 10; n++) things[n] = S32(0x800ace00 + n * 4); }
 
 // ---- the screen ---------------------------------------------------------------------------------------------------------------
 static void put(s32 picture, s32 x, s32 y, s32 turned = 0, u32 colours = FRAME) { put_piece(colours, picture, x, y, turned); }

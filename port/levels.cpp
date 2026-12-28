@@ -416,7 +416,7 @@ PORT(8002c420) void begin_wind(void) {
     if (demo) game_mode = 25;
     if (!stage && !demo) {
         keeps_health = 0;
-        if (!skip_scene) { film_between(6); r80050548(); }
+        if (!skip_scene) { film_between(6); between_levels(); }
         skip_scene = 0;
     }
     nothing_placed();
@@ -475,7 +475,7 @@ NOT_TRIED(8002cb34, it reads the disc)
 PORT(8002cb34) void begin_water(void) {
     prepare_level();
     if (!stage) {
-        if (!skip_scene) { film_between(4); r80050548(); }
+        if (!skip_scene) { film_between(4); between_levels(); }
         skip_scene = 0;
         keeps_health = 0;
     }
@@ -535,7 +535,7 @@ PORT(8002bd10) void begin_earth(void) {
     r800abe34();
     if (!stage) {
         keeps_health = 0;
-        if (!skip_scene) { film_between(25); r80050548(); }
+        if (!skip_scene) { film_between(25); between_levels(); }
         skip_scene = 0;
         stage = 1;
     }
@@ -598,7 +598,7 @@ PORT(8002d198) void begin_prison(void) {
                 lives = 0;
                 lose_life();
             }
-            r80050548();
+            between_levels();
         }
         skip_scene = 0;
         keeps_health = 0;
@@ -673,7 +673,7 @@ PORT(8002da94) void begin_fire(void) {
     prepare_level();
     if (!stage) {
         keeps_health = 0;
-        if (!skip_scene) { film_between(26); r80050548(); }
+        if (!skip_scene) { film_between(26); between_levels(); }
         skip_scene = 0;
     }
     loading(loaded ? -1 : 5);
@@ -801,7 +801,7 @@ PORT(8002e7f0) void begin_bridge(void) {
     if (demo) game_mode = 25;
     if (!stage && !demo) {
         keeps_health = 0;
-        if (!skip_scene) { film_between(10); r80050548(); }
+        if (!skip_scene) { film_between(10); between_levels(); }
         skip_scene = 0;
     }
     nothing_here();
@@ -859,7 +859,7 @@ static bool guarded(void) {                                     // one of the fo
 NOT_TRIED(8002efbc, it reads the disc)
 PORT(8002efbc) void begin_fortress(void) {
     prepare_level();
-    if (!stage && !skip_scene) r80050548();
+    if (!stage && !skip_scene) between_levels();
     skip_scene = 0;
     if (S32(0x800d7dc4) == 20000 && stage == 1) {               // for a password's sake
         s32 to = pressed_buttons() & 4 ? 8 : pressed_buttons() & 1 ? 9 : 0;
@@ -1123,12 +1123,12 @@ PORT(800312f0) void back_to_menu(void) {
     for (int i = 0; i < 2; i++) { write_line({115, 110, 0x800d7794}); sleep(2); }
     clear_textures();
     prepare_menu();
-    spawn(ANYBODY, r8004fe14);
+    spawn(ANYBODY, title_menu);
     show_objects = 1;
     leave();
 }
 PORT(80031394) void begin_menu(void) {
-    spawn(ANYBODY, r800503d0);
+    spawn(ANYBODY, show_makers);
     show_objects = 1;
     leave();
 }

@@ -208,8 +208,8 @@ PORT(80032fd4) void pause_menu(void) {
                 leave();
             }
         }
-        if (sure) r8004eb18(145, line ? 134 : 119, 30, 10);
-        else if (line) r8004eb18(140, 114, 40, 10);
-        else r8004eb18(125, 99, 70, 10);
+        if (sure) cursor(145, line ? 134 : 119, 30, 10);
+        else if (line) cursor(140, 114, 40, 10);
+        else cursor(125, 99, 70, 10);
     }
 }
