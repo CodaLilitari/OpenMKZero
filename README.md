@@ -6,7 +6,9 @@ OpenMKZero brings *Mortal Kombat Mythologies: Sub-Zero* to Windows through two i
 
 Both editions have reached the first Temple encounter using recorded button inputs. **No full playthrough has been verified.** The project is gradually replacing translated routines with native code.
 
-[Replay results](docs/verification.md) · [recomp.board manifest](.recomp.json) · [Front-end integration](frontends/README.md)
+[Replay results](docs/verification.md) · [Front-end integration](frontends/README.md) · [Tracker manifest](.recomp.json)
+
+Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-ps1) and [Nintendo 64](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-n64). The two listings share one project. The board's **Released** status means a public build is available.
 
 ![OpenMKZero displaying both verified editions and the optional 4K preset](docs/screenshots/launcher.png)
 

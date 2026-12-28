@@ -83,7 +83,7 @@ After release, a Windows test ran SDL's `windows` video driver on a separate, in
 | PlayStation disc only | `eb486ddeddc1f012d67862dee8a92b61a02bd5ec2a93b2fa4afe67205305934d` |
 | Disc and matched cartridge poses | `0fc4f3fb579e273612f46324da48cfd0de97aaacbba0a59b60b92ab13d32b90d` |
 
-Physical 4K output, controller hardware, refresh pacing and sustained frame rates remain untested.
+The source build and the installed Windows kit produced the same two-edition result with both graphics drivers. Each of those four runs recorded 60 replacement uploads, zero failed uploads and 122 HUD frames. Physical 4K output, controller hardware, refresh pacing and sustained frame rates remain untested.
 
 ## Next evidence to collect
 
