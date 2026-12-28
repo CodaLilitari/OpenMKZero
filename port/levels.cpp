@@ -4,7 +4,7 @@
 #include "level.h"
 
 enum { ANYBODY = 0x15, PLACER = 0x70 };                         // pids
-enum { TEMPLE, WIND, EARTH, WATER, FIRE, PRISON, PRISON_YARD = 7, BRIDGE, FORTRESS, CHOOSE, ENDING };
+enum { TEMPLE, WIND, WATER, EARTH, PRISON, FIRE, ARENA = 7, BRIDGE, FORTRESS, OPPONENTS, ENDING };
 GLOBAL(s32, loaded, 0x800d7f68);                                // what all stages of the level share is in memory
 GLOBAL(u8, skip_scene, 0x800d8110);                             // no film and no menu before it
 GLOBAL(s16, demo, 0x800d77f2);
@@ -18,8 +18,8 @@ GLOBAL(u32, shared_end, 0x800d82fc);                            // of the memory
 GLOBAL(u32, unpack_to, 0x800d8078);
 GLOBAL(s32, show_objects, 0x800d76d4);
 GLOBAL(s16, first_scene, 0x800d8104);                           // of the Temple, which begins with the hero hidden
-GLOBAL(s16, fire_scene, 0x800d813a);                            // and of Fire
-GLOBAL(s16, other_fire, 0x800d7664);
+GLOBAL(s16, prison_scene, 0x800d813a);                            // and of the Prison
+GLOBAL(s16, other_prison, 0x800d7664);
 GLOBAL(u16, taken_down, 0x800d8290);                            // the Fortress's guardians, a bit each
 GLOBAL(s16, music_volume, 0x800d7846);                          // of a hundred
 GLOBAL(s16, sound_volume, 0x800d7844);
@@ -146,7 +146,7 @@ static void other_company(void) {
     spawn(ANYBODY, r80049484);
     difficulty = kept_difficulty;
 }
-static void show_level(void) { spawn(0x101, r8007f0f8); }       // out of the dark
+static void show_level(void) { spawn(0x101, go_light); }       // out of the dark
 
 // ---- the text while it loads ----------------------------------------------------------------------------------------
 struct line { s16 x, y; u32 text; };                            // a variable that points to the text
@@ -335,7 +335,7 @@ static void wait_for_light(void) {
 }
 PORT(80033d58) void start_play(void) {
     wait_for_light();
-    hero_waits = (level == TEMPLE && first_scene) || (level == FIRE && fire_scene);
+    hero_waits = (level == TEMPLE && first_scene) || (level == PRISON && prison_scene);
     may_begin = 1;
     U8(0x800d812a) = 0;
     game_mode = 2;
@@ -374,7 +374,7 @@ PORT(8002b688) void begin_temple(void) {
     if (!stage) {
         keeps_health = 0;
         film_between(18);
-        other_fire = 0;
+        other_prison = 0;
         stage = 1;
         hero_waits = 1;
         first_scene = 1;
@@ -496,7 +496,7 @@ PORT(8002c420) void begin_wind(void) {
 }
 
 NOT_TRIED(8002cb34, it reads the disc)
-PORT(8002cb34) void begin_earth(void) {
+PORT(8002cb34) void begin_water(void) {
     prepare_level();
     if (!stage) {
         if (!skip_scene) { film_between(4); r80050548(); }
@@ -504,7 +504,7 @@ PORT(8002cb34) void begin_earth(void) {
         keeps_health = 0;
     }
     loading(loaded ? -1 : 2);
-    begin_loading(EARTH, 30);
+    begin_loading(WATER, 30);
     bool last = stage == 6;
     if (!loaded) {
         load_code(0x8d);
@@ -554,7 +554,7 @@ PORT(8002cb34) void begin_earth(void) {
 }
 
 NOT_TRIED(8002bd10, it reads the disc)
-PORT(8002bd10) void begin_water(void) {
+PORT(8002bd10) void begin_earth(void) {
     prepare_level();
     r800abe34();
     if (!stage) {
@@ -565,7 +565,7 @@ PORT(8002bd10) void begin_water(void) {
     }
     loading(!loaded && stage == 1 ? 3 : -1);
     eye_height = 0x9400;
-    begin_loading(WATER, 30);
+    begin_loading(EARTH, 30);
     if (!loaded) {
         load_code(0x88);
         load_pictures(0x34);
@@ -610,10 +610,10 @@ PORT(8002bd10) void begin_water(void) {
 }
 
 NOT_TRIED(8002d198, it reads the disc)
-PORT(8002d198) void begin_fire(void) {
+PORT(8002d198) void begin_prison(void) {
     prepare_level();
     S32(0x800d7634) = 2;
-    fire_scene = 0;
+    prison_scene = 0;
     if (!stage) {
         if (!skip_scene) {
             film_between(7);
@@ -628,11 +628,11 @@ PORT(8002d198) void begin_fire(void) {
         keeps_health = 0;
         stage = 1;
         hero_waits = 1;
-        fire_scene = 1;
+        prison_scene = 1;
     }
-    if (!loaded && stage == 5) film_between(other_fire ? 9 : 8);
+    if (!loaded && stage == 5) film_between(other_prison ? 9 : 8);
     loading(!loaded && stage == 1 ? 4 : -1);
-    begin_loading(FIRE, 3);
+    begin_loading(PRISON, 3);
     if (!loaded) {
         load_code(0x8b);
         load_pictures(0x49);
@@ -673,10 +673,10 @@ PORT(8002d198) void begin_fire(void) {
     if (stage == 3) load_file_for(0x800d7d20, 0x22);
     if (stage == 2 || stage == 4) { load_file_for(0x800d7ed0, 0x98); load_file_for(0x800d7ec4, 0x97); }
     if (stage >= 5 && stage != 9) {
-        if (other_fire) load_file_for(0x800d816c, 0x9e);
+        if (other_prison) load_file_for(0x800d816c, 0x9e);
         else { load_file_for(0x800d7ed4, 0x99); load_file_for(0x800d7ec4, 0x97); }
     }
-    if (stage == 1 && fire_scene) load_file_for(0x800d7fb0, 0x9d);
+    if (stage == 1 && prison_scene) load_file_for(0x800d7fb0, 0x9d);
     if (stage == 9) {
         load_file_for(0x800d7f70, 0x4e);
         load_file_for(0x800d8238, 0x50);
@@ -684,7 +684,7 @@ PORT(8002d198) void begin_fire(void) {
         S32(0x800d7674) = 0;
     }
     set_volumes(110, 127);
-    play_music(stage < 5 ? 561 : other_fire ? 567 : 563);
+    play_music(stage < 5 ? 561 : other_prison ? 567 : 563);
     show_loading = 0;
     show_level();
     show_objects = 1;
@@ -693,7 +693,7 @@ PORT(8002d198) void begin_fire(void) {
 }
 
 NOT_TRIED(8002da94, it reads the disc)
-PORT(8002da94) void begin_prison(void) {
+PORT(8002da94) void begin_fire(void) {
     prepare_level();
     if (!stage) {
         keeps_health = 0;
@@ -701,7 +701,7 @@ PORT(8002da94) void begin_prison(void) {
         skip_scene = 0;
     }
     loading(loaded ? -1 : 5);
-    begin_loading(PRISON, 30);
+    begin_loading(FIRE, 30);
     bool last = stage == 5;
     if (!loaded) {
         load_code(0x89);
@@ -754,9 +754,9 @@ PORT(8002da94) void begin_prison(void) {
     leave();
 }
 
-// The Prison's last stage by itself. Only the list of places leads here.
+// Fire's last stage by itself, for a fight with anybody. Only the list of opponents leads here.
 NOT_TRIED(8002e130, it reads the disc)
-PORT(8002e130) void begin_prison_yard(void) {
+PORT(8002e130) void begin_arena(void) {
     hero_waits = 1;
     bare_screen();
     eye.top = (s32)0x80010000;
@@ -765,7 +765,7 @@ PORT(8002e130) void begin_prison_yard(void) {
     eye_distance = 600;
     keeps_health = 0;
     stage = 1;
-    level = PRISON_YARD;
+    level = ARENA;
     picture_time = 3;
     two_empty_pictures();
     next_palette = blending = 0;
@@ -1007,21 +1007,21 @@ PORT(80032d60) void take_level(void) {
     switch (level) {
     case TEMPLE: spawn(ANYBODY, begin_temple); break;
     case WIND: spawn(ANYBODY, begin_wind); break;
-    case EARTH: spawn(ANYBODY, begin_earth); break;
     case WATER: spawn(ANYBODY, begin_water); break;
-    case FIRE: spawn(ANYBODY, begin_fire); break;
+    case EARTH: spawn(ANYBODY, begin_earth); break;
     case PRISON: spawn(ANYBODY, begin_prison); break;
+    case FIRE: spawn(ANYBODY, begin_fire); break;
     case BRIDGE: spawn(ANYBODY, begin_bridge); break;
     case FORTRESS: spawn(ANYBODY, begin_fortress); break;
     case ENDING: spawn(ANYBODY, show_ending); break;
-    case CHOOSE: if (S32(0x800d7e48) < 0) { spawn(ANYBODY, begin_choice); break; }     // falls through
-    case PRISON_YARD: spawn(ANYBODY, begin_prison_yard); break;
+    case OPPONENTS: if (S32(0x800d7e48) < 0) { spawn(ANYBODY, begin_opponents); break; }     // falls through
+    case ARENA: spawn(ANYBODY, begin_arena); break;
     }
     nothing_here();
     leave();
 }
 
-// ---- a new game, and a list of places to begin at (left in the game by its makers) -----------------------------------------------------
+// ---- a new game, and a list of opponents (left in the game by its makers) -----------------------------------------------------
 static void load_menu_pictures(void) {
     free_memory();
     clear_textures();
@@ -1056,7 +1056,7 @@ PORT(8002a830) void new_game(void) {
 }
 
 NOT_TRIED(8002ac74, it reads the disc)
-PORT(8002ac74) void begin_choice(void) {
+PORT(8002ac74) void begin_opponents(void) {
     bare_screen();
     level = -1;
     keeps_health = 0;
@@ -1071,7 +1071,7 @@ PORT(8002ac74) void begin_choice(void) {
     first_object();
     S32(0x800d822c) = 0;
     nobody_there();
-    spawn(ANYBODY, choose_place);
+    spawn(ANYBODY, choose_opponent);
     no_music();
     S32(0x800d76b4) = 0;
     show_objects = 1;
@@ -1079,7 +1079,7 @@ PORT(8002ac74) void begin_choice(void) {
 }
 
 NOT_TRIED(8002aa18, it never ends)
-PORT(8002aa18) void choose_place(void) {
+PORT(8002aa18) void choose_opponent(void) {
     enum { DRAGON = 850 };
     s32 now = 0, picture = 0, turns = 0;
     u16 was = 0;
@@ -1129,7 +1129,7 @@ PORT(80031148) void prepare_menu(void) {
     clear_textures();
     load_pictures(0x54);
     s32 was = level;
-    level = PRISON;                                             // for its sounds
+    level = FIRE;                                               // for its sounds
     load_level_sounds();
     level = was;
     begin_level_picture();
