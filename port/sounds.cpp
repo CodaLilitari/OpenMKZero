@@ -130,26 +130,26 @@ static void start_driver(void) {
     effects = 0x78;
     S32(0x800d7b34) = 1;
     r800a3f8c(how.there, 1);
-    r80082cac(120);
+    start_sound_clock(120);
     r800aad44(songs, 0x800da430, r800aaa9c(songs));
     s32 size = r800aa018(r800aa724(), effects);
     r800aa0c8(r800aa724(), effects, 0, 0x800e0aa8, size);
 }
 NOT_TRIED(80082d78, it reads the disc)
 PORT(80082d78) void load_level_sounds(void) {
-    r80084180();
-    r80083da4();
+    forget_all_tunes();
+    forget_all_waves();
     if (!S32(0x800d7b34)) start_driver();
     sound_top = 0x1010;
     const sound_set all = sounds_of_level();
     if (all.read[0] < 0) return;
-    r800841bc(all.echo, all.depth, all.depth, 0, 0);
+    set_echo(all.echo, all.depth, all.depth, 0, 0);
     s32 size = 0;
     for (const s8 *n = all.read; *n >= 0; n++) size += file_size(bank_files[*n]);
     u32 to = take_memory(size);
-    for (const s8 *n = all.read; *n >= 0; n++) to += r80083f60(*n, to);
+    for (const s8 *n = all.read; *n >= 0; n++) to += load_tunes(*n, to);
     for (const s8 *n = all.sent; *n >= 0; n++) {
-        sound_top += r80083b8c(*n, sound_top);
+        sound_top += load_waves(*n, sound_top);
         if (all.marked && n[1] >= 0 && n[2] < 0) sound_mark = sound_top;            // before the last one
     }
 }

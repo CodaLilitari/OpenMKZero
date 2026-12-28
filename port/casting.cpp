@@ -3,6 +3,7 @@
 #include "mkz.h"
 #include "play.h"
 #include "level.h"
+#include "reactions.h"
 
 GLOBAL(u16, hero_kind, 0x800d7f48);
 enum { HERO_SLOT = 32, FOE_SLOT = 33, HEALTH = 166 };
@@ -186,8 +187,8 @@ PORT(8003955c) void place_foes(void) {
 TRY_WHEN(begin_foe, (u16)self->a2 < 35 && U32(U32(0x8009043c + (u16)self->a2 * 4)) >> 24 == 0x80)
 PORT(80039b50) void begin_foe(void) {
     if (self->pid - 0x71u < 4) self->pid -= 0x6f;
-    s32 kind = self->script.at, slot = self->me.at, x = self->a8, y = self->a9, z = self->a0, state = self->a1, n = self->a3;
-    u16 chr = self->a2;
+    s32 kind = self->script.at, slot = self->me.at, x = self->a8, y = self->a9, z = self->a0, n = self->a3;
+    u16 chr = self->a2, state = self->a1;
     memset(&self->buttons, 0, 0xa0);
     self->f39c = kind;
     self->f3a0 = next_hangs;
@@ -240,4 +241,52 @@ PORT(8003a034) void step_back(void) {
     if (o->chr != 11) return;                                   // who stays between two walls
     if (o->x < 0x5d00) o->x += 0x32000;
     if (o->x > 0x333cb) o->x -= 0x32000;
+}
+
+// ---- who may stay --------------------------------------------------------------------------------------------------
+NOT_TRIED(80081aac, it never ends)
+PORT(80081aac) void choose_nearest(void) {                      // once a second. The others keep back
+    enum { A_SECOND = 60, WAITS = 0x8000, NOBODY = 0x100 };
+    for (;;) {
+        sleep(A_SECOND);
+        if (!hero) continue;
+        s32 least = 0x7fffffff;
+        proc *nearest = nullptr;
+        for (s32 n = 0; n < 3; n++) {
+            proc *p = find_process(2 + n, 0xffff);
+            if (!p) continue;
+            p->f3ac = 1;
+            if (p->f39c & WAITS || p->action == FROZEN || p->me->look & NOBODY) continue;
+            s32 away = absolute(hero->me->x - p->me->x);
+            if (away < least) { least = away; nearest = p; }
+        }
+        if (nearest) nearest->f3ac = 0;
+    }
+}
+PORT(80081fc0) void remove_fighter(proc *p) { take_out(p->me, &scene); kill(p); }
+TRY_WHEN(remove_far, self->pid != 1)
+PORT(80081bc0) void remove_far(proc *p) {
+    enum { STAYS = 4, LIES_FAR = 0x1f400, WAITS = 0x8000, SIDE = 1600, UP = 320 };
+    s32 pictures = eye_distance / S32(0x800d7680), wide = pictures * 160 + SIDE, high = pictures * 120 + UP;
+    s32 x = -view->t[0], y = -view->t[1], away = absolute(hero->me->x - p->me->x);
+    s32 chr = p->me->chr;
+    if (p->state & STAYS || chr == SCORPION || chr == SAREENA || chr == WIND_GOD || chr == 7) return;
+    if (p->action == DEAD && away > LIES_FAR && !(p->f39c & WAITS) && S32(0x800d80e0) != 1) {
+        standings[p->me->ff8].now--;
+        remove_fighter(p);
+    }
+    const obj *o = p->me;
+    s32 at_x = o->x >> 8, at_y = o->y >> 8;
+    if (y + high < at_y && one_hangs) standings[o->ff8].now--;
+    else if (x + wide < at_x || at_x < x - wide || y + high < at_y || at_y < y - high) { standings[o->ff8].now--; standings[o->ff8].left++; }   // he comes again
+    else return;
+    remove_fighter(p);
+}
+PORT(80082000) void remove_fighters(void) { for (int n = 2; n < 5; n++) if (proc *p = find_process(n, 0xffff)) remove_fighter(p); }
+NOT_TRIED(8008206c, it never ends)
+PORT(8008206c) void remove_far_ones(void) {
+    for (;;) {
+        sleep(1);
+        if (hero) for (int n = 2; n < 5; n++) if (proc *p = find_process(n, 0xffff)) remove_far(p);
+    }
 }

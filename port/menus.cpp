@@ -9,7 +9,7 @@ void print_hints(bool select, bool back) {
 static void menu_music(void) { r800a350c(555, 1, 0x800ecb28); }
 static void play_films(const s16 *films, s32 count) {
     r800abe34();
-    for (; count; count--) r80084f04(*films++, 1);
+    for (; count; count--) play_film(*films++, 1);
     blank_screens(320);
     menu_music();
 }
@@ -364,8 +364,8 @@ PORT(8004fe14) void title_menu(void) {
         }
         if (wait-- < 0) {
             r800abe34();
-            r80084180();
-            r80083da4();
+            forget_all_tunes();
+            forget_all_waves();
             kill_all(0, 0);
             kill(dragons);
             level = S32(0x800d8150) = U8(0x800d7a33)++ & 1 ? BRIDGE : WIND;
@@ -390,11 +390,11 @@ PORT(800503d0) void show_makers(void) {
         *r = {480, 0, 160, 512};
         guest<>(0x8009ca20, (rect *)r, kept);
     }
-    r80084f04(15, 1);
-    r80084f04(23, 1);
+    play_film(15, 1);
+    play_film(23, 1);
     blank_screens(320);
     sleep(4);
-    r80084f04(24, 0);
+    play_film(24, 0);
     wait_for_picture();
     guest<>(0x800945e4, 0);
     load_image(480, 0, 160, 512, kept);

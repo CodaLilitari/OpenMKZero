@@ -126,7 +126,7 @@ PORT(80048844) void film_and_on(s16 film) {
             guest<>(0x8009ca20, (rect *)r, kept);
         }
         wait_for_picture();
-        r80084f04(film, 1);
+        play_film(film, 1);
         guest<>(0x8009c65c, 0);
         load_image(320, 0, 64, 512, kept);
         wait_for_picture();
@@ -178,7 +178,7 @@ PORT(80048af4) void next_level(void) {
     stage = 0;
     level = S32(0x800d8150) = -U8(0x800acdc0 + level);          // to be asked for: see take_level
     r800abe34();
-    r80084180();
-    r80083da4();
+    forget_all_tunes();
+    forget_all_waves();
     take_level();
 }

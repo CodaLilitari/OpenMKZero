@@ -112,8 +112,8 @@ PORT(8004fc2c) void load_game(s32 n) {
     credits = g.credits;
     kill_all(0, 0);
     r800abe34();
-    r80084180();
-    r80083da4();
+    forget_all_tunes();
+    forget_all_waves();
     loaded = 0;
     S16(0x800d8282) = 0;
     S32(0x800d7b00) = 0;
@@ -336,6 +336,6 @@ PORT(80050548) void between_levels(void) {
     kill_all(0, 0);
     forget_shared_palettes();
     r800abe34();
-    r80084180();
-    r80083da4();
+    forget_all_tunes();
+    forget_all_waves();
 }

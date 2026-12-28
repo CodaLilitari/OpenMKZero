@@ -346,7 +346,7 @@ PORT(8002fc84) void run_game(void) {
     U32(0x800d8078) = 0x800ecb98;
     volumes = 0x3f3f3f3f;
     guest<>(0x8009594c, 0x800d82d4);
-    r80084f04(14, 0);
+    play_film(14, 0);
     S32(0x800d7dc4) = 0;
     S16(0x800d8094) = 1;
     start_buttons_and_clock();

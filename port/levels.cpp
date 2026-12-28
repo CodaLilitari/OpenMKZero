@@ -300,7 +300,7 @@ NOT_TRIED(8002b4e8, it plays a film)
 PORT(8002b4e8) void film_between(s16 film) {
     r800abe34();
     free_memory();
-    with_room(320, 64, 0x10000, [](s16 which) { r80084f04(which, 1); }, film);
+    with_room(320, 64, 0x10000, [](s16 which) { play_film(which, 1); }, film);
 }
 
 // ---- play begins as soon as the picture is there ----------------------------------------------------------------------------
@@ -388,15 +388,15 @@ PORT(8002b688) void begin_temple(void) {
     }
     camera_at_hero();
     remember_backdrop();
-    spawn(ANYBODY, r800822c0);
+    spawn(ANYBODY, keep_sky);
     guest<>(0x80132854);
     enemies_from(0x80010000);
     other_palettes();
     text_palette();
     wait_for_picture();
     spawn(PLACER, place_foes);
-    spawn(ANYBODY, r80081aac);
-    spawn(ANYBODY, r8008206c);
+    spawn(ANYBODY, choose_nearest);
+    spawn(ANYBODY, remove_far_ones);
     spawn_at(ANYBODY, 0x8013319c);
     S32(0x800d8100) = 0;
     gauges();
@@ -452,7 +452,7 @@ PORT(8002c420) void begin_wind(void) {
     guest<>(0x80131190);
     text_palette();
     wait_for_picture();
-    spawn(ANYBODY, r80081aac);
+    spawn(ANYBODY, choose_nearest);
     S32(0x800d8100) = 0;
     gauges();
     other_company();
@@ -461,7 +461,7 @@ PORT(8002c420) void begin_wind(void) {
     if (!last) {
         enemies_from(0x800103a4);
         spawn(PLACER, place_foes);
-        spawn(0x6f, r8008206c);
+        spawn(0x6f, remove_far_ones);
     }
     show_objects = 1;
     guest<>(0x8009c65c, 1);
@@ -521,7 +521,7 @@ PORT(8002cb34) void begin_water(void) {
         enemies_from(0x8001025c);
         if (stage != 4) nothing_placed();
         spawn(PLACER, place_foes);
-        spawn(0x6f, r8008206c);
+        spawn(0x6f, remove_far_ones);
     }
     show_objects = 1;
     show_loading = 0;
@@ -568,9 +568,9 @@ PORT(8002bd10) void begin_earth(void) {
     other_palettes();
     wait_for_picture();
     spawn(PLACER, place_foes);
-    spawn(ANYBODY, r80081aac);
+    spawn(ANYBODY, choose_nearest);
     S16(0x800d7b28) = 1;
-    spawn(ANYBODY, r8008206c);
+    spawn(ANYBODY, remove_far_ones);
     S32(0x800d8100) = 0;
     gauges();
     other_company();
@@ -630,15 +630,15 @@ PORT(8002d198) void begin_prison(void) {
     scenery(meshes.at);
     nobody_there();
     remember_backdrop();
-    spawn(ANYBODY, r800823e8);
-    spawn(ANYBODY, r80082afc);
+    spawn(ANYBODY, only_show_sky);
+    spawn(ANYBODY, turn_sky);
     make_hero();
     camera_at_hero();
     guest<>(0x80131dc0, eye_height, eye.off_y, hero_obj);
     enemies_from(0x800108f8);
     nothing_placed();
-    spawn(ANYBODY, r80081aac);
-    spawn(ANYBODY, r8008206c);
+    spawn(ANYBODY, choose_nearest);
+    spawn(ANYBODY, remove_far_ones);
     text_palette();
     other_palettes();
     wait_for_picture();
@@ -710,9 +710,9 @@ PORT(8002da94) void begin_fire(void) {
     put_palette(0x800bd748, 256, 139);
     make_hero();
     remember_backdrop();
-    spawn(ANYBODY, r800822c0);
-    spawn(ANYBODY, r80082afc);
-    if (last) r800858a8();
+    spawn(ANYBODY, keep_sky);
+    spawn(ANYBODY, turn_sky);
+    if (last) begin_fire_god();
     else guest<>(0x80131064);
     text_palette();
     S32(0x800d8100) = 0;
@@ -722,7 +722,7 @@ PORT(8002da94) void begin_fire(void) {
     enemies_from(last ? 0x80010d30 : 0x80010b6c);
     nothing_placed();
     spawn(PLACER, place_foes);
-    if (!last) spawn(0x6f, r8008206c);
+    if (!last) spawn(0x6f, remove_far_ones);
     show_loading = 0;
     show_level();
     show_objects = 1;
@@ -777,9 +777,9 @@ PORT(8002e130) void begin_arena(void) {
     nobody_there();
     make_hero();
     remember_backdrop();
-    spawn(ANYBODY, r800822c0);
-    spawn(ANYBODY, r80082afc);
-    r80085af8();
+    spawn(ANYBODY, keep_sky);
+    spawn(ANYBODY, turn_sky);
+    begin_duel();
     U16(0x800d7f48) = 4;
     S16(0x800d8140) = 64;
     U16(0x800d8126) = 1;
@@ -836,8 +836,8 @@ PORT(8002e7f0) void begin_bridge(void) {
     make_hero();
     camera_at_hero();
     remember_backdrop();
-    spawn(ANYBODY, r800822c0);
-    spawn(ANYBODY, r80082afc);
+    spawn(ANYBODY, keep_sky);
+    spawn(ANYBODY, turn_sky);
     obj *o = moving_scenery(0x51, 0x800d8314, 0x800d8088, 0x154a79, -0x500);
     size_and_turn(o, 112, 1024);
     o->look |= HIDDEN;
@@ -923,15 +923,15 @@ PORT(8002efbc) void begin_fortress(void) {
     if (stage == 9) size_and_turn(moving_scenery(0x5d, 0x800d7e6c, 0x800d8088, 0, 0xbb800), 49, 1024);
     camera_at_hero();
     remember_backdrop();
-    spawn(ANYBODY, r800822c0);
-    spawn(ANYBODY, r80082afc);
+    spawn(ANYBODY, keep_sky);
+    spawn(ANYBODY, turn_sky);
     nothing_placed();
     spawn(PLACER, place_foes);
     if (stage < 8) {
         guest<>(0x801333fc);
         enemies_from(0x80010684);
-        spawn(ANYBODY, r80081aac);
-        spawn(ANYBODY, r8008206c);
+        spawn(ANYBODY, choose_nearest);
+        spawn(ANYBODY, remove_far_ones);
     } else {
         guest<>(0x80133274);
         enemies_from(0x80010f64);
@@ -959,15 +959,124 @@ PORT(8002b594) void show_ending(void) {
     r800abe34();
     free_memory();
     with_room(320, 64, 0x10000, [](s16) {
-        r80084f04(13, 1);
-        r80084f04(2, 1);
+        play_film(13, 1);
+        play_film(2, 1);
         if (!U8(0x800d826e)) return;
-        r80084f04(19, 1);
-        r80084f04(0, 1);
+        play_film(19, 1);
+        play_film(0, 1);
     }, 0);
     credits = 0;
     lives = 0;
     lose_life();
+}
+
+// ---- two fights that belong to other levels --------------------------------------------------------------------------
+static void everything_there(void) {
+    if (*at_address<s32>(U32(0x800d8210)) > 0) start_moving_images(0);
+    memset(&wall_there, 1, 256);
+    memset(&floor_there, 1, 256);
+}
+static void keep_pieces_moving(void) {
+    for (s32 n = 0; n < mesh_count; n++) if (meshes[n].frame_count > 0) { self->a8 = n; spawn(ANYBODY, keep_moving); }
+}
+static void start_fires(void) {
+    S32(0x800d7d24) = 1;
+    self->a0 = 0x800bd2d8;
+    spawn_at(ANYBODY, 0x80131f68);
+}
+NOT_TRIED(80085818, it never ends)
+PORT(80085818) void stay_in_arena(void) {
+    enum { LEFT_END = -0x2cf00, RIGHT_END = 0x35900 };
+    for (;; sleep(2)) {
+        if (hero_obj->x > RIGHT_END) hero_obj->x = RIGHT_END;
+        if (hero_obj->x < LEFT_END) hero_obj->x = LEFT_END;
+    }
+}
+NOT_TRIED(80085a7c, it goes on until there is somebody)
+PORT(80085a7c) void song_of_fire_god(void) {
+    sleep(60);
+    play_music(0x22c);
+    proc *p;
+    while (!(p = find_process(2, 0xffff))) sleep(2);
+    last_foe = p;
+    leave();
+}
+NOT_TRIED(800858a8, it reads the disc)
+PORT(800858a8) void begin_fire_god(void) {
+    eye.y = -0x10000;
+    S32(0x800d7680) = 256;
+    level = FIRE;
+    S32(0x800d76ac) = 2;
+    eye_distance = 600;
+    S32(0x800d7f5c) = 0x7ff00000;
+    U32(OWN) = 0;
+    load_file_for(0x800d7f7c, 0x21);
+    everything_there();
+    keep_pieces_moving();
+    spawn_at(0x1e, 0x80132608);
+    spawn(0x50, stay_in_arena);
+    start_fires();
+    spawn(ANYBODY, song_of_fire_god);
+    spawn(0x50, wait_for_victory);
+}
+NOT_TRIED(80086120, it never ends)
+PORT(80086120) void open_and_close_vents(void) {                // two places where fire comes out, for 15 seconds each time
+    struct fire { s32 kind, f04, x; };
+    fire *one = table<fire>(0x80135a0c), *other = table<fire>(0x80135a8c);
+    s32 x = places[3].x, other_x = places[4].x;
+    for (;; sleep(2)) {
+        one->x = x;
+        other->x = other_x;
+        one->kind = other->kind = 7;
+        sleep(900);
+        one->kind = other->kind = 0;
+        sleep(900);
+    }
+}
+struct opponent { u32 variable; s32 file; u32 other_variable; s32 other_file, chr, bank, bank_file; };
+NOT_TRIED(80085af8, it reads the disc)
+PORT(80085af8) void begin_duel(void) {                          // one after the other, or nobody
+    TABLE(opponent, opponents, 0x800ac43c, 16);
+    GLOBAL(s32, which, 0x800d7e48);
+    enum { FIRST_WAVE = 0x1010, COMMON = 0, LAST = 16 };
+    if (which >= 0) {
+        const opponent &he = opponents[which];
+        S32(0x800d7a9c) = 0;
+        everything_there();
+        if (he.bank) {
+            u32 to = take_memory(file_size(0x76) + file_size(he.bank_file) + file_size(0xb3));
+            to += load_tunes(COMMON, to);
+            to += load_tunes(he.bank, to);
+            load_tunes(LAST, to);
+            s32 place = FIRST_WAVE;
+            place += load_waves(COMMON, place);
+            place += load_waves(he.bank, place);
+            load_waves(LAST, place);
+        }
+        load_file_for(he.variable, he.file);
+        if (he.other_variable) load_file_for(he.other_variable, he.other_file);
+        self->a0 = self->a1 = self->a3 = 0;
+        self->me.at = 0x21;
+        self->script.at = 0;
+        self->a8 = -0x4215;
+        self->a9 = S32(0x800d7f94) = -0x12c00;
+        self->a2 = he.chr;
+        spawn(0x71, begin_foe);
+        S32(0x800d7a9c) = 1;
+        hero_waits = 0;
+    } else {
+        S32(0x800d82e8) = 0;
+        may_begin = 0;
+        load_file_for(OWN, 0x3b);
+        everything_there();
+        keep_pieces_moving();
+        hang_ropes();
+        spawn_at(ANYBODY, 0x80132608);
+        spawn(ANYBODY, open_and_close_vents);
+    }
+    no_music();
+    play_music(0x22c);
+    start_fires();
 }
 
 PORT(80032d60) void take_level(void) {
@@ -1010,8 +1119,8 @@ NOT_TRIED(8002a830, it reads the disc)
 PORT(8002a830) void new_game(void) {
     keeps_health = 0;
     r800abe34();
-    r80084180();
-    r80083da4();
+    forget_all_tunes();
+    forget_all_waves();
     free_memory();
     shared_done();
     reset_game();

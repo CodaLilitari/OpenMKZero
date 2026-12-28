@@ -553,10 +553,10 @@ PORT(80046b38) void stop_and_wait(obj *o, u16 frames) { stop(o); sleep(frames); 
 // The answer everywhere: YES if it has hit
 PORT(8003d6bc) u16 strike(addr blow, s32 how) {
     S16(0x800d82b0) = -1;
-    if (S32(0x800d7670) || S32(0x800d7674) || U8(0x800d7eee)) return U16(0x800d829c) = r8003d7ac(blow, how & 0xffff);
+    if (S32(0x800d7670) || S32(0x800d7674) || U8(0x800d7eee)) return U16(0x800d829c) = strikes(blow, how & 0xffff);
     {
         fast_stack here;
-        U16(0x800d829c) = r8003d7ac(blow, how & 0xffff);
+        U16(0x800d829c) = strikes(blow, how & 0xffff);
     }
     if (S16(0x800d82b0) >= 0) play_sound(S16(0x800d82b0), 0, 0x40);
     return U16(0x800d829c);
