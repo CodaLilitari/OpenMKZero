@@ -35,6 +35,8 @@ unsigned host_files(const char *folder, const char *ending, char **names, unsign
 bool trying;
 static const trial_rule *rules;
 trial_rule::trial_rule(const char *routine, bool (*condition)(void)) : name(routine), holds(condition), next(rules) { rules = this; }
+static const trial_gift *gifts;
+trial_gift::trial_gift(const char *routine, u32 n, u32 (*made)(void)) : name(routine), which(n), value(made), next(gifts) { gifts = this; }
 
 namespace trials {                    // the game has names like these too
 
@@ -268,7 +270,7 @@ static bool one(bool native) {
     running->sleeps = running->note_count = running->call_count = 0;
     running->text[0] = 0;
     begin();
-    if (!native && !can_happen()) { running->how = STOPPED; return false; }
+    if (!can_happen()) { running->how = STOPPED; return false; }
     if (!_setjmp(out)) {
         host_alarm(4);
         trying = true;
@@ -369,6 +371,8 @@ static void choose(const routine &r, const choices &c, u64 seed) {
         u32 &a = now.arguments[l.argument];
         if ((s32)a < l.low || (s32)a > l.high) a = l.low + (s32)roll(l.high - l.low + 1);
     }
+    for (const trial_gift *gift = gifts; gift; gift = gift->next)
+        if (!strcmp(gift->name, r.name)) now.arguments[gift->which] = gift->value();
     now.sleeps_allowed = roll(4) == 0 ? 0 : 1 + roll(40);
     // What a pointer to data leads to: numbers of every size, in halves or words.
     for (u32 i = 0, style = 0, range = 1; i < sizeof spare / 4; i++) {
@@ -431,6 +435,8 @@ static int level_in(void) {
 }
 
 }
+
+u32 any(u32 count) { return count ? trials::roll(count) : 0; }
 
 [[noreturn]] void trial_over(ending how, u32 detail) {
     trials::running->how = how;

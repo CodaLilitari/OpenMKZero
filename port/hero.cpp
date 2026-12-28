@@ -80,9 +80,9 @@ static void die(obj *o) {
 static state do_stand(obj *o) {
     if (self->action == 0x502) for (;;) sleep(1);
     set_may(self->me, STANDING);
-    if (!self->health && !self->on_ledge && !self->in_air) die(o);
-    if (self->on_ledge) return HANG;
-    if (self->me->fe8 < 0 && hero_may.at != NOTHING) return GRIP;
+    if (!self->health && !self->on_rope && !self->in_air) die(o);
+    if (self->on_rope) return HANG;
+    if (self->me->grip < 0 && hero_may.at != NOTHING) return GRIP;
     if (*self->buttons & DOWN) return CROUCH;
     self->f3c0 = 0;
     stand();
@@ -135,7 +135,7 @@ static state walk(obj *o, u16 way) {
     self->each_frame = way;
     self->a4 = (o->flags & MIRRORED) ^ (way == LEFT ? MIRRORED : 0);
     self->action = 0;
-    if (self->on_ledge) {                                       // along the edge he holds
+    if (self->on_rope) {                                       // along the edge he holds
         while (self->each_frame & *self->buttons && self->f378 > 0) {
             sleep(1);
             if (wants_leap(&next)) return next;
@@ -216,7 +216,7 @@ static void swing(s32 by) {                                     // up or down th
 
 static state do_jump(obj *o) {
     state next;
-    if (self->on_ledge) {
+    if (self->on_rope) {
         self->script.at = 40;
         set_rate(4);
         set_speed(o, 0);
@@ -245,7 +245,7 @@ static state do_jump(obj *o) {
 }
 
 static state do_crouch(obj *o) {
-    if (self->on_ledge) {
+    if (self->on_rope) {
         self->each_frame = DOWN;
         do {
             o->fall = o->speed = 0;
@@ -449,10 +449,10 @@ static state hang_on(obj *o) {
             u16 b = *self->buttons;
             if (b & (LEFT | RIGHT)) {
                 self->held->held = nullptr;
-                if (self->on_ledge) self->f3ec = 12;
+                if (self->on_rope) self->f3ec = 12;
                 self->held = nullptr;
                 self->f39c = 0;
-                self->on_ledge = 0;
+                self->on_rope = 0;
                 hero_obj->x += hero_obj->flags & MIRRORED ? 0x2800 : -0x2800;
                 hero_obj->depth = fighters_depth;
                 hero_obj->was_x = hero_obj->x;
@@ -465,7 +465,7 @@ static state hang_on(obj *o) {
         u16 b = *self->buttons & 0xf000;
         if (b == RIGHT) return LEAP_RIGHT;
         if (b == LEFT) return LEAP_LEFT;
-        if (S32(guest_of(&ledges[self->held->f380]) + 0x14) & 0x8000) continue;
+        if (ropes[self->held->f380].kind & 0x8000) continue;
         for (state next = OTHER; next == OTHER;) {
             if (!turned && *self->buttons & TURN_BUTTON) {
                 start_script(41);
@@ -511,7 +511,7 @@ static state grip(obj *o) {
         if (!(b & DOWN)) continue;
         self->action = 0x30a;
         self->ground = 0x7d0000;
-        self->me->fe8 = 0;
+        self->me->grip = 0;
         self->me->y += 0x800;
         self->me->was_y += 0xc00;
         self->a6 = 0;
@@ -521,7 +521,7 @@ static state grip(obj *o) {
     play_sound(0xa0, 0, my_side());
     play_voice(8, 0, my_side(), self->me->chr);
     set_speed(o, self->me->flags & MIRRORED ? -0x1cccc : 0x1cccc);
-    self->me->fe8 = 0;
+    self->me->grip = 0;
     self->action = 0x308;
     set_script(0, 26);
     self->script++;
@@ -542,7 +542,7 @@ PORT(8003a674) void hero_control(void) {
     s32 script = 0;
     state next = ARRIVE;
     if (!S32(0x800d8084)) {
-        if (self->on_ledge) next = HANG;
+        if (self->on_rope) next = HANG;
         else { next = (state)self->f3dc; self->f3dc = 0; }
     }
     for (;;) switch (next) {
@@ -670,10 +670,9 @@ PORT(80040270) u16 can_throw(obj *o, u16 within) {
         if (it->look & 0x108 || p->action == 0x502 || p->action == 0x304 || it->y < p->ground || rows_apart(me, it) > 128) continue;
         s32 away = points_apart(me, it);
         if (o->path && it->path)
-            away = (absolute(me->along - it->along) << 8) /
-                   S32(U32(0x800d80ac) + o->path * 0x270 + U8(guest_of(o) + 0xe2) * 4 - 0xdc) >> 4;
+            away = (absolute(me->along - it->along) << 8) / paths[o->path - 1].pace[(u8)(o->along >> 16)] >> 4;
         if (within < away || faces(me, it) == NO || faces(it, me) == NO) continue;
-        if (r80035074(it, me)) return NO;
+        if (wall_between(it, me)) return NO;
         if (self == hero) counter_throw(p);
         if (p->f3c4 == 0x504 || p->me->chr == 11 || p->me->chr == 29) continue;
         thrown = p;

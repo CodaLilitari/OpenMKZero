@@ -31,24 +31,24 @@ PORT(800204c0) void take_geometry(geometry_file *file, u32 *tables, ptr<mesh> *w
         U32(0x800d8174) = light + lit * 16;
         for (s32 i = 0; i < count; i++) {
             if (!m[i].count) continue;
-            if (m[i].quads.at == 0xffffffff) { m[i].quads.at = quad + quads * 36; quads += m[i].count; }
-            else m[i].quads = m[m[i].quads.at].quads;           // the same ones as another's
-            if (!m[i].like) { m[i].lights.at = light + lights * 16; lights += m[i].count; }
+            if (m[i].faces.at == 0xffffffff) { m[i].faces.at = quad + quads * 36; quads += m[i].count; }
+            else m[i].faces = m[m[i].faces.at].faces;           // the same ones as another's
+            if (!m[i].like) { m[i].colours.at = light + lights * 16; lights += m[i].count; }
         }
         guest<>(0x8009c6f8, 0);
     }
     for (s32 i = 0; i < file->mesh_count; i++) {
         if (!m[i].like) continue;
-        if (m[m[i].like - 1].like) { give_up(0); m[i].lights = m[16].lights; }
-        else m[i].lights = m[m[i].like - 1].lights;
+        if (m[m[i].like - 1].like) { give_up(0); m[i].colours = m[16].colours; }
+        else m[i].colours = m[m[i].like - 1].colours;
     }
     *where = m;
     if (!tables) return;
-    zone_count = 0;
+    wall_count = 0;
     if (tables[0] == 0x112233) {
-        u32 at = take_table(guest_of(tables) + 4, zones, zone_count);
+        u32 at = take_table(guest_of(tables) + 4, walls, wall_count);
         at = take_table(at, floors, floor_count);
-        at = take_table(at, ledges, ledge_count);
+        at = take_table(at, ropes, rope_count);
         at = take_table(at, places, place_count);
         at = take_table(at, markers, marker_count);
         take_table(at, paths, path_count);

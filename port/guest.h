@@ -141,7 +141,8 @@ template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no
 #define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
 
-// TRY_WHEN(routine, condition): only then can the game get there; the trials leave the rest out.
+// TRY_WHEN(routine, condition): only then can the game get there; the trials leave the rest out. The
+// condition may put things right first, since it is asked before either of the two runs.
 struct trial_rule {
     const char *name;
     bool (*holds)(void);
@@ -149,3 +150,13 @@ struct trial_rule {
     trial_rule(const char *routine, bool (*condition)(void));
 };
 #define TRY_WHEN(routine, ...) static const trial_rule rule_for_##routine(#routine, [] { return (bool)(__VA_ARGS__); });
+
+// TRY_WITH(routine, n, value): what the trials pass as its argument n. any(count) is a number below count.
+struct trial_gift {
+    const char *name;
+    u32 which, (*value)(void);
+    const trial_gift *next;
+    trial_gift(const char *routine, u32 n, u32 (*made)(void));
+};
+u32 any(u32 count);
+#define TRY_WITH(routine, n, ...) static const trial_gift gift_##n##_for_##routine(#routine, n, [] { return (u32)(__VA_ARGS__); });

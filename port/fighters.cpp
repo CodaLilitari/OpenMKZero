@@ -157,7 +157,7 @@ PORT(8003d3b4) void go_in_front(void) {
         self->me->depth = fighters_depth;
         return;
     }
-    if (hero && !hero->on_ledge) { hero->me->depth = fighters_depth; hero->me->fec = 1; }
+    if (hero && !hero->on_rope) { hero->me->depth = fighters_depth; hero->me->fec = 1; }
     self->me->depth = fighters_depth;
     self->me->fec = 0;
 }
@@ -182,10 +182,10 @@ PORT(80044e40) void begin_move(obj *o) {
 
 PORT(8004524c) void let_go(proc *p) {
     self->ground = 0x1000000;
-    if (p->on_ledge && p->held) { S32(p->held.at + 0x344) = 0; p->f3ec = 12; }
+    if (p->on_rope && p->held) { S32(p->held.at + 0x344) = 0; p->f3ec = 12; }
     if (p == hero) p->f39c = 0;
     p->held = nullptr;
-    p->on_ledge = 0;
+    p->on_rope = 0;
 }
 
 PORT(800454bc) void clear_move(void) {
@@ -408,7 +408,7 @@ PORT(80044610) void jump(obj *o, s32 speed, s32 rise, s32 gravity, u16 rate, s32
         if (self->each_frame) guest<>(self->each_frame);
         animate();
         if (self->me->chr == 8 && self->me->y > -0xa0700) become_at(0x8013b934);
-    } while (o->y < self->ground && self->in_air && !self->on_ledge);
+    } while (o->y < self->ground && self->in_air && !self->on_rope);
     o->gravity = 0;
     stop(o);
     settle(o);
@@ -539,7 +539,7 @@ PORT(80046b68) void fall_down(obj *o) {
             land();
             end_move(self->me);
         }
-    } while (o->y < self->ground && self->in_air && !self->on_ledge);
+    } while (o->y < self->ground && self->in_air && !self->on_rope);
     self->in_air = 0;
     o->gravity = 0;
     stop(o);
@@ -585,9 +585,9 @@ PORT(80040700) u16 attack(u16 how, u16 frames, u16 action, s16 script, u16 last,
 // For a hit in the air the two hang there for a moment. NO if he is still up afterwards.
 PORT(800463c4) u16 hang(obj *o, s32 frames) {
     self->in_air = 1;
-    if (o->y < self->ground && !self->on_ledge) {
+    if (o->y < self->ground && !self->on_rope) {
         s32 n = frames >> 1;
-        do { sleep(2); n--; } while (o->y < self->ground && !self->on_ledge && n);
+        do { sleep(2); n--; } while (o->y < self->ground && !self->on_rope && n);
         if (!n && o->y < self->ground) return NO;
     }
     self->in_air = 0;

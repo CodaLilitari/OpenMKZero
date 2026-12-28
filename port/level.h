@@ -2,33 +2,59 @@
 #pragma once
 #include "mkz.h"
 
+struct face {                   // a quad with a picture: its corners go round, and what else it needs stands behind them
+    svec at[4];
+    u16 uv3, uv2;
+    s16 texture() const { return at[0].w; }
+    s16 palette() const { return at[1].w; }
+    u16 uv0() const { return at[2].w; }
+    u16 uv1() const { return at[3].w; }
+};
+static_assert(sizeof(face) == 0x24, "face");
+struct lights { u32 at[4]; };   // a colour for each corner, the way the graphics unit wants them
+
 struct mesh {                   // quads that are drawn together
     s32 count;
-    ptr<u8> quads, lights;
-    u8 f0c[0x3a - 0x0c];
+    ptr<face> faces;
+    ptr<lights> colours;
+    u8 f0c[0x18 - 0x0c];
+    matrix place;
+    s16 band;                   // where in the ordering table: 32 entries each. Bit 8: it glows
     s16 frame_count;            // of a moving picture on it
     ptr<u8> frames;
     s32 like;                   // it has the lights of this one, less 1
     s32 f44;
 };
-struct zone { u8 f00[0x3c]; };
-struct ground { u8 f00[0xb8]; };
+struct wall { s32 x, y, z, w, h, f14; u32 kind; u8 f1c[0x20]; };                  // a block nobody gets into. y is its foot
+struct platform { s32 x, y, z, count; svec points[16]; s32 f90; u32 kind; s32 f98, f9c[4], camera_y, fb0, slack; };
+struct rope { s32 x, y, z, count; s16 band, there; u32 kind; u8 f18[0x20]; svec points[16]; };
 struct spot { u8 f00[0x3c]; };
-struct marker { u8 f00[0x18]; };
-struct path { u8 f00[0x270]; };
-static_assert(sizeof(mesh) == 0x48, "mesh");
+struct marker { s32 x, y, z, r, g, b; };                                         // the light around it
+struct walkway {                // a curve through points, for levels that turn
+    s32 f000, count, x, y, z;
+    svec points[48];
+    s32 pace[45];               // from speed to parts of the way between two points
+    s32 there;
+    u32 kind;
+    u8 f250[0x1c];
+    s32 start;
+};
+static_assert(sizeof(mesh) == 0x48 && sizeof(wall) == 0x3c && sizeof(platform) == 0xb8 && sizeof(rope) == 0xb8 &&
+              sizeof(walkway) == 0x270 && offsetof(walkway, pace) == 0x194 && offsetof(platform, kind) == 0x94, "level");
 
 GLOBAL(s32, mesh_count, 0x800d7620);
 GLOBAL(ptr<mesh>, meshes, 0x800d8070);
-GLOBAL(ptr<zone>, zones, 0x800d7d88);
-GLOBAL(s32, zone_count, 0x800d7e10);
-GLOBAL(ptr<ground>, floors, 0x800d7f18);
+GLOBAL(ptr<wall>, walls, 0x800d7d88);
+GLOBAL(s32, wall_count, 0x800d7e10);
+TABLE(u8, wall_there, 0x800f9198, 200);
+GLOBAL(ptr<platform>, floors, 0x800d7f18);
 GLOBAL(s32, floor_count, 0x800d7f78);
-GLOBAL(ptr<ground>, ledges, 0x800d7da4);
-GLOBAL(s32, ledge_count, 0x800d7e28);
+TABLE(u8, floor_there, 0x80128be8, 200);
+GLOBAL(ptr<rope>, ropes, 0x800d7da4);
+GLOBAL(s32, rope_count, 0x800d7e28);
 GLOBAL(ptr<spot>, places, 0x800d7d7c);
 GLOBAL(s32, place_count, 0x800d82e0);
 GLOBAL(ptr<marker>, markers, 0x800d81e0);
 GLOBAL(s32, marker_count, 0x800d8230);
-GLOBAL(ptr<path>, paths, 0x800d80ac);
+GLOBAL(ptr<walkway>, paths, 0x800d80ac);
 GLOBAL(s32, path_count, 0x800d810c);

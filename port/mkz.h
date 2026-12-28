@@ -55,7 +55,7 @@ struct proc {
     u16 rate, rate_left;        // 3a6: frames per picture of an animation, and left of this one
     u16 action;                 // 3aa: what it is doing. Others go by this.
     s16 f3ac, f3ae;
-    s16 on_ledge;               // 3b0
+    s16 on_rope;                // 3b0
     u16 in_air;                 // 3b2: frames since it left the ground
     s32 ground;                 // 3b4: y of what is below it
     s32 f3b8;
@@ -80,7 +80,8 @@ static_assert(sizeof(proc) == 0x420 && offsetof(proc, buttons) == 0x338 && offse
 struct obj {
     ptr<obj> next;
     ptr<proc> owner;
-    s32 kind, f0c;
+    s32 kind;
+    s32 floor_y;                // 00c: of the nearest floor below
     s32 gravity;                // 010
     s32 speed, fall;            // 014: along the way it faces, and down
     s32 f1c;
@@ -113,8 +114,8 @@ struct obj {
     s32 fd0, fd4;
     s32 height;                 // 0d8: from its point to its feet
     s32 path;                   // 0dc: the walkway it is on, or 0
-    s32 along;                  // 0e0: how far along that
-    s32 fe4, fe8;
+    s32 along, was_along;       // 0e0: how far along that, in points and 65536ths
+    s32 grip;                   // 0e8: ~n: it hangs from the edge of floor n. n: it is tied to floor n
     s16 fec, fee;
     s32 ff0;
     ptr<obj> ff4;
@@ -145,15 +146,17 @@ struct packet {
 };
 static_assert(sizeof(packet) == 0x34, "packet");
 
-// One of the two pictures that are drawn in turn: its settings, its ordering tables and its packets
+// One of the two pictures that are drawn in turn: its settings, its ordering table and its packets. What
+// stands at the end of the table is drawn first.
+enum { FARTHEST = 1023, BACKDROP = 1000 };
 struct frame {
     u8 draw[0x5c], show[0x14];
-    u32 order[1000];            // 0070
-    u32 order2[1000];           // 1010
-    u8 packets[0xfa70 - 0x1fb0];
+    u32 order[1024];            // 0070
+    u8 packets[0xfa70 - 0x1070];
     ptr<packet> next;           // fa70: where the next packet goes
+    u32 spare[10], spare_end, spare_count, fa_a4;
 };
-static_assert(offsetof(frame, next) == 0xfa70, "frame");
+static_assert(offsetof(frame, next) == 0xfa70 && sizeof(frame) == 0xfaa8, "frame");
 
 // A picture in video memory, and a palette
 struct texture {
