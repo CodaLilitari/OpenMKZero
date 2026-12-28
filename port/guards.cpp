@@ -221,3 +221,42 @@ PORT(8006c2f4) void fly_as_spell(void) {
     }
     vanish_from(slot);
 }
+
+// ---- one takes the hero by his collar and kicks him away ----------------------------------------------------------------------------------
+PORT(80064d34) void hold_and_kick(void) {
+    enum { FOR_NOW = 3000 };
+    static const struct { s16 side, down; s16 wait; } way[] = {{120, -16, 20}, {25, -40, 4}, {41, -24, 50}, {30, 0, 4}, {-52, 17, 4}, {-14, 32, 4}};
+    obj *o = self->me;
+    begin_move(o);
+    play_voice(11, 0, my_side(), self->me->chr);
+    set_script(1, 0);
+    play_on(4);
+    if (!hits(17)) { sleep(45); return; }
+    stop(hero->me);
+    if (blocked) { sleep(25); return; }
+    not_pushed = FOR_NOW;
+    {
+        acting_as he(hero);
+        hero_obj->look |= 0x80;
+        set_script(0, 32);
+        last_picture();
+        play(hero->me);
+    }
+    put_with(o, hero->me);
+    hero->in_air = 1;
+    for (const auto &w : way) {
+        bool first = &w == way;
+        step(hero->me, w.side, w.down);
+        if (first) { acting_as he(hero); face_foe(hero->me); }
+        else play(o);
+        sleep(w.wait);
+    }
+    voice(0, 2);
+    play_on(4);
+    hero_obj->look &= ~0x80;
+    not_pushed = 0;
+    hits(18);
+    play_on(4);
+    sleep(30);
+    play_on(4);
+}

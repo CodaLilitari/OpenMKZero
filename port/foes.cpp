@@ -705,8 +705,8 @@ TRY_WHEN(what_next, knows_his_rope())
 PORT(800163d0) void what_next(void) {
     enum { BIG_ONE = 29 };
     if (self->me->chr == BIG_ONE) {
-        if (self->me->tag == 0x40) become(r80070efc);
-        become(r80071748);
+        if (self->me->tag == 0x40) become(reach_out_with_arm);
+        become(hover_and_fight);
     }
     at_work(what_next);
     if (self->f39c) {                                           // he is off the rope
@@ -754,7 +754,7 @@ PORT(80016b80) void from_middle(void) {
 static void against_crouching(void) {                           // one of them has something of his own for it
     if (self->me->chr != 11 || hero_is_low() != YES) return;
     s32 n = skill();
-    if (n >= 8 || (n >= 4 && chance_by_skill(table<u16>(0x800ac06c)) == YES)) r8001f1bc();
+    if (n >= 8 || (n >= 4 && chance_by_skill(table<u16>(0x800ac06c)) == YES)) do_columns();
     else back_a_step();
 }
 PORT(80016ca4) void from_near(void) {
@@ -793,7 +793,7 @@ PORT(8001e8b4) void announce(void) {
     }
     if (self->me->chr == BIG_ONE)
         for (u16 pid = 2; pid < 4; pid++)
-            if (!find_process(pid, 0xffff) && self->pid != pid) { spawn(pid, r800711d4)->f394 = guest_of(self); break; }
+            if (!find_process(pid, 0xffff) && self->pid != pid) { spawn(pid, be_the_arm)->f394 = guest_of(self); break; }
     u16 chr = self->me->chr;
     if (chr == 11 || chr == 27 || chr == BIG_ONE) two_in_view(512, 800);
     chr = self->me->chr;
@@ -969,7 +969,7 @@ PORT(8001c28c) void leap_shot(void) { block_or_sweep(); over_shot(); }
 PORT(8001c344) void crouch_under_shot(void) { block_or_sweep(); under_shot(); }
 static void quan_chi_answers(void) {
     if (self->me->chr == 27 && chance_by_skill(table<u16>(0x800abf30)) == YES && absolute(self->me->x - hero->me->x) > 0x12c00)
-        become(r800202c8);
+        become(do_go_and_come);
 }
 PORT(8001c3fc) void answer_shot_2(void) { quan_chi_answers(); answer(hero_does(self), 0x800abfc4); }
 PORT(8001c524) void answer_shot_3(void) { quan_chi_answers(); answer(hero_does(self), 0x800abfcc); }
@@ -1068,7 +1068,7 @@ PORT(8001d7e8) void answer_if_it_hits(void) {
     answer(hero_does(self), 0x800abff0);
 }
 PORT(8001d858) void duck_and_uppercut(void) {
-    if (self->me->chr >= 21 && self->me->chr < 25) r8001f9d4();
+    if (self->me->chr >= 21 && self->me->chr < 25) do_cast_low();
     if (!can(NO_CROUCH)) become(block_attack);
     duck();
     stay_while_attacked(128);

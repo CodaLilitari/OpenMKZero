@@ -34,6 +34,8 @@ enum who { SUB_ZERO = 4, WIND_GOD = 8, WATER_GOD = 11, FIRE_GOD, KIA, SCORPION =
 struct standing { s16 left, together, now, wait; };
 TABLE(standing, standings, 0x80130348, 400);
 GLOBAL(ptr<proc>, last_foe, 0x800d8100);
+GLOBAL(u16, reaching, 0x800d7fa8);
+GLOBAL(s32, now, 0x800d8284);                                  // a clock of ticks
 GLOBAL(ptr<proc>, thrown, 0x800d80b4);                         // whom somebody takes hold of
 // Two of them do not just fall: they stand dazed, and the hero's next uppercut takes the head off.
 enum { DAZED = 2, FALLING = 1 };

@@ -12,7 +12,6 @@ struct find {
 };
 enum { NEEDS_NO_ROOM = 2, PLAIN = 3, STANDS_STILL = 4 };
 enum { BENDS_DOWN = 0x30c, CROUCHES = 0x303, NOT_THERE = 0x8000 };
-GLOBAL(u16, reaching, 0x800d7fa8);
 
 namespace {
 struct floating {               // what an animation needs between two turns

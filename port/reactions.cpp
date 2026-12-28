@@ -1461,7 +1461,7 @@ PORT(8006032c) void freeze(void) {
     self->action = FROZEN;
     self->f3b8 = 0;
     o->look &= ~8;
-    if (o->chr == SHINNOK) r80071a9c(); else sleep(256);
+    if (o->chr == SHINNOK) wait_frozen(); else sleep(256);
     thaw();
 }
 PORT(8006030c) void be_frozen(void) { freeze(); }

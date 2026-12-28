@@ -1,13 +1,13 @@
 // What the buttons do. Each press and each release is a process of its own: it notes the button, and starts
 // what the fighter may do just now. Also the pause menu.
 #include "mkz.h"
+#include "play.h"
 
 // The buttons by number: high and low punch, block, high and low kick, throw, then up, down, left and
 // right, run and turn.
 enum { HIGH_PUNCH, LOW_PUNCH, BLOCK, HIGH_KICK, LOW_KICK, USE, UP_, DOWN_, LEFT_, RIGHT_, RUN, TURN };
 enum : u32 { PRESSED = 0x800f8b98, HIS_PRESSED = 0x800f8bf8, MOVED = 0x800f8c58, HE_MOVED = 0x800f8cb8,
     RELEASED = 0x800f8d18, HIS_RELEASED = 0x800f8d78 };          // the last 22 of each: see earlier_button
-GLOBAL(s32, now, 0x800d8284);                   // a clock of ticks
 GLOBAL(s32, turns_asked, 0x800d7684);
 GLOBAL(u16, first_pad_plays, 0x800d8126);
 GLOBAL(u16, second_pad_plays, 0x800d8128);
