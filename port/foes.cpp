@@ -643,7 +643,7 @@ PORT(80017cc4) void after_run_skilled(void) { do_one(of_mine(AFTER_RUN_SKILLED))
 PORT(80017e38) void throw_something(void) {
     self->a0 = S16(0x800bc03c + self->me->chr * 2);
     if (self->a0 < 0) walk_to_near();
-    else r80073508(self->a0 & 0xffff);
+    else throw_ice(self->a0 & 0xffff);
 }
 PORT(80017e9c) u16 may_throw(void) { return skill() >= 2 ? YES : NO; }
 PORT(80017da4) void walk_instead(void) { walk_to_near(); }

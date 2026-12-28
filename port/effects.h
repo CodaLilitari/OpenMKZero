@@ -21,6 +21,12 @@ inline addr blow_of(const obj *o, s32 n) { return U32(U32(0x80010fc8 + o->chr * 
 inline bool hits(s32 n) { return strike(blow_of(self->me, n), 0) == YES; }          // with his blow n
 void ring_grows(s32 size, s32 by, s32 frames, s32 brighter);     // what the next ring of light is to do
 
+// A ring in two halves, each a quad: see spread_upright_ring
+struct face; struct lights; struct mesh;
+void shape_ring(face *halves, s16 size, bool flat);
+void light_ring(lights &l, u8 r, u8 g, u8 b);
+void make_ring(mesh *m, face *faces, lights *colours, s16 size, s16 palette, bool flat);
+
 // For the trials: that a file is in memory, and what one of the variables of the process is to hold
 inline bool has_file(u32 variable) { return U32(variable) >> 24 == 0x80; }
 inline bool with(s32 proc::*field, u32 what) { self->*field = what; return true; }

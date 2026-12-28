@@ -1201,20 +1201,20 @@ PORT(80058c6c) void be_thrown_off(void) {
     play_script(6, 32);
     end_move(o);
 }
-PORT(80058cf8) void burn(void) {                                // about the place a9
+PORT(80058cf8) void slip(void) {                                // on the ice around a9
     enum { WAY = 0x7333 };
     obj *o = self->me;
     s16 n = self->a8;
-    s32 fire = self->a9;
+    s32 middle = self->a9;
     drop_load(o);
     drop_form(self->me);
     turn_as_he_is(o);
     self->action = 0x624;
     self->hits--;
-    set_speed(o, fire < o->x ? WAY : -WAY);
+    set_speed(o, middle < o->x ? WAY : -WAY);
     set_script(0, 32);
     for (s16 other = 0; n < 188; n++) {
-        s32 away = o->x - fire;
+        s32 away = o->x - middle;
         if (absolute(away) > 0x4800) set_speed(o, away < 0 ? WAY : -WAY);
         other ^= 1;
         if (other && (play(o) & 3) == 2) { set_script(0, 32); play(o); }

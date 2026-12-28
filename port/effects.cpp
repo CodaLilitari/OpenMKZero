@@ -719,42 +719,37 @@ PORT(8007e5f8) void open_wider(void) {
 
 // ---- rings of light ------------------------------------------------------------------------------------------------------------------
 enum { SHINES = 0x3e, RING = 600 };
-struct ring_shape { face halves[2]; };
 // Two quads with one half of the ring each, upright or flat on the ground
-static void shape_ring(ring_shape &r, s16 size, bool flat) {
+void shape_ring(face *halves, s16 size, bool flat) {
     static const s8 upright[2][4][2] = {{{1, -1}, {1, 1}, {0, 1}, {0, -1}}, {{0, -1}, {0, 1}, {-1, 1}, {-1, -1}}},
         lying[2][4][2] = {{{1, -1}, {0, -1}, {0, 1}, {1, 1}}, {{0, -1}, {-1, -1}, {-1, 1}, {0, 1}}};
     for (int half = 0; half < 2; half++)
         for (int n = 0; n < 4; n++) {
             const s8 *at = (flat ? lying : upright)[half][n];
-            svec &corner = r.halves[half].at[n];
+            svec &corner = halves[half].at[n];
             corner.x = at[0] * size;
             (flat ? corner.z : corner.y) = at[1] * size;
         }
 }
-static void grow_ring(mesh *m, face *faces, lights *colours, bool flat) {
-    s32 brighter = S32(0x800d7db4), by = S32(0x800d7db8), frames_ = S32(0x800d7dc8);
-    memset((void *)faces, 0, 2 * sizeof *faces);
-    for (int half = 0; half < 2; half++)
-        for (int n = 0; n < 4; n++) {
-            u8 *light = (u8 *)&colours[half].at[n];
-            light[0] = self->a4;
-            light[1] = self->a5;
-            light[2] = self->a6;
-            if (!n) light[3] = SHINES;
-        }
-    s16 palette = share_palette(RINGS, 256, 0);
-    if (palette < 0) leave();
-    s32 size = S32(0x800d7dc0);
-    ring_shape &shape = *(ring_shape *)faces;
-    shape_ring(shape, size, flat);
+void light_ring(lights &l, u8 r, u8 g, u8 b) {
+    for (int n = 0; n < 4; n++) {
+        u8 *light = (u8 *)&l.at[n];
+        light[0] = r;
+        light[1] = g;
+        light[2] = b;
+        if (!n) light[3] = SHINES;
+    }
+}
+void make_ring(mesh *m, face *faces, lights *colours, s16 size, s16 palette, bool flat) {
     enum { ACROSS = 31, DOWN = 63 << 8 };
     static const u16 upright[2][4] = {{0, DOWN, ACROSS, DOWN | ACROSS}, {ACROSS, DOWN | ACROSS, 0, DOWN}},      // uv0, uv1, uv2, uv3
         lying[2][4] = {{0, ACROSS, DOWN, DOWN | ACROSS}, {ACROSS, 0, DOWN | ACROSS, DOWN}};
+    memset((void *)faces, 0, 2 * sizeof *faces);
+    shape_ring(faces, size, flat);
     for (int half = 0; half < 2; half++) {
         const u16 *uv = (flat ? lying : upright)[half];
         faces[half].at[0].w = RING;
-        faces[half].at[1].w = palette - 128;
+        faces[half].at[1].w = palette;
         faces[half].at[2].w = uv[0];
         faces[half].at[3].w = uv[1];
         faces[half].uv2 = uv[2];
@@ -764,6 +759,14 @@ static void grow_ring(mesh *m, face *faces, lights *colours, bool flat) {
     m->faces = faces;
     m->count = 2;
     m->colours = colours;
+}
+static void grow_ring(mesh *m, face *faces, lights *colours, bool flat) {
+    s32 brighter = S32(0x800d7db4), by = S32(0x800d7db8), frames_ = S32(0x800d7dc8);
+    for (int half = 0; half < 2; half++) light_ring(colours[half], self->a4, self->a5, self->a6);
+    s16 palette = share_palette(RINGS, 256, 0);
+    if (palette < 0) leave();
+    s32 size = S32(0x800d7dc0);
+    make_ring(m, faces, colours, size, palette - 128, flat);
     RotMatrixYXZ(table<svec>(0x800d7af8), &m->place);
     m->place.t[0] = self->a0 >> 8;
     m->place.t[1] = self->a1 >> 8;
@@ -775,7 +778,7 @@ static void grow_ring(mesh *m, face *faces, lights *colours, bool flat) {
     insert(o, &scene);
     for (s32 n = 0; n < frames_; n++) {
         for (int half = 0; half < 2; half++) for (u32 &corner : colours[half].at) ((u8 *)&corner)[2] += brighter;
-        shape_ring(shape, size += by, flat);
+        shape_ring(faces, size += by, flat);
         sleep(2);
     }
     take_out(o, &scene);
@@ -893,10 +896,10 @@ PORT(8007f168) void fall_to_pieces(void) {                      // a process: a8
     leave();
 }
 
-// ---- fire on a floor, that burns whoever stands in it --------------------------------------------------------------------------------------
-TRY_WHEN(burn_there, with(&proc::a0, any(floor_count)))
-PORT(8007cf1c) void burn_there(void) {                          // before self->me, on the floor a0
-    enum { BURNS = 0x624, WIDE = 0x4800, LONG = 188 };
+// ---- ice on a floor: whoever comes slips --------------------------------------------------------------------------------------
+TRY_WHEN(ice_on_floor, with(&proc::a0, any(floor_count)))
+PORT(8007cf1c) void ice_on_floor(void) {                          // before self->me, on the floor a0
+    enum { SLIPS = 0x624, WIDE = 0x4800, LONG = 188 };
     proc *he = nullptr;
     S16(0x800d7d60) = 1;
     const obj *thrower = self->me;
@@ -927,14 +930,14 @@ PORT(8007cf1c) void burn_there(void) {                          // before self->
     for (s32 n = 0; n < LONG;) {
         for (int i = 0; i < 4; i++) {
             proc *p = find_process(2 + i, 0xffff);
-            if (!p || p->action == BURNS || p->action == REELS || p->action == FROZEN || p->action == DEAD || p->in_air) continue;
+            if (!p || p->action == SLIPS || p->action == REELS || p->action == FROZEN || p->action == DEAD || p->in_air) continue;
             if (p->me->chr == WATER_GOD || p->me->y != o->y - 0xd800 || absolute(o->x - p->me->x) >= WIDE) continue;
             he = p;
             if (p->me->chr != FIRE_GOD) {
                 p->a8 = n;
-                p->func = AT(burn);
+                p->func = AT(slip);
                 p->a9 = o->x;
-                make_do(AT(burn), p);
+                make_do(AT(slip), p);
             } else {
                 sound(0x145);
                 proc *flames = spawn(0x28, burn_where_he_was);
@@ -944,7 +947,7 @@ PORT(8007cf1c) void burn_there(void) {                          // before self->
             }
         }
         sleep(2);
-        if (he && he->action != BURNS) break;
+        if (he && he->action != SLIPS) break;
         n++;
     }
     play(o); sleep(8);
