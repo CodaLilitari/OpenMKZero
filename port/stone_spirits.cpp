@@ -161,9 +161,9 @@ PORT(earth, 80131e70) void sound_of_dying(void) {
     on_stack<request> how;
     how->which = 0;
     play_kept_sound(0xd8, DYING_SOUND, my_side(), how);
-    while (r800a3924(DYING_SOUND) == 3) {
+    while (channel_state(DYING_SOUND) == 3) {
         how->side = my_side();
-        r800a37a0(DYING_SOUND, (request *)how);
+        change_tune(DYING_SOUND, (request *)how);
         sleep(2);
     }
     leave();
@@ -225,7 +225,7 @@ PORT(earth, 80131f78) void spirit_dies(const spirit *kind, s32 goes_on, s16 colo
         goes_on = 0;
         play_on(n);
         if (n == 1) {
-            r800a3c08(DYING_SOUND);
+            stop_channel(DYING_SOUND);
             sound(0xcc);
             spawn(ANYBODY, ring_of_dying);
             death_dust.ground = self->a2;
@@ -256,14 +256,14 @@ static void hover(s32 ticks) { for (s32 n = 0; n < ticks; n++) { guard_itself();
 struct hum_ { bool is_on; on_stack<request> how; };
 static void keep_humming(hum_ &h, s32 which) {
     if (!hero_is_about()) {
-        if (h.is_on) { h.is_on = false; r800a3c08(which + FIRST_HUM); }
+        if (h.is_on) { h.is_on = false; stop_channel(which + FIRST_HUM); }
     } else if (!h.is_on) {
         h.how->which = 0;
         play_kept_sound(0xb4 + which, which + FIRST_HUM, my_side(), h.how);
         h.is_on = true;
     } else {
         h.how->side = my_side();
-        r800a37a0(which + FIRST_HUM, (request *)h.how);
+        change_tune(which + FIRST_HUM, (request *)h.how);
     }
 }
 NOT_TRIED(earth, 80132244, it is all of its life)
@@ -338,7 +338,7 @@ PORT(earth, 80132244) void live_as_spirit(void) {               // a0 which of t
         self->me->look |= SEE_THROUGH;
         self->me->fall = 0;
         self->me->gravity = 0;
-        r800a3c08(which + FIRST_HUM);
+        stop_channel(which + FIRST_HUM);
         if (hero_is_about()) play_sound(0xb3, which + FIRST_HUM, my_side());
         self->script.at = spirits_file + kind->is_gone;
         for (s32 n = 0; n < 2 * k.gone; n++) {

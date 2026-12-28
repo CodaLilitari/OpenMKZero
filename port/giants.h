@@ -18,7 +18,7 @@ inline const motion *now_playing(void) { return (const motion *)(const s32 *)sel
 inline u8 giants_side(void) { return side_of_x(giant_obj->x); }
 inline void loud_from_giant(s32 n) {                            // louder than usual
     last_request.which = 0x100;
-    last_request.f0b = 1;
+    last_request.echo = 1;
     play_kept_sound(n, 0, giants_side(), &last_request);
 }
 inline void sound_from_giant(s32 n, s32 how = 0) { play_sound(n, how, giants_side()); }

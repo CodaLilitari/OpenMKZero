@@ -55,14 +55,14 @@ PORT(80048c68) s32 use_vitality(void) { hero->health = hero->f356 = hero->f358 =
 PORT(80048c88) s32 use_life(void) { lives++; return 1; }
 
 static s32 use_icon(u32 bit) {
-    if (at_lock & bit) { opened |= bit; r800ab8d8(choose_sound); }
+    if (at_lock & bit) { opened |= bit; play_number(choose_sound); }
     return 0;
 }
 static s32 use_all_three(s32 first) {
     if ((at_lock & 7) != 7) return 0;
     s32 have = 0;
     for (s32 thing : things) have += (u32)(thing - first) < 3;
-    if (have == 3) { opened = 7; r800ab8d8(choose_sound); }
+    if (have == 3) { opened = 7; play_number(choose_sound); }
     return 0;
 }
 PORT(80048ca8) s32 use_fortress_icon(void) { return use_all_three(FIRST_FORTRESS_ICON); }
@@ -495,27 +495,27 @@ PORT(8004a1ec) void look_at_things(void) {
                 bool one = held == -1;
                 if (pad_now & UP && thing_before(one ? &place : &other, one ? &line : &other_line) == YES) {
                     no_words_for = one ? 2 : 1;
-                    r800ab8d8(move_sound);
+                    play_number(move_sound);
                 }
                 if (pad_now & DOWN && next_thing(one ? &place : &other, one ? &line : &other_line) == YES) {
                     no_words_for = 1;
-                    r800ab8d8(move_sound);
+                    play_number(move_sound);
                 }
                 if (pad_now & COMBINE) {
                     if (one) {
                         held = things[place];
                         other = place;
                         other_line = line;
-                        r800ab8d8(choose_sound);
+                        play_number(choose_sound);
                     } else {
                         s32 sound = combine(&place, &line, &other, &other_line, held) ? choose_sound : wrong_sound;
                         held = -1;
-                        r800ab8d8(sound);
+                        play_number(sound);
                     }
                 }
                 if (pad_now & USE && held == -1 && guest<s32>(U32(0x800ad084 + things[place] * 4))) {
                     things[place] = NOTHING_;
-                    r800ab8d8(choose_sound);
+                    play_number(choose_sound);
                     if (line) thing_before(&place, &line);
                     else if (count_things() > 0) first_thing(&place);
                     else if (special_moves > 0) page = 1;
@@ -527,12 +527,12 @@ PORT(8004a1ec) void look_at_things(void) {
                     if (pad_now & RIGHT && move < special_moves - 1) {
                         move++;
                         if (++move_shown >= 6) { move_shown = 5; scroll_to += 32; }
-                        r800ab8d8(move_sound);
+                        play_number(move_sound);
                     }
                     if (pad_now & LEFT && move > 0) {
                         move--;
                         if (--move_shown < 0) { move_shown = 0; scroll_to -= 32; }
-                        r800ab8d8(move_sound);
+                        play_number(move_sound);
                     }
                 }
             }

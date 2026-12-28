@@ -33,7 +33,7 @@ template <class F> static void slide_door(s32 piece, s32 way, F at_each_step) { 
         meshes[piece].place.t[2] += way * step;
         sleep(2);
     }
-    r800abc1c(0x6b);
+    stop_tune(0x6b);
 }
 static bool stands_before(const wall &w, u16 pid) { proc *p = find_process(pid, 0xffff); return p && w.x >= p->me->x >> 8; }
 static void load_what_is_behind(s16 piece) {
@@ -148,7 +148,7 @@ PORT(prison, 8013197c) void show_gate_of_sorcerer(void) {       // it opens, and
     self->me->scale_x = self->me->scale_y = SIZE;
     play_sound(0x1ea, GOES_ON, 0);
     for (int n = 0; n < 60; n++) { animate(); sleep(2); }
-    r800a3c08(GOES_ON);
+    stop_channel(GOES_ON);
     play_sound(0x22f, 0, 0);
     self->script.at -= 8;
     while (first < self->script.at) { play(self->me); self->script.at -= 8; sleep(2); }        // backwards
@@ -267,7 +267,7 @@ static void ride(const lift &l, const lift_buttons &b, s32 from, s32 to) {
         s32 away = absolute(meshes[l.piece].place.t[0] - (hero_obj->x >> 8)) >> 3;
         how->loud = away >= HEARD ? 0 : HEARD - 1 - away;
         how->side = side_of_place(meshes[l.piece].place.t[0]);
-        r800a37a0(LIFT_MOVES, (request *)how);
+        change_tune(LIFT_MOVES, (request *)how);
         meshes[l.piece].place.t[1] += by;
         meshes[l.other_piece].place.t[1] += by;
         f.y += by;
@@ -276,7 +276,7 @@ static void ride(const lift &l, const lift_buttons &b, s32 from, s32 to) {
         for (obj *o : b.there) if (o) o->y += by << 8;
         sleep(2);
     }
-    r800a3c08(LIFT_MOVES);
+    stop_channel(LIFT_MOVES);
     play_sound_at(0x12e, 0, how->side, how->loud);
 }
 NOT_TRIED(prison, 80132560, it never ends)
@@ -634,7 +634,7 @@ NOT_TRIED(prison, 801350ec, it is the end of the stage)
 PORT(prison, 801350ec) void be_caught(void) {
     enum { CORRIDOR = 0x3a42ff, SONG = 0x232, IS_BEATEN = 30 };
     while (hero_obj->x <= CORRIDOR || hero->in_air || !stands_or_walks()) sleep(2);
-    r800a3c08(1);
+    stop_channel(1);
     play_song(SONG);
     set_may(hero_obj, NOTHING);
     busy = 1;
@@ -680,7 +680,7 @@ PORT(prison, 80135490) void work_beams(void) {                  // a process tha
     hum->which = 0;
     play_kept_sound(0x116, HUMS, 0, hum);
     quiet();
-    r800a37a0(HUMS, (request *)hum);
+    change_tune(HUMS, (request *)hum);
     walls[27].x += 216;
     walls[28].x -= 40;
     list_images((ptr<const moving_image> *)*images);
@@ -690,7 +690,7 @@ PORT(prison, 80135490) void work_beams(void) {                  // a process tha
     for (bool draws = true;; sleep(2)) {
         s32 x = hero_obj->x >> 8;
         if (absolute(x - MIDDLE - first_post[0]) > SEEN_FROM) {
-            if (hum->loud) { quiet(); r800a37a0(HUMS, (request *)hum); }
+            if (hum->loud) { quiet(); change_tune(HUMS, (request *)hum); }
             continue;
         }
         s32 least = FAR, nearest = 0;
@@ -701,7 +701,7 @@ PORT(prison, 80135490) void work_beams(void) {                  // a process tha
             hum->loud = least >= HEARD ? 0 : HEARD - 1 - least;
             hum->side = side_of_place(meshes[beams[nearest]].place.t[0]);
         }
-        r800a37a0(HUMS, (request *)hum);
+        change_tune(HUMS, (request *)hum);
         if (draws) { if (++picture >= PICTURES) picture = 0; send_one_image((*images)[picture]); }
         draws = !draws;
         if (!standings[GUARDS].left && standings[GUARDS].now <= 0) {

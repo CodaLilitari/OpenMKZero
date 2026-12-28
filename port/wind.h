@@ -21,6 +21,6 @@ inline void no_dust(void) { for (s32 n = 1; n < 7; n++) dust[n].chance = 0; }
 inline void begin_own_song(s32 number) {                        // without a change to what the others are begun with
     on_stack<request> how;
     how->which = 256;
-    how->f0b = 1;
-    r800a350c(number, 1, (request *)how);
+    how->echo = 1;
+    play_tune(number, 1, (request *)how);
 }

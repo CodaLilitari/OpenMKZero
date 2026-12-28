@@ -215,9 +215,10 @@ static const u32 leftovers[] = {0x80118e4cu, 0x801288f4u, 0x800d2308u};
 enum { LEFTOVERS = sizeof leftovers / sizeof *leftovers };
 static const left_over *left_overs;                           // and what single levels leave: see LEFT_OVER
 left_over::left_over(const char *a, u32 b, u32 c) : level(a), from(b), to(c), next(left_overs) { left_overs = this; }
+static bool is_there(const left_over *o) { return !strcmp(o->level, "main") || has_code_of(o->level); }
 bool port_leftover(u32 at) {
     for (u32 a : leftovers) if (a == at) return true;
-    for (const left_over *o = left_overs; o; o = o->next) if (at >= o->from && at < o->to && has_code_of(o->level)) return true;
+    for (const left_over *o = left_overs; o; o = o->next) if (at >= o->from && at < o->to && is_there(o)) return true;
     return false;
 }
 
@@ -404,7 +405,7 @@ static u64 memory_checksum(void) {
     u32 kept[LEFTOVERS];
     clear_unused_colours();
     for (int i = 0; i < LEFTOVERS; i++) { memcpy(&kept[i], host_of(leftovers[i]), 4); memset(host_of(leftovers[i]), 0, 4); }
-    for (const left_over *o = left_overs; o; o = o->next) if (has_code_of(o->level)) memset(host_of(o->from), 0, o->to - o->from);
+    for (const left_over *o = left_overs; o; o = o->next) if (is_there(o)) memset(host_of(o->from), 0, o->to - o->from);
     u64 h = checksum(0x10000, PROCESSES, 1);
     for (unsigned i = 0; i < COUNT; i++) {
         u32 p = PROCESSES + i * SIZE;

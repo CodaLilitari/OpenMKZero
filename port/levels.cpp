@@ -96,8 +96,8 @@ static void load_geometry(s32 file, s32 tables) {
 static void shared_done(void) { shared_end = memory_end(); }
 
 static void set_volumes(s32 music, s32 sound) {
-    r800a2c10((u8)(music_volume * music / 100));
-    r800a2a44((u8)(sound_volume * sound / 100));
+    set_loudness_of_music((u8)(music_volume * music / 100));
+    set_loudness_of_sounds((u8)(sound_volume * sound / 100));
 }
 
 static void camera_at_hero(void) {
@@ -198,7 +198,7 @@ PORT(8002aed0) void loading_screen(void) {                      // a0: the level
 }
 
 PORT(8007f068) void set_brightness(s16 light) { for (u16 &row : brightness) row = light; }
-PORT(80083950) void no_music(void) { r800abe34(); }
+PORT(80083950) void no_music(void) { stop_all_tunes(); }
 PORT(800822a0) void remember_backdrop(void) { U32(0x800d8058) = U32(BACKDROP_FILE); }
 
 // ---- before a level -----------------------------------------------------------------------------------------------------
@@ -307,7 +307,7 @@ static void with_room(s32 x, s32 w, u32 bytes, void (*play)(s16), s16 film) {
 }
 NOT_TRIED(8002b4e8, it plays a film)
 PORT(8002b4e8) void film_between(s16 film) {
-    r800abe34();
+    stop_all_tunes();
     free_memory();
     with_room(320, 64, 0x10000, [](s16 which) { play_film(which, 1); }, film);
 }
@@ -353,7 +353,7 @@ static void begin_play(void) {
 NOT_TRIED(8002b688, it reads the disc)
 PORT(8002b688) void begin_temple(void) {
     prepare_level();
-    r800abe34();
+    stop_all_tunes();
     skip_scene = 0;
     first_scene = 0;
     if (!stage) {
@@ -364,7 +364,7 @@ PORT(8002b688) void begin_temple(void) {
         hero_waits = 1;
         first_scene = 1;
     }
-    r800abe34();
+    stop_all_tunes();
     loading(first_scene ? 0 : -1);
     eye_height = 0x8c00;
     S32(0x800d76a4) = 0;
@@ -541,7 +541,7 @@ PORT(8002cb34) void begin_water(void) {
 NOT_TRIED(8002bd10, it reads the disc)
 PORT(8002bd10) void begin_earth(void) {
     prepare_level();
-    r800abe34();
+    stop_all_tunes();
     if (!stage) {
         keeps_health = 0;
         if (!skip_scene) { film_between(25); between_levels(); }
@@ -760,8 +760,8 @@ PORT(8002e130) void begin_arena(void) {
     load_moving_pictures(0x3d);
     load_level_sounds();
     set_volumes(127, 127);
-    S32(0x800ecb28) = 256;
-    U8(0x800ecb33) = 1;
+    song_request.which = 256;
+    song_request.echo = 1;
     load_weapons();
     u32 made = load_file(0x3c), places = load_file(0x3f);
     load_file_for(BACKDROP_FILE, 0x3a);
@@ -875,7 +875,7 @@ PORT(8002efbc) void begin_fortress(void) {
         s32 to = pressed_buttons() & 4 ? 8 : pressed_buttons() & 1 ? 9 : 0;
         if (to) { loaded = 0; stage = to; }
     }
-    r800abe34();
+    stop_all_tunes();
     if (!stage) { keeps_health = 0; stage = 1; }
     if (!loaded && stage == 8) film_between(11);
     if (!loaded && stage == 9) film_between(S16(0x80135d96) ? 12 : 21);
@@ -955,8 +955,8 @@ PORT(8002efbc) void begin_fortress(void) {
     show_loading = 0;
     show_objects = 1;
     set_volumes(127, 127);
-    if (stage == 8) r800a2c10(U8(0x800d7846));
-    if (stage == 9) r800a2c10((u8)(music_volume * 80 / 100));
+    if (stage == 8) set_loudness_of_music(U8(0x800d7846));
+    if (stage == 9) set_loudness_of_music((u8)(music_volume * 80 / 100));
     begin_song(stage < 8 ? guarded() ? (stage == 4 ? 574 : 573) : 572 : stage == 8 ? 580 : 581);
     spawn(0x75, start_play);
     leave();
@@ -966,7 +966,7 @@ NOT_TRIED(8002b594, it plays films)
 PORT(8002b594) void show_ending(void) {
     keeps_health = 0;
     free_all_memory();
-    r800abe34();
+    stop_all_tunes();
     free_memory();
     with_room(320, 64, 0x10000, [](s16) {
         play_film(13, 1);
@@ -1123,7 +1123,7 @@ static void load_menu_pictures(void) {
 NOT_TRIED(8002a830, it reads the disc)
 PORT(8002a830) void new_game(void) {
     keeps_health = 0;
-    r800abe34();
+    stop_all_tunes();
     forget_all_tunes();
     forget_all_waves();
     free_memory();
@@ -1202,7 +1202,7 @@ PORT(8002aa18) void choose_opponent(void) {
 // ---- the menu -----------------------------------------------------------------------------------------------------------------------
 NOT_TRIED(80031148, it reads the disc)
 PORT(80031148) void prepare_menu(void) {
-    r800abe34();
+    stop_all_tunes();
     bare_screen();
     S32(0x800d76b4) = 0;
     loaded = 0;

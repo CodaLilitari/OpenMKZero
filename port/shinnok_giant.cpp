@@ -67,7 +67,7 @@ PORT(fortress, 8013114c) void open_way_out(void) {              // on the side t
         s32 beside = left ? -eye.x : eye.x;                     // louder the nearer the camera is
         how->loud = beside >= HEARD_FROM ? LOUD : beside < 0 ? 0 : LOUD - (HEARD_FROM - beside) / 1969;
         how->side = my_side();
-        r800a37a0(GOES_ON, (request *)how);
+        change_tune(GOES_ON, (request *)how);
         if ((left ? hero_obj->x < x : x < hero_obj->x) && hero->health) break;
         animate();
         if (n == SEEN_AT_ONCE) { scene_has_camera = 0; eye.limited = 0; eye.pace = 0; hero_waits = 0; }
@@ -76,7 +76,7 @@ PORT(fortress, 8013114c) void open_way_out(void) {              // on the side t
     hero_is_out = 1;
     hero_waits = 1;
     hero_obj->look |= HIDDEN;
-    r800a3c08(GOES_ON);
+    stop_channel(GOES_ON);
     sound(0x22f);
     self->script.at -= 8;
     while (first < self->script.at) { play(self->me); self->script.at -= 8; sleep(2); }        // backwards
@@ -144,7 +144,7 @@ static void become_giant(obj *o) {
     set_speed(o, 0);
     free_slot(self->me->slot);
     self->me->slot = reserve_slot(170, 197);
-    r800a3c08(1);
+    stop_channel(1);
     play_sound(0x1eb, 0, side_of_x(self->me->x));
     play_on(4);
     play_song(SONG);
@@ -221,7 +221,7 @@ static void lose_or_find_him(void) {                            // whatever happ
     if (!hero->health) set_motion(table<s32>(his_motions), TURNS);
     else {
         set_motion(table<s32>(his_motions), LOSES_HIM);
-        r800a3c08(1);
+        stop_channel(1);
         play_song(SONG);
         sound_from_giant(0x1ed);
     }
@@ -260,7 +260,7 @@ PORT(fortress, 8013193c) void fight_as_giant(void) {
         play_motion();
         camera_free();
         giant_obj->z = -1;
-        r800a3c08(1);
+        stop_channel(1);
         play_song(SONG);
         while (!hero_is_out) sleep(2);
         sleep(60);

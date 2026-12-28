@@ -113,7 +113,7 @@ PORT(8005499c) void show_finds(void) {                          // a process: a0
             free_slot(shown[got].slot);
             drop_palette(shown[got].palette);
         }
-        if (!room && kind != PLAIN && kind != STANDS_STILL && kind != NEEDS_NO_ROOM) r800ab8d8(wrong_sound);
+        if (!room && kind != PLAIN && kind != STANDS_STILL && kind != NEEDS_NO_ROOM) play_number(wrong_sound);
         take_up(shown[got]);
         reaching = 0;
         wanted = -1;

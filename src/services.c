@@ -143,12 +143,13 @@ void mkz_services_setup(void) {
     else if (pad && strcmp(pad, "reference")) psx_game_option_reject("pad");
 }
 
-/* Asking for the time, the last frame drawn or a voice's state changes nothing, and setting the same
- * thing twice is as good as once. Everything else a comparison of two versions must not do twice. */
+/* Asking for the time or the last frame drawn changes nothing, and setting the same thing twice is as good
+ * as once. Everything else a comparison of two versions must not do twice. Which voices are heard is not
+ * the same the second time, since the first has released some. */
 static int repeatable(const psx_cpu *c, uint32_t entry, unsigned family) {
     if (entry == 0x800945e4u) return (int32_t)c->r[4] < 0 || c->r[4] == 1;
     if (entry == 0x8009fe30u) return 1;
-    if (family == SPU) return entry != 0x80092e30u;
+    if (family == SPU) return entry != 0x80092e30u && entry != 0x800a90dcu;
     if (family == GPU) return entry != 0x8009c238u && entry != 0x8009ccf8u;
     return 0;
 }

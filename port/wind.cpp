@@ -282,7 +282,7 @@ PORT(wind, 80132720) void turn_fan(void) {                      // from when he 
             if (loud > 0) {
                 begin();
                 how->loud = loud;
-                r800a37a0(TURNS, (request *)how);
+                change_tune(TURNS, (request *)how);
             } else if (is_heard) { stop_sound(SOUND); is_heard = false; }
             each_number(BLADES, [](s32 n) { move_piece(n); });
         }
@@ -563,7 +563,7 @@ static void draw_into_pillar(const spot &s, s32 way) {          // the nearer th
     if (by > TOO_FAST) hero_obj->speed = hero_obj->f58 = way * FAST;
     else hero_obj->x += way * ((by >> 8) + (by >> 7));
 }
-static void hear_by_distance(request &r, s32 channel, s32 loud) { r.loud = loud; r800a37a0(channel, &r); }
+static void hear_by_distance(request &r, s32 channel, s32 loud) { r.loud = loud; change_tune(channel, &r); }
 enum what {
     SKY_ENDS = 0, TO_SUMMIT = 2, INTO_CAVE, BRIDGE_FALLS, PATH_FALLS, UPDRAFT_IN_STORM, WHIRLWIND_MOVES, TOP_OF_VIEW = 10, WHIRLWIND_DOWN, WHIRLWIND_UP,
     UPDRAFT, LEDGE_FALLS, FLAGS_HEARD, MILLS_HEARD, FIRST_LOCK = 19, OUT_OF_CAVE, INTO_HOUSE, HOWLING_NEAR, FLAPPING_NEAR, CHECKPOINT, DUST_HERE, UPDRAFT_ALWAYS,

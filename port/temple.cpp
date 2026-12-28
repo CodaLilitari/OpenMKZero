@@ -35,7 +35,7 @@ enum { DOOR_MOVES = 10 };                                       // which sound: 
 static void door_sound(const piece_door &d) { play_sound(0x3c, DOOR_MOVES, side_of_place(meshes[d.piece].place.t[0])); }
 static void open_door(const piece_door &d) {
     if (last_place(d.like) > 0) { s32 n; do { n = move_piece_like(d.piece, d.like); sleep(2); } while (n < last_place(d.like)); }
-    r800a3c08(DOOR_MOVES);
+    stop_channel(DOOR_MOVES);
     wall_there[d.wall] = 0;
 }
 static void leave_open(const piece_door &d) { move_piece_back_like(d.piece, d.like); wall_there[d.wall] = 0; }
@@ -61,7 +61,7 @@ PORT(temple, 801310d0) void meet_scorpion(void) {               // a process: th
     if (stage != 3) {
         door_sound(d);
         if (meshes[d.piece].f44 >= 2) { s32 n; do { n = move_piece_back_like(d.piece, d.like); sleep(2); } while (n >= 2); }
-        r800a3c08(DOOR_MOVES);
+        stop_channel(DOOR_MOVES);
         wall_there[d.wall] = 1;
         if (!(hero_obj->flags & MIRRORED)) { hero_plays(3, 1); sleep(8); }
         hero_plays(1, 3);
@@ -184,7 +184,7 @@ PORT(temple, 80131bc8) void comrade_leaves(void) {
     for (s32 n = 0; n < 30; n++) {
         runs.loud -= 3;
         runs.side = my_side();
-        r800a37a0(3, &runs);
+        change_tune(3, &runs);
         animate();
         sleep(2);
     }
@@ -370,8 +370,8 @@ PORT(temple, 80132bd4) void scroll_is_heard(void) {             // the louder th
     if (!sounds_of_scroll) { if (eye.y <= DEEP) return; }
     else if (!is_there() && hum.side != 127) {
         hum.side = 127;
-        r800a3c08(HUM);
-        r800a3c08(WATER_RUNS);
+        stop_channel(HUM);
+        stop_channel(WATER_RUNS);
         sounds_of_scroll = -1;
     }
     if (sounds_of_scroll == -1) {
@@ -387,8 +387,8 @@ PORT(temple, 80132bd4) void scroll_is_heard(void) {             // the louder th
     }
     if (sounds_of_scroll != 1) return;
     if (x > NEAR) {
-        r800a3c08(HUM);
-        r800a3c08(WATER_RUNS);
+        stop_channel(HUM);
+        stop_channel(WATER_RUNS);
         sounds_of_scroll = 0;
         return;
     }
@@ -396,11 +396,11 @@ PORT(temple, 80132bd4) void scroll_is_heard(void) {             // the louder th
     if (is_there()) {
         hum.side = side_of_x(self->me->x);
         hum.loud = loud;
-        r800a37a0(HUM, &hum);
+        change_tune(HUM, &hum);
     }
     water_sound.side = 0;
     water_sound.loud = loud;
-    r800a37a0(WATER_RUNS, &water_sound);
+    change_tune(WATER_RUNS, &water_sound);
 }
 NOT_TRIED(temple, 80132ea4, it never ends)
 PORT(temple, 80132ea4) void show_scroll(void) {                 // it hovers until it is taken

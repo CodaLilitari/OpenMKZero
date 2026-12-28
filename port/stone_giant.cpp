@@ -593,7 +593,7 @@ PORT(8008a4f0) void wake_giant(void) {
 NOT_TRIED(8008b244, it reads the disc)
 PORT(8008b244) void giant_falls(void) {
     enum { NEAR_VIEW = 512, LOW = 0xe6c00, ROLLS_ON = 38, HANDS = 66, FACE = 69, HIS_SOUNDS = 9, LEVELS_SOUNDS = 8, CLOUD = 0x55 };
-    r800a3c08(1);
+    stop_channel(1);
     play_song(0x21e);
     hero_waits = 1;
     set_may(hero_obj, NOTHING);
@@ -640,10 +640,10 @@ PORT(8008b244) void giant_falls(void) {
     S16(0x800d7a94) = 0;
     eye.limited = 0;
     eye.pace = 0;
-    while (r800ab940(0x1d7) == 3 || find_process(CLOUD, 0xffff)) sleep(2);
+    while (tune_state(0x1d7) == 3 || find_process(CLOUD, 0xffff)) sleep(2);
     sleep(30);
     S32(0x800d7630) = 4;
-    r800a3c08(1);
+    stop_channel(1);
     play_song(0x21c);
     spawn(ANYBODY, show_wait);
     sleep(4);

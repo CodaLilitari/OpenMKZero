@@ -109,7 +109,7 @@ static void hear_flame(request *how, s32 which, s32 x) {        // that many dot
     how->side = side_of_x(x << 8);
     s32 away = (s16)absolute(x - (hero_obj->x >> 8)) >> 3;
     how->loud = away >= HEARD ? 0 : HEARD - 1 - away;
-    r800a37a0(which, how);
+    change_tune(which, how);
 }
 struct jets { s16 on[3], wait, goes_on; };                      // a step of a pattern
 NOT_TRIED(fire, 80131694, it never ends)
@@ -172,7 +172,7 @@ PORT(fire, 801350d4) void light_hot_wall(void) {
     bool burns = false, by_twos = false;
     s32 since = 0;
     auto put = [](s32 n) { const spot &s = places[wall_parts[burning_wall].places[n]]; flames[n].x = s.x; flames[n].y = s.y; };
-    auto hear = [&] { how->side = side_of_place(flames[1].x); r800a37a0(ROARS, (request *)how); };
+    auto hear = [&] { how->side = side_of_place(flames[1].x); change_tune(ROARS, (request *)how); };
     burning_wall = 0;
     for (;; sleep(4)) {
         if (hot_wall && !burns) {
@@ -314,7 +314,7 @@ PORT(fire, 80133500) void spike_hero(void) {
         if (loud > 0) {
             if (end_sound(GRINDS) != STOPS) play_kept_sound(GRINDS, KEPT, 0, how);
             how->loud = loud;
-            r800a37a0(KEPT, (request *)how);
+            change_tune(KEPT, (request *)how);
         } else if (end_sound(GRINDS) == STOPS) stop_sound(GRINDS);
     }
 }
@@ -350,7 +350,7 @@ PORT(fire, 80131ce4) void move_platform_of_fire(void) {         // a process: a0
     sleep(12);
     play_kept_sound(HUMS, sound, 0, how);
     how->loud = 0;
-    r800a37a0(sound, (request *)how);
+    change_tune(sound, (request *)how);
     s32 by = self->a3, home = floors[floor].y, y = home + height;
     for (const s16 *n = pieces; *n != -1; n++) ((s32 *)meshes[*n].f0c)[1] = meshes[*n].place.t[1];
     for (;; sleep(2)) {
@@ -362,7 +362,7 @@ PORT(fire, 80131ce4) void move_platform_of_fire(void) {         // a process: a0
         s32 away = absolute(f.x - (hero_obj->x >> 8)) >> 4;
         how->side = side_of_place(f.x);
         how->loud = away >= HEARD ? 0 : HEARD - 1 - away;
-        r800a37a0(sound, (request *)how);
+        change_tune(sound, (request *)how);
         f.y = y;
         walls[its_wall].y = y + WALL_BELOW;
         f.slack = by;

@@ -10,11 +10,11 @@ enum { THROWS_ICE = 0x1a, BLASTS = 0x1f, THROWS_IN_AIR = 0x20 };                
 enum { AHEAD, UPWARDS, AT_FLOOR };
 GLOBAL(s16, aim, 0x800d7d38);
 GLOBAL(s32, statue_slot, 0x800d7bb0);
-static u32 hum(void) { return 0x80130260; }                     // how the ice sounds while it flies: a request
+GLOBAL(request, hum, 0x80130260);                               // how the ice sounds while it flies
 
 static void restart_hum(void) {
-    if (r800a3924(7) == 3) r800abc1c(7);
-    play_kept_sound(0, 7, my_side(), table<request>(hum()));
+    if (channel_state(7) == 3) stop_tune(7);
+    play_kept_sound(0, 7, my_side(), &hum);
 }
 
 // ---- pictures of ice --------------------------------------------------------------------------------------------------------
@@ -42,7 +42,7 @@ static void burst_of_ice(s32 x, s32 y, s32 z, s32 picture, s32 rate, bool fades,
 }
 PORT(8007462c) void break_ice(void) {                           // a process: at a0, a1, a2
     self->f39c = 0x100;
-    play_sound(1, 0, U8(hum() + 5));
+    play_sound(1, 0, hum.side);
     burst_of_ice(self->a0, self->a1, self->a2, 7, 4, true, AT(rings_of_ice));
     leave();
 }
@@ -64,8 +64,8 @@ PORT(80075958) u16 fly_until_it_hits(obj *o, u16 blow) {
     u16 hit;
     do {
         sleep(1);
-        U8(hum() + 5) = my_side();
-        r800a37a0(7, hum());
+        hum.side = my_side();
+        change_tune(7, &hum);
         animate();
         if (is_out_of_view(self->me)) end_shot(o);
         if (left-- < 0) end_shot(o);
@@ -79,7 +79,7 @@ PORT(80075958) u16 fly_until_it_hits(obj *o, u16 blow) {
 PORT(80074744) void ice_hits(void) {
     obj *o = self->me;
     self->f39c = 0x100;
-    play_sound(1, 0, U8(hum() + 5));
+    play_sound(1, 0, hum.side);
     self->action = 0x500;
     self->me->fall = 0;
     self->me->speed = 0;

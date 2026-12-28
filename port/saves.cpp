@@ -95,7 +95,7 @@ PORT(8004fc2c) void load_game(s32 n) {
     other_prison = g.other_prison;
     credits = g.credits;
     kill_all(0, 0);
-    r800abe34();
+    stop_all_tunes();
     forget_all_tunes();
     forget_all_waves();
     loaded = 0;
@@ -319,7 +319,7 @@ PORT(80050548) void between_levels(void) {
     kill(dragons);
     kill_all(0, 0);
     forget_shared_palettes();
-    r800abe34();
+    stop_all_tunes();
     forget_all_tunes();
     forget_all_waves();
 }

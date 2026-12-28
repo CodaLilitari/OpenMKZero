@@ -6,9 +6,9 @@ void print_hints(bool select, bool back) {
     if (select) { print_hint(0x800d7980, 22); print_hint(0x80014b78, 40); }
     if (back) { print_hint(0x800d7984, 222); print_hint(0x800d7988, 240); }
 }
-static void menu_music(void) { r800a350c(555, 1, 0x800ecb28); }
+static void menu_music(void) { play_song(555); }
 static void play_films(const s16 *films, s32 count) {
-    r800abe34();
+    stop_all_tunes();
     for (; count; count--) play_film(*films++, 1);
     blank_screens(320);
     menu_music();
@@ -61,8 +61,8 @@ PORT(8004d1e4) void set_disc_volume(void) {
     guest<>(0x8009594c, mix);
 }
 static void set_music_and_effects(void) {
-    r800a2c10((u8)(music_volume * 127 / 100));
-    r800a2a44((u8)(sound_volume * 127 / 100));
+    set_loudness_of_music((u8)(music_volume * 127 / 100));
+    set_loudness_of_sounds((u8)(sound_volume * 127 / 100));
     set_disc_volume();
 }
 NOT_TRIED(8004ddc8, it is a menu. port.py compare goes through it)
@@ -294,12 +294,12 @@ NOT_TRIED(8004d250, it is a menu. port.py compare goes through it)
 PORT(8004d250) void options_menu(proc *dragons) {
     static const u32 lines[] = {0x80014bdc, 0x80014bf8, 0x80014c0c, 0x80014b08, 0x80014c18, 0x80014c28};
     static const s16 preview[] = {16};
-    r800a2c10((u8)(music_volume * 127 / 100));
+    set_loudness_of_music((u8)(music_volume * 127 / 100));
     s32 line = 0;
-    r800a2a44((u8)(sound_volume * 127 / 100));
-    r800a3c08(1);
-    S32(0x800ecb28) = 256;
-    U8(0x800ecb33) = 1;
+    set_loudness_of_sounds((u8)(sound_volume * 127 / 100));
+    stop_channel(1);
+    song_request.which = 256;
+    song_request.echo = 1;
     menu_music();
     set_disc_volume();
     for (u32 before = ~0u;; before = pad_now, sleep(1)) {
@@ -314,7 +314,7 @@ PORT(8004d250) void options_menu(proc *dragons) {
             case 3: password_menu(dragons); break;
             case 4: settings_menu(dragons); difficulty = kept_difficulty; break;
             case 5: play_films(preview, 1); break;
-            default: r800abe34(); return;
+            default: stop_all_tunes(); return;
             }
             before = ~0u;
         }
@@ -363,7 +363,7 @@ PORT(8004fe14) void title_menu(void) {
             options_menu(dragons);
         }
         if (wait-- < 0) {
-            r800abe34();
+            stop_all_tunes();
             forget_all_tunes();
             forget_all_waves();
             kill_all(0, 0);

@@ -345,7 +345,7 @@ static void sway_down(int count, s32 frames) {                  // the same pict
 PORT(80066468) void boil_away(void) {
     enum { HISS = 0x100, HISS_2 = 0x101 };
     spawn(ANYBODY, hold_hero);
-    r800a3c08(1);
+    stop_channel(1);
     kill_all(MUSIC_OF_FIGHT, 0xffff);
     self->a0 = 1000;
     self->a2 = -0x20000;

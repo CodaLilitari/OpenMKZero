@@ -182,9 +182,9 @@ static void ride(const lift &l, s16 by, s32 left, s32 right) {
         s32 x = hero_obj->x >> 8, y = hero_obj->y >> 8;
         if ((left >= x || x >= right) && !hero->in_air) by = absolute(y - l.upper) < absolute(y - l.lower) ? -5 : 5;          // he got off
         sleep(2);
-        if ((by == -5 && f.y == l.upper + BRAKES) || (by == 5 && f.y == l.lower - BRAKES)) { r800a3c08(MOVES); play_sound(0x1ef, 0, 0x3f); }
+        if ((by == -5 && f.y == l.upper + BRAKES) || (by == 5 && f.y == l.lower - BRAKES)) { stop_channel(MOVES); play_sound(0x1ef, 0, 0x3f); }
     } while (f.y != l.upper && f.y != l.lower);
-    r800a3c08(MOVES);
+    stop_channel(MOVES);
     if (scene_has_camera) {
         eye.left = NO_LIMIT_LEFT;
         scene_has_camera = 0;
@@ -239,7 +239,7 @@ static void bring_guardian(const room &r, s32 n) {              // the door shut
     door_sound(r, 0x1f1);
     for (s32 i = 1; i < last_place(door_pieces[0]); i++) { shut_doors(r); sleep(2); }
     door_sound(r, 0x1f2);
-    r800abe34();
+    stop_all_tunes();
     U8(0x800d8292) = 1;
     take_away_fighters();
     sleep(4);
@@ -250,7 +250,7 @@ static void bring_guardian(const room &r, s32 n) {              // the door shut
     forget_waves(SMALL_WAVES);
     load_waves(r.waves, sound_mark);
     load_file_for(r.where, r.file);
-    r800a3c08(1);
+    stop_channel(1);
     play_song(n != 2 ? 0x23d : 0x23e);
     show_loading = 0;
     spawn(PLACER, place_foes);
@@ -258,7 +258,7 @@ static void bring_guardian(const room &r, s32 n) {              // the door shut
 }
 static void bring_small_ones_back(const room &r) {
     enum { SMALL_WAVES = 27, SONG = 0x23c };
-    r800abe34();
+    stop_all_tunes();
     take_away_fighters();
     kill_all(PLACER, 0xffff);
     spawn(ANYBODY, show_wait);
@@ -271,7 +271,7 @@ static void bring_small_ones_back(const room &r) {
     U8(0x800d8292) = 0;
     show_loading = 0;
     spawn(PLACER, place_foes);
-    r800a3c08(1);
+    stop_channel(1);
     play_song(SONG);
     opened_doors = 8;
     hero_waits = 0;
@@ -299,7 +299,7 @@ static void fight_guardian(const room &r, s32 n) {
     last_foe = nullptr;
     key.what &= ~0x8000;
     if (n == THE_THIRD) while (last_scene) sleep(2);
-    else { r800a3c08(1); play_song(SONG); }
+    else { stop_channel(1); play_song(SONG); }
     opened_doors = 0;
     taken_down |= 1 << n;
     do sleep(2); while (hero->in_air || (n < THE_THIRD ? r.x >= hero_obj->x >> 8 : hero_obj->x >> 8 >= r.x));

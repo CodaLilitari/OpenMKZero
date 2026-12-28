@@ -65,9 +65,9 @@ PORT(8008c120) void move_his_pictures(void) {                   // the flame, or
     while (guard_fights && guard->health) {
         send_all();
         how->side = giants_side();
-        r800a37a0(ENGINE, (request *)how);
+        change_tune(ENGINE, (request *)how);
     }
-    r800a3c08(ENGINE);
+    stop_channel(ENGINE);
     leave();
 }
 TRY_WHEN(flame, he_is_there())

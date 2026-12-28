@@ -1488,7 +1488,7 @@ PORT(8005e7ec) void fade_away(void) {
         sleep(60);
         o->palette = share_palette(o->file.at + S32(0x800904b4 + o->chr * 4) + 4, 256, 0) - 128;
         set_script(0, 50);
-        if (o->chr == 17) { r800a3c08(1); r800a350c(0x233, 1, 0x800ecb28); }
+        if (o->chr == 17) { stop_channel(1); play_song(0x233); }
         sound(0x47);
         play_on(6);
     } else sound(0x47);
@@ -1536,7 +1536,7 @@ static void keep_apart(proc *p, s32 *pushed) {
     enum { FEET = 43, TOUCHING = 72, NEAR = 75, PUSH = 0x10000 };
     obj *o = p->me;
     find_height(o);
-    self->a7 -= FEET;
+    self->a7 = (s16)(self->a7 - FEET);
     bool beside = (s16)self->a5 >= (s16)self->a6 && self->a7 >= (s16)self->a4;
     find_distance(hero_obj, o);
     s32 speed = hero->me->f58;
@@ -1580,7 +1580,7 @@ PORT(80058100) void push_apart(void) {                          // a process
         for (u16 n = 0; n < 2; n++) {
             find_height(hero_obj);
             self->a4 = (s16)self->a6;
-            self->a5 = self->a7 - 43;
+            self->a5 = (s16)(self->a7 - 43);
             proc *p = find_process(2 + n, 0xffff);
             if (!p || !p->me || p->me->look & 0x100) continue;
             if (waits) {

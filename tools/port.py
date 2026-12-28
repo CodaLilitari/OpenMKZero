@@ -37,7 +37,8 @@ MAP = ROOT / "symbols/us.tsv"
 UNUSED = ROOT / "symbols/us-unused.tsv"          # what nothing on the disc calls or points to
 LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
 DEFINITION = re.compile(r"^PORT\((?:(\w+), )?([0-9a-f]{8})\) (.*?)(\w+)\((.*?)\) \{", re.M)
-NOT_NEEDED = re.compile(r"^NOT_NEEDED\((?:(\w+), )?([0-9a-f]{8}), .*\)$", re.M)
+NOT_NEEDED = re.compile(r"^NOT_NEEDED\((?:([a-z]+), )?([0-9a-f]{8}(?: [0-9a-f]{8})*), .*\)$", re.M)
+LEFT_OVER = re.compile(r"^LEFT_OVER\(\w+, (0x[0-9a-f]+), (0x[0-9a-f]+), .*\)$", re.M)
 PLACEHOLDER = re.compile(r"\br(8[0-9a-f]{7})\b")
 
 
@@ -107,7 +108,7 @@ def without_need():
     with UNUSED.open(encoding="utf-8", newline="") as f:
         unused = {(r["module"], int(r["address"], 16)) for r in csv.DictReader(f, delimiter="\t")}
     for path in PORT.glob("*.cpp"):
-        unused |= {(level or "main", int(address, 16)) for level, address in NOT_NEEDED.findall(path.read_text(encoding="utf-8"))}
+        unused |= {(level or "main", int(address, 16)) for level, some in NOT_NEEDED.findall(path.read_text(encoding="utf-8")) for address in some.split()}
     return unused
 
 
@@ -118,7 +119,8 @@ def map_functions(work):
         for entry in p.entries:
             if module == "main" and entry >= 0x800abe7c:
                 continue
-            kind = "game" if module != "main" or entry < 0x80090e70 else "sound" if 0x800a29e4 <= entry else "library"
+            amid = 0x800a81dc <= entry < 0x800a9164 or 0x800a987c <= entry < 0x800a9cb8         # Sony's, between the parts of the driver
+            kind = "game" if module != "main" or entry < 0x80090e70 else "sound" if 0x800a29e4 <= entry and not amid else "library"
             rows.append(f"{module}\t{entry:08x}\t{4 * len(p.functions[entry].body)}\t{kind}")
     atomic(MAP, "module\taddress\tbytes\tkind\n" + "\n".join(rows) + "\n")
     print(len(rows), "functions in", MAP)
@@ -649,10 +651,11 @@ def difference(work, binary, route, folder, turn, except_for, only):
         path.unlink(missing_ok=True)
         start(work, binary, route, folder / label, *options, f"dump={turn}:{path}")
         images.append(path.read_bytes())
+    left_over = [tuple(int(v, 16) - 0x80000000 for v in found) for path in PORT.glob("*.cpp") for found in LEFT_OVER.findall(path.read_text(encoding="utf-8"))]
     shown = 0
     for a in range(0x10000, 0x1F8000, 4):
         x, y = images[0][a:a + 4], images[1][a:a + 4]
-        if x == y:
+        if x == y or any(low <= a < high for low, high in left_over):
             continue
         p = a - 0xF9428
         if 0 <= p < 60 * 0x420 and 4 <= p % 0x420 < 0x338 or 0x12E660 <= a < 0x12E6A0:

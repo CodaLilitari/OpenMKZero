@@ -49,17 +49,20 @@ enum { DAZED = 2, FALLING = 1 };
 GLOBAL(s16, last_scene, 0x800d8282);
 GLOBAL(ptr<proc>, dazed_one, 0x800d7e50);
 GLOBAL(ptr<obj>, his_head, 0x800d7d68);
-inline void play_song(s32 number) { guest<>(0x800a350c, number, 1, 0x800ecb28); }
-inline void begin_song(s32 number) { S32(0x800ecb28) = 256; U8(0x800ecb33) = 1; play_song(number); }
 
-struct request {                // what the sound driver is asked for, beside the number
-    s32 which;                  // 11: all three
+struct request {                // what a tune is to sound like, instead of what stands in it. See player.cpp
+    s32 which;                  // a bit for each of these: 1, 2, 4, 8, 256, and 16 for the mode
     u8 loud, side;
-    u16 f06;
+    u16 patch;
     s16 pitch;
-    u8 f0a, f0b;
+    u8 mode, echo;
+    s16 tempo;                  // 32
+    s32 lasts;                  // 64: ticks. 128: it begins again and again
 };
 GLOBAL(request, last_request, 0x800f9178);
+GLOBAL(request, song_request, 0x800ecb28);
+inline void play_song(s32 number) { play_tune(number, 1, &song_request); }
+inline void begin_song(s32 number) { song_request.which = 256; song_request.echo = 1; play_song(number); }      // with the level's echo
 
 // The things he carries: a number for each, or -1
 enum thing : s32 { NOTHING_ = -1, POTION = 1, HERBS = 4, HEALER = 12, FIRST_FIRE_ICON = 23, FIRST_FORTRESS_ICON = 29 };

@@ -177,7 +177,7 @@ static void hear_lift(proc *lift, s32 sound) {
     s32 x = floors[*table<s16>(lift->a4)].x, away = absolute(x - (hero_obj->x >> 8)) >> 6;
     U8(0x801360fd) = side_of_place(x);
     U8(0x801360fc) = 127 - (away > 127 ? 127 : away);
-    r800a37a0(sound + 19, 0x801360f8);
+    change_tune(sound + 19, at_address<request>(0x801360f8));
 }
 NOT_TRIED(800568cc, it needs another process that moves something. port.py compare goes through it)
 PORT(800568cc) void go_down_and_up(void) {                      // a0 who, a1 up to here, a2 down to there, a3 so fast, a4 a flag to clear
@@ -186,7 +186,7 @@ PORT(800568cc) void go_down_and_up(void) {                      // a0 who, a1 up
     s32 *flag = at_address<s32>(self->a4);
     while (lift->a1 < most) { hear_lift(lift, sound); lift->a1 += by; sleep(2); }
     while (least < lift->a1) { hear_lift(lift, sound); lift->a1 -= by; sleep(2); }
-    if (level == FIRE) { U8(0x801360fc) = 0; r800a37a0(sound + 19, 0x801360f8); }
+    if (level == FIRE) { U8(0x801360fc) = 0; change_tune(sound + 19, at_address<request>(0x801360f8)); }
     *flag = 0;
     leave();
 }

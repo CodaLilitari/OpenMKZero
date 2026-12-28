@@ -41,7 +41,7 @@ static void begin_moving_sound(s32 piece) {
 }
 static void moving_sound_from(s32 piece) {
     moving_sound().side = side_of_place(meshes[piece].place.t[0]);
-    r800a37a0(MOVES, &moving_sound());
+    change_tune(MOVES, &moving_sound());
 }
 
 // ---- what happens at the places ------------------------------------------------------------------------------------------------
@@ -241,7 +241,7 @@ PORT(earth, 80134f2c) void work_ceiling(void) {
         }
         sleep(1);
     }
-    r800a3c08(MOVES);
+    stop_channel(MOVES);
     if (!(opened & 1)) { sound_from_piece(0xa8, CEILING); shake_ground(1, 2); }
     meshes[188].place.t[1] = meshes[219].place.t[1] = LOWEST;
     if (hero->action == DEAD_STILL) lose_life();
@@ -347,7 +347,7 @@ PORT(earth, 80132f84) void work_gate(void) {                    // it opens when
         w.x = x;
         w.y = y;
     }
-    r800a3c08(1);
+    stop_channel(1);
     play_song(SONG);
     spawn(ANYBODY, wake_giant);
     spawn(ANYBODY, work_stone);
@@ -463,9 +463,9 @@ PORT(earth, 8013366c) void work_stone(void) {                   // a lever on th
             sleep(2);
             how.side = (meshes[STONE].place.t[0] - (hero_obj->x >> 8)) / 19 + 0x3f;
             how.loud = hero_obj->x >> 8 >= NEAR_STONE ? 100 : 0;
-            r800a37a0(STONE_MOVES, &how);
+            change_tune(STONE_MOVES, &how);
         }
-        r800a3c08(STONE_MOVES);
+        stop_channel(STONE_MOVES);
         play_on(4);
     }
 }
@@ -538,7 +538,7 @@ PORT(earth, 801357a4) void work_other_locks(void) {
             }
             sleep(2);
         }
-        r800a3c08(MOVES);
+        stop_channel(MOVES);
         sound_from_piece(0xa8, SECOND_CEILING);
         shake_ground(1, 2);
     }
@@ -553,7 +553,7 @@ PORT(earth, 801357a4) void work_other_locks(void) {
         moving_sound_from(LAST_GATE);
         sleep(1);
     }
-    r800a3c08(MOVES);
+    stop_channel(MOVES);
     sound_from_piece(0xa8, LAST_GATE);
     shake_ground(1, 2);
     wall_there[30] = 0;

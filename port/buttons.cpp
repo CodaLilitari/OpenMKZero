@@ -142,7 +142,7 @@ GLOBAL(s16, pad_is_gone, 0x800d7e7c);
 PORT(8003221c) void start_released(void) {
     if (pause_state == 1) {
         game_mode = PLAY;
-        r800a3354(1);
+        let_all_go_on(1);
         pause_state = 0;
         pad_is_gone = 0;
     }
@@ -166,7 +166,7 @@ PORT(80032fd4) void pause_menu(void) {
     u16 choose_sound = last_fight ? U16(0x800adaf4) : U16(0x800adae0 + level * 2);
     u16 was = game_mode;
     game_mode = PAUSED;
-    r800a3194(1, 3);
+    let_all_rest(1, 3);
     s32 page = ONLY_PAUSED, line = 0;
     for (u32 before = ~0u;; before = pad_now, sleep(1)) {
         auto pressed = [&](u32 button) { return pad_now & button && !(before & button); };
@@ -175,7 +175,7 @@ PORT(80032fd4) void pause_menu(void) {
             game_mode = was;
             leave();
         }
-        if (pressed(SELECT)) { r800ab8d8(choose_sound); page = GO_ON_OR_QUIT; }
+        if (pressed(SELECT)) { play_number(choose_sound); page = GO_ON_OR_QUIT; }
         if (page == ONLY_PAUSED) {
             in_the_middle(0x800d77fc, 100);
             if (pad_is_gone == 1) in_the_middle(0x800138a8, 130);
@@ -191,10 +191,10 @@ PORT(80032fd4) void pause_menu(void) {
             in_the_middle(0x800d7804, 115);
         }
         in_the_middle(0x800138cc, 210);
-        if (pressed(UP)) { r800ab8d8(move_sound); if (line > 0) line--; }
-        if (pressed(DOWN)) { r800ab8d8(move_sound); if (line <= 0) line++; }
+        if (pressed(UP)) { play_number(move_sound); if (line > 0) line--; }
+        if (pressed(DOWN)) { play_number(move_sound); if (line <= 0) line++; }
         if (pressed(CHOOSE)) {
-            r800ab8d8(choose_sound);
+            play_number(choose_sound);
             if (!sure) page = line ? REALLY : ONLY_PAUSED;
             else if (line) page = GO_ON_OR_QUIT;
             else {

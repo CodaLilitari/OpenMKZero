@@ -144,10 +144,10 @@ PORT(water, 80136d74) void change_music(void) {
     no_music();
     for (s32 song = 0x225;; song ^= 0x225 ^ 0x224) {
         begin_song(song);
-        r800a2c10((u8)(music_volume * 127 / 100));
+        set_loudness_of_music((u8)(music_volume * 127 / 100));
         sleep(THREE_MINUTES);
-        for (s32 n = 126; n >= -1; n--) { r800a2c10((u8)(n * music_volume / 100)); sleep(2); }         // -1: once it is loud again
-        r800a3c08(1);
+        for (s32 n = 126; n >= -1; n--) { set_loudness_of_music((u8)(n * music_volume / 100)); sleep(2); }         // -1: once it is loud again
+        stop_channel(1);
         sleep(2);
     }
 }
@@ -348,12 +348,12 @@ static void be_heard(pool &p) {
     s32 kept = p.which + KEPT;
     if ((*p.does & RISES || p.is >= 0) && (p.loud = loudness_of_pool(hero_obj, p.place)) > 0) {
         p.is_heard = true;
-        if (r800ab940(0xa2) != PLAYS) play_kept_sound(WATERFALL, kept, 0x40, p.how);
+        if (tune_state(0xa2) != PLAYS) play_kept_sound(WATERFALL, kept, 0x40, p.how);
         p.how->loud = 127;
-        r800a37a0(kept, (request *)p.how);
+        change_tune(kept, (request *)p.how);
     } else if (p.is_heard) {
         p.how->loud = p.loud;
-        r800a37a0(kept, (request *)p.how);
+        change_tune(kept, (request *)p.how);
         p.loud = loudness_of_pool(hero_obj, p.place);
         if (p.loud > 0 && p.is >= 0) return;
         p.is_heard = false;

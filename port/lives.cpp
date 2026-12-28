@@ -110,7 +110,7 @@ PORT(80048844) void film_and_on(s16 film) {
     kill_all(0x400, 0xffff);
     pause_state = 0;
     game_mode = BETWEEN;
-    r800abe34();
+    stop_all_tunes();
     drop_objects();
     guest<>(0x800945e4, 0);
     guest<>(0x8009c65c, 0);
@@ -177,7 +177,7 @@ PORT(80048af4) void next_level(void) {
     loaded = 0;
     stage = 0;
     level = S32(0x800d8150) = -U8(0x800acdc0 + level);          // to be asked for: see take_level
-    r800abe34();
+    stop_all_tunes();
     forget_all_tunes();
     forget_all_waves();
     take_level();

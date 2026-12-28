@@ -1,5 +1,5 @@
 // Sounds by number, with how loud, which side and how high. The driver that plays them is in driver.cpp.
-#include "play.h"
+#include "player.h"
 
 struct sound {                  // as the game lists them
     u16 number;                 // the driver's
@@ -19,7 +19,7 @@ PORT(800846e4) void play_sound(s32 n, s32 how, s8 side) {
     last_request.loud = some_loudness(s);
     last_request.pitch = some_pitch(s);
     fast_stack here;
-    r800a350c(s.number, how, &last_request);
+    play_tune(s.number, how, &last_request);
 }
 PORT(800848dc) void play_sound_at(s32 n, s32 how, s8 side, s8 loud) {
     const sound &s = sound_list[n];
@@ -28,7 +28,7 @@ PORT(800848dc) void play_sound_at(s32 n, s32 how, s8 side, s8 loud) {
     last_request.side = side;
     last_request.pitch = some_pitch(s);
     fast_stack here;
-    r800a350c(s.number, how, &last_request);
+    play_tune(s.number, how, &last_request);
 }
 PORT(80084a00) void play_kept_sound(s32 n, s32 how, s8 side, request *r) {      // one that will be changed while it plays
     const sound &s = sound_list[n];
@@ -38,11 +38,11 @@ PORT(80084a00) void play_kept_sound(s32 n, s32 how, s8 side, request *r) {      
     r->loud = loud;
     r->pitch = some_pitch(s);
     fast_stack here;
-    r800a350c(s.number, how, r);
+    play_tune(s.number, how, r);
 }
-PORT(80083930) void stop_number(u32 number) { r800abc1c(number); }
+PORT(80083930) void stop_number(u32 number) { stop_tune(number); }
 PORT(80084864) void stop_sound(s32 n) { fast_stack here; stop_number(sound_list[n].number); }
-PORT(800849c8) s32 end_sound(s32 n) { return r800ab940((u32)sound_list[n].number); }
+PORT(800849c8) s32 end_sound(s32 n) { return tune_state((u32)sound_list[n].number); }
 
 LIMITS(800847f8, 0: 0..500, 1: 0..8)
 PORT(800847f8) void play_one_of(s32 first, s32 count, s32 how, s32 side) {
@@ -113,19 +113,18 @@ static sound_set sounds_of_level(void) {
     return {0, 0, {-1}, {-1}, false};
 }
 
-struct driver_setup { u32 open, read, move, size, close, fault, f18, f1c; s32 f20, f24, f28; };
 static void start_driver(void) {
     on_stack<driver_setup> how;
-    *how.there = {AT(open_stream), AT(read_stream), AT(move_stream), AT(stream_size), AT(close_stream), 0x8008453c, 0x800af464, 0x800af4e4, 120, 0, 1};
+    *how.there = {AT(open_stream), AT(read_stream), AT(move_stream), AT(stream_size), AT(close_stream), AT(send_waves), 0x800af464, 0x800af4e4, 120, 0, 1};
     s32 &songs = S32(0x800d7be8), &effects = S32(0x800d7bec);
     songs = 0x77;
     effects = 0x78;
     S32(0x800d7b34) = 1;
-    r800a3f8c(how.there, 1);
+    begin_player(how.there);
     start_sound_clock(120);
-    r800aad44(songs, 0x800da430, r800aaa9c(songs));
-    s32 size = r800aa018(r800aa724(), effects);
-    r800aa0c8(r800aa724(), effects, 0, 0x800e0aa8, size);
+    start_player(songs, 0x800da430, memory_for_player(songs));
+    s32 size = bytes_of_list(the_player(), effects);
+    read_tune_list(the_player(), effects, 0, 0x800e0aa8, size);
 }
 NOT_TRIED(80082d78, it reads the disc)
 PORT(80082d78) void load_level_sounds(void) {

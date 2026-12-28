@@ -567,7 +567,7 @@ PORT(wind, 8013b934) void take_off(void) {
 // ---- his end ------------------------------------------------------------------------------------------------------------------------------------
 static void burst_at_last(obj *o) {
     enum { DROPS = 15, SONG = 0x217 };
-    r800a3c08(MUSIC);
+    stop_channel(MUSIC);
     sleep(2);
     begin_song(SONG);
     kill_all(SHAKER, 0xffff);

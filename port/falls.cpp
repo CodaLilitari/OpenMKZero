@@ -54,7 +54,7 @@ PORT(80051f5c) void fall_to_death(void) {
     hero_obj->gravity = 0;
     stop(hero_obj);
     if (self->ground < 0x7530) hero_obj->y = self->ground;
-    r800a3c08(2);
+    stop_channel(2);
     play_sound(0x10, 0, my_side());
     s32 way = hero_obj->flags & MIRRORED ? 1 : -1;
     s32 colours = self->a8 == -1 ? 0x800be99c : 0x800be960;

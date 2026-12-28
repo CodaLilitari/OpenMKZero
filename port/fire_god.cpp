@@ -66,7 +66,7 @@ PORT(80068008) void leave_flames(void) {
 // ---- his moves ------------------------------------------------------------------------------------------------------------------------
 PORT(8006817c) s32 is_laughing(void) {
     bool heard = false;
-    for (s32 n = 0x164; n <= 0x168; n++) if (r800ab940(n) == 3) heard = true;
+    for (s32 n = 0x164; n <= 0x168; n++) if (tune_state(n) == 3) heard = true;
     return heard;
 }
 static void laugh(void) { if (!is_laughing()) one_sound(0x164, 5); }
@@ -254,7 +254,7 @@ PORT(80068e24) void burn_out(void) {
     self->a1 = guest_of(o);
     self->a3 = 0x20000;
     spawn(ANYBODY, look_at_somebody);
-    r800a3c08(1);
+    stop_channel(1);
     begin_song(0x22d);
     begin_move(o);
     one_sound(0x14b, 2);

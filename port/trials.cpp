@@ -222,26 +222,35 @@ static u64 content(u32 at, u32 bytes) {
     return h;
 }
 
+// How loud all is: only what the first word asks for counts, the rest of it is whatever lay on the stack.
+static u64 common_content(u32 at) {
+    static const struct { u8 bit, place, size; } fields[] = {{0, 4, 2}, {1, 6, 2}, {2, 8, 2}, {3, 10, 2}, {6, 16, 2}, {7, 18, 2}, {8, 20, 4}, {9, 24, 4}};
+    u64 h = content(at, 4);
+    for (const auto &f : fields) if (*(u32 *)host_of(at) >> f.bit & 1) h = (h ^ content(at + f.place, f.size)) * 0x9E3779B97F4A7C15ull;
+    return h;
+}
+
 static int service(psx_cpu *c, uint32_t entry) {
-    // Each letter is an argument: a value, or a pointer to so many bytes (r 8, s 64, d 92, e 20, k 40).
+    // Each letter is an argument: a value, or a pointer to so many bytes (r 8, s 64, d 92, e 20).
     static const struct { u32 entry; const char *arguments; u32 answer; } plain[] = {
         {0x800921cc, "v", 0}, {0x800930d4, "e", 0}, {0x80093a9c, "e", 0}, {0x80093cb0, "vv", 0x800},
         {0x80093d10, "v", 0}, {0x80093d68, "v", 1}, {0x8009c65c, "v", 0}, {0x8009c6f8, "v", 0},
         {0x8009c88c, "rvvv", 0}, {0x8009c9bc, "rv", 0}, {0x8009ca20, "rv", 0}, {0x8009ccf8, "v", 0},
         {0x8009cd6c, "d", 0}, {0x8009cfc4, "e", 0}, {0x8009fe30, "v", 0x1234}, {0x800a8258, "s", 0},
-        {0x800a8280, "vv", 0}, {0x800a84ac, "vv", 0}, {0x800a86a8, "s", 0}, {0x800a9924, "k", 0},
+        {0x800a8280, "vv", 0}, {0x800a84ac, "vv", 0}, {0x800a86a8, "s", 0},
     };
     if (!trying) return 0;
     if (entry == 0x8009cc00) return 0;                          // ClearOTagR only writes to memory
     if (entry == 0x800945e4 && ((s32)c->r[4] < 0 || c->r[4] == 1)) { c->r[2] = 0x4321; return 1; }
     if (entry == 0x800a90dc) { memset(host_of(c->r[4]), 0, 24); return 1; }
+    if (entry == 0x800a9924) { note(common_content(c->r[4])); return 1; }
     for (const auto &p : plain) {
         if (p.entry != entry) continue;
         u64 h = entry;
         for (unsigned i = 0; p.arguments[i]; i++) {
             u32 v = argument(c, i);
             char k = p.arguments[i];
-            u64 w = k == 'v' ? v : content(v, k == 'r' ? 8 : k == 's' ? 64 : k == 'd' ? 92 : k == 'e' ? 20 : 40);
+            u64 w = k == 'v' ? v : content(v, k == 'r' ? 8 : k == 's' ? 64 : k == 'd' ? 92 : 20);
             h = (h ^ w) * 0x9E3779B97F4A7C15ull;
             h ^= h >> 32;
         }

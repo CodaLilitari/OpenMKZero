@@ -15,12 +15,12 @@ static ptr<s32> script_in(u32 file, u32 place) { ptr<s32> p; p.at = file + U32(f
 
 PORT(80045cd0) void play_song_later(void) {                     // a process: after a0 ticks the song a1
     sleep(self->a0);
-    r800a3c08(1);
+    stop_channel(1);
     play_song(self->a1);
     leave();
 }
 static void song_of_end(void) {
-    r800a3c08(1);
+    stop_channel(1);
     play_song(in_temple() ? 0x210 : 0x240);
     self->a0 = 180;
     self->a1 = in_temple() ? 0x20e : 0x23c;
@@ -140,7 +140,7 @@ PORT(80061484) void fall_headless(void) {
     bool mirrored = o->flags & MIRRORED;
     put_palette(0x800bd748, 256, 139);
     last_scene = FALLING;
-    r800a3c08(3);
+    stop_channel(3);
     if (in_temple()) {
         o->palette = share_palette(U32(OWN) + 0x753c, 256, 0) - 128;
         self->script = script_in(U32(OWN), 0x1c);
@@ -161,7 +161,7 @@ PORT(80061484) void fall_headless(void) {
     play_sound(0x46, 3, side_of_x(o->x));
     sleep(300);
     drops->chance = 0;
-    r800a3c08(3);
+    stop_channel(3);
     if (in_temple()) { play_sound(0x40, 0, 63); guest<>(0x801310c0); }
     else guest<>(0x801342ec);
     o->depth = fighters_depth - 1;
@@ -185,7 +185,7 @@ TRY_WHEN(stand_dazed, at_an_end())
 PORT(800617ac) void stand_dazed(void) {
     obj *o = self->me;
     if ((o->chr != SCORPION && o->chr != SAREENA) || self->health) return;
-    r800a3c08(1);
+    stop_channel(1);
     guest<>(in_temple() ? 0x80131024 : 0x80134274);
     play_song(in_temple() ? 0x20f : 0x23f);
     self->action = DEAD;

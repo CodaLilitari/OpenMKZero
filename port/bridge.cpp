@@ -21,8 +21,8 @@ PORT(bridge, 80131078) void begin_its_song(void) {
     on_stack<request> how;
     sleep(120);
     how->which = 0x100;
-    how->f0b = 1;
-    r800a350c(WIND_BLOWS, 1, (request *)how);
+    how->echo = 1;
+    play_tune(WIND_BLOWS, 1, (request *)how);
     leave();
 }
 NOT_TRIED(bridge, 80131790, it reads the disc)
@@ -288,7 +288,7 @@ PORT(bridge, 801334e0) void work_barriers(void) {               // two: a0 how t
     on_stack<request> hum;
     play_kept_sound(0x116, self->a3 + HUM, 0, hum);
     hum->loud = hum->side = 0;
-    r800a37a0(self->a3 + HUM, (request *)hum);
+    change_tune(self->a3 + HUM, (request *)hum);
     const s16 *want = at_address<s16>(self->a0), *pieces = at_address<s16>(self->a1), *its_walls = at_address<s16>(self->a2);
     s16 is[2] = {want[0], want[1]};
     s32 nearest = 0, touched = 0, home = meshes[pieces[0]].place.t[1];
@@ -320,7 +320,7 @@ PORT(bridge, 801334e0) void work_barriers(void) {               // two: a0 how t
             hum->loud = absolute(at_[1] - (hero_obj->y >> 8)) > SAME_HEIGHT ? 0 : 127 - quiet;
             hum->side = side_of_place(at_[0]);
         }
-        r800a37a0(self->a3 + HUM, (request *)hum);
+        change_tune(self->a3 + HUM, (request *)hum);
         for (s32 n = 0; n < 2; n++) {
             const s32 *at_ = meshes[pieces[n]].place.t;
             const wall &w = walls[its_walls[n]];
@@ -367,7 +367,7 @@ static void run_lift(s32 by, s32 view, request *r) {
         s32 quiet = absolute(meshes[LIFT_PIECE].place.t[0] - (hero_obj->x >> 8)) >> 2;
         r->loud = 127 - (quiet >= 128 ? 127 : quiet);
         r->side = side_of_place(meshes[LIFT_PIECE].place.t[0]);
-        r800a37a0(CHANNEL, r);
+        change_tune(CHANNEL, r);
         meshes[LIFT_PIECE_TOO].place.t[1] += by;
         meshes[LIFT_PIECE].place.t[1] += by;
         f.y += by;

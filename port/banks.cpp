@@ -46,9 +46,9 @@ PORT(80084384) s32 pass_over(s32 file, s32 by, s32 from) {
 }
 
 // ---- waves -------------------------------------------------------------------------------------------------------------
-static s32 size_of_wave(u32 number) { return r800a65d4(number); }
-static void wave_is_at(u32 number, s32 place) { r800a65f8(number, place); }
-static bool is_there(u32 number) { return r800a6618(number) != 0; }
+static s32 size_of_wave(u32 number) { return bytes_of_wave(number); }
+static void wave_is_at(u32 number, s32 place) { put_wave(number, place); }
+static bool is_there(u32 number) { return place_of_wave(number) != 0; }
 
 NOT_TRIED(800839f4, it reads the disc)
 PORT(800839f4) s32 read_waves(s32 file, s32 place, u16 *count, u16 *numbers, u16 *places, s32 most, s32 again) {
@@ -117,8 +117,8 @@ PORT(80083de0) s32 read_tunes(s32 file, u32 to, u16 *count, u16 *numbers, u32 *m
         numbers[n] = number;
         made[n] = make;
         data[n] = at;
-        s32 takes = r800aa4e4(number);
-        at += r800aa580(number, make, at);
+        s32 takes = bytes_for_parts(number);
+        at += tune_is_at(number, make, at);
         make += takes;
         n++;
     }
@@ -137,7 +137,7 @@ TRY_WITH(other_has_tune, 1, guest_of(&tune_banks[any(17)]))
 PORT(80084024) s32 other_has_tune(const tune_bank *b, const tune_bank *other) {
     if (b == other) return 0;
     for (s32 n = other->count; n--;) if (other->number[n] == b->number[b->count]) {
-        r800aa580(b->number[b->count], other->made[n], other->data[n]);
+        tune_is_at(b->number[b->count], other->made[n], other->data[n]);
         return 1;
     }
     return 0;
@@ -149,7 +149,7 @@ PORT(800840b4) void forget_tunes(s32 bank) {
         b.count--;
         s32 n = 0;
         while (n < BANKS && !other_has_tune(&b, &tune_banks[n])) n++;
-        if (n == BANKS) r800aa3e0(b.number[b.count]);
+        if (n == BANKS) forget_tune(b.number[b.count]);
     }
 }
 PORT(80084180) void forget_all_tunes(void) { for (s32 n = 0; n < BANKS; n++) forget_tunes(n); }
@@ -160,21 +160,21 @@ GLOBAL(echo, level_echo, 0x800e3028);
 NOT_TRIED(800841bc, it waits for a second)
 PORT(800841bc) void set_echo(s32 mode, s16 left, s16 right, s32 delay, s32 feedback) {
     enum { ALL = 0x1f, A_SECOND = 60 };
-    s32 loud = r800a9778();
-    r800a9728(0);
+    s32 loud = master_loudness();
+    set_master(0);
     level_echo = {ALL, mode, left, right, delay, feedback};
     guest<>(0x800930d4, &level_echo);
     guest<>(0x80093a9c, &level_echo);
     guest<>(0x800921cc, mode != 0);
     for (s32 n = 0; n < A_SECOND; n++) guest<>(0x800945e4, 0);
-    r800a9728(loud);
+    set_master(loud);
 }
 PORT(80082c7c) u32 clock_steps(s32 ticks_a_second) { return 100000000u / (u32)(ticks_a_second * 24); }
 NOT_TRIED(80082cac, it starts a clock)
 PORT(80082cac) void start_sound_clock(s32 ticks_a_second) {
-    enum : u32 { THIRD_CLOCK = 0xf2000002, INTERRUPT = 0x1000, AT_COUNT = 2, SOUND_TICK = 0x800a3ef8 };
+    enum : u32 { THIRD_CLOCK = 0xf2000002, INTERRUPT = 0x1000, AT_COUNT = 2, };
     guest<>(0x8009fd34);
-    u32 event = U32(0x800d7b30) = guest<u32>(0x8009fc94, THIRD_CLOCK, AT_COUNT, INTERRUPT, SOUND_TICK);
+    u32 event = U32(0x800d7b30) = guest<u32>(0x8009fc94, THIRD_CLOCK, AT_COUNT, INTERRUPT, AT(player_call));
     guest<>(0x8009fcd4, event);
     guest<>(0x8009fd94, THIRD_CLOCK, clock_steps(ticks_a_second) & 0xffff, INTERRUPT);
     guest<>(0x8009fe68, THIRD_CLOCK);
