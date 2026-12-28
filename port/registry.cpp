@@ -13,6 +13,9 @@
 //     --option blocks=FILE       which parts of the originals ran
 //     --option dump=N:FILE       the memory after turn N
 //     --option images=N/M/K:NAME the memory after turn N and every M turns more, K times: NAME-<turn>.ram
+//     --option level=N[/STAGE]   a new game begins there (either version of the game)
+//     --option movies=off        no films
+//     --option health=keep       nobody can kill the hero
 //     --option try=FOLDER        start each routine on purpose, in such images (trials.cpp)
 //
 // In a comparison the original's result is kept, so one difference does not lead to others.
@@ -96,6 +99,21 @@ static void save_blocks(void) {
     if (f) { fwrite(mkz_blocks, 1, sizeof mkz_blocks, f); fclose(f); }
 }
 
+// Where a run goes. Both versions are led there in the same way, between two routines.
+static struct { int level = -1, stage; bool no_films, keeps_health, begun; } way;
+static void read_way(void) {
+    const char *level = psx_game_option("level"), *films = psx_game_option("movies"), *health = psx_game_option("health");
+    if (level && sscanf(level, "%d/%d", &way.level, &way.stage) < 1) psx_game_option_reject("level");
+    if (films && !(way.no_films = !strcmp(films, "off"))) psx_game_option_reject("movies");
+    if (health && !(way.keeps_health = !strcmp(health, "keep"))) psx_game_option_reject("health");
+}
+static bool led(psx_cpu *c, u32 entry) {                        // whether that was all there is to do
+    if (entry == 0x80084f04u && way.no_films) { c->r[2] = 0; return true; }
+    if (entry == 0x8002a830u && way.level >= 0) S32(0x800d76a8) = way.level;          // a new game
+    if (entry == 0x80032d60u && way.level >= 0 && !way.begun) { way.begun = true; stage = (s16)way.stage; }
+    return false;
+}
+
 static void setup(psx_cpu *c) {
     cpu = c;
     const char *how = psx_game_option("port"), *only = psx_game_option("only"), *except = psx_game_option("except");
@@ -110,6 +128,7 @@ static void setup(psx_cpu *c) {
         if (r.module == MAIN) main_index[(r.address - FIRST) / 4] = (u16)(i + 1);
         else overlay_index[r.module][(r.address - OVERLAY) / 4] = (u16)(i + 1);
     }
+    read_way();
     if (trace && !(trace_file = fopen(trace, "wb"))) psx_game_option_reject("trace");
     if (dump) {
         char *end;
@@ -268,6 +287,7 @@ static void enter_trial(psx_cpu *c, psx_func original, u32 entry, unsigned modul
 }
 
 static void enter(psx_cpu *c, psx_func original, u32 entry, unsigned module) {
+    if ((entry == 0x80084f04u || entry == 0x8002a830u || entry == 0x80032d60u) && led(c, entry)) return;
     if (mode == TRY) { enter_trial(c, original, entry, module); return; }
     const routine *r = mode == OFF ? nullptr : find(module, entry);
     unsigned n = r ? (unsigned)(r - routines) : 0;
@@ -348,6 +368,7 @@ static void save(const char *name) {
 }
 
 void port_trace(u32 process, u32 function) {
+    if (way.keeps_health && hero && hero->health) hero->health = 166;
     if (trace_file) {
         struct { u64 checksum; u32 frame, process, function, pid; } line;
         line.checksum = memory_checksum();

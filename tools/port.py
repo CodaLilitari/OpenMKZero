@@ -367,7 +367,7 @@ def start(work, binary, route, folder, *options, frames=None):
     cmd = [*psx.player_args(work, binary, boot, disc), "--frames", str(frames), "--input", str(script), "--waits", "1000000",
            "--instant-cd", "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu", "--option", "services=native", "--option", "clock=still",
            "--report", str(folder / "report.txt"), "--frame", str(folder / "last.ppm")]
-    for item in [*options, *(f"{k}={v}" for k, v in header.items() if k in ("level", "movies"))]:
+    for item in [*options, *(f"{k}={v}" for k, v in header.items() if k in ("level", "movies", "health"))]:
         cmd += ["--option", item]
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
 
@@ -425,6 +425,58 @@ def images(work, routes, first, step, count):
             old.unlink()
         start(work, binary, route, sub, "port=off", f"images={first}/{step}/{count}:{folder / name}")
         print(route, len(list(folder.glob(name + "-*.ram"))), "images")
+
+
+def wander(name, level, frames, seed, first=700):
+    """A route through a level: he goes on to the right most of the time, and does everything he can."""
+    import random
+    chance = random.Random(f"{name} {level} {seed}")
+    pick = lambda choices: chance.choices(list(choices), weights=list(choices.values()))[0]
+    high, low, kick, high_kick, block, turn, run = "triangle", "square", "circle", "cross", "r1", "l1", "r2"
+    lines, at = [f"{t} start 6" for t in range(60, 300, 60)], first
+
+    def press(buttons, length, wait=0):
+        nonlocal at
+        lines.append(f"{at} {buttons} {length}")
+        at += length + wait
+
+    while at < frames:
+        on, back = ("right", "left") if chance.random() < 0.8 else ("left", "right")
+        what = pick({"walk": 30, "run": 10, "leap": 9, "blows": 26, "kicks": 12, "crouch": 9, "block": 7, "special": 12, "wait": 4, "climb": 3})
+        if what == "walk":
+            press(on, chance.randint(20, 150), 2)
+        elif what == "run":
+            press(f"{on}+{run}", chance.randint(30, 120), 2)
+        elif what == "leap":
+            press(pick({f"up+{on}": 5, "up": 2, f"up+{back}": 1}), chance.randint(5, 14), chance.randint(4, 24))
+            if chance.random() < 0.6:
+                press(pick({high: 2, kick: 2, high_kick: 2, low: 1}), 5, 30)
+        elif what == "blows":
+            for _ in range(chance.randint(1, 8)):
+                press(pick({high: 6, low: 5, f"down+{high}": 2, f"down+{low}": 1}), 5, chance.randint(3, 9))
+        elif what == "kicks":
+            for _ in range(chance.randint(1, 3)):
+                press(pick({kick: 4, high_kick: 4, f"{back}+{kick}": 2, f"{back}+{high_kick}": 2, f"down+{kick}": 2, f"down+{high_kick}": 2, f"{on}+{kick}": 1}), 6, chance.randint(14, 34))
+        elif what == "crouch":
+            press("down", chance.randint(10, 50))
+            press(pick({f"down+{high}": 3, f"down+{kick}": 2, f"down+{high_kick}": 2, f"down+{block}": 2, f"down+{turn}": 1}), 6, 12)
+        elif what == "block":
+            press(block, chance.randint(10, 70), 2)
+            if chance.random() < 0.4:
+                press(turn, 6, 16)
+        elif what == "special":                                 # two directions and a button
+            a, b = pick({("down", on): 6, ("down", back): 2, (back, on): 2, (on, "down"): 1, ("up", "down"): 1}), pick({low: 5, high: 2, kick: 3, high_kick: 2, block: 1})
+            press(a[0], 4, 2)
+            press(a[1], 4, 1)
+            press(b, 5, 34)
+        elif what == "climb":
+            press(pick({"up": 2, "down": 1}), chance.randint(20, 90), 2)
+        else:
+            at += chance.randint(10, 60)
+    path = ROOT / "checks/routes" / (name + ".txt")
+    header = f"# US PlayStation, a walk at random through level {level} (tools/port.py wander, seed {seed}).\n# frames: {frames}\n# level: {level}\n# movies: off\n# health: keep\n"
+    path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
+    print(path.name, len(lines), "lines")
 
 
 def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=2, folder=None):
@@ -622,6 +674,11 @@ def main():
     q.add_argument("--first", type=int, default=1000)
     q.add_argument("--step", type=int, default=800)
     q.add_argument("--count", type=int, default=12)
+    q = c.add_parser("wander")
+    q.add_argument("name")
+    q.add_argument("--level", required=True, help="and the stage: 3/2")
+    q.add_argument("--frames", type=int, default=9000)
+    q.add_argument("--seed", type=int, default=1)
     q = c.add_parser("try")
     q.add_argument("files", nargs="?", help="port/ files without .cpp, comma separated")
     q.add_argument("--only")
@@ -638,6 +695,9 @@ def main():
     a = p.parse_args()
     if a.command == "coverage":
         coverage(a.list)
+        return 0
+    if a.command == "wander":
+        wander(a.name, a.level, a.frames, a.seed)
         return 0
     work = workspace(a.work)
     if a.command == "table":

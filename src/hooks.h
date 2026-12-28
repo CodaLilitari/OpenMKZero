@@ -10,6 +10,7 @@ extern int (*mkz_on_service)(psx_cpu *c, uint32_t entry);   /* answers a library
 
 /* In the checker the CPU takes no time (tools/port.py, in_step). A loop that waits goes from one event to
  * the next; one that spins without being known to wait is an error that names it. */
+extern int mkz_in_step;                              /* --option clock=still: this run is to be compared with another */
 extern uint32_t mkz_spins;
 void mkz_spinning(uint32_t pc);
 #define MKZ_LOOP(c, pc) do { if (PSX_UNLIKELY(++mkz_spins > 100000000u)) mkz_spinning(pc); PSX_LOOP(c, pc); } while (0)

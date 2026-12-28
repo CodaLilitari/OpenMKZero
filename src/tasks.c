@@ -50,6 +50,8 @@ void psx_game_init(psx_cpu *cpu) {
 static void enter_task(void *arg) {
     task *t = arg;
     uint32_t start = t->cpu->r[31];
+    /* A few tasks read registers they have not set. For a comparison these hold the same in both versions. */
+    if (mkz_in_step) memset(&t->cpu->r[1], 0, 25 * sizeof t->cpu->r[0]);
     psx_trace_event(SWAP, "start task %08x at %08x", t->context, start);
     /* Some short-lived tasks return to their own start after a sleep. On
      * hardware jr ra uses that saved address, even at the top of a stack. */

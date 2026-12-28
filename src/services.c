@@ -106,7 +106,7 @@ static const struct { uint32_t entry; unsigned family; service native; } service
 };
 
 static unsigned native_families;
-static int still_clock;
+int mkz_in_step;
 
 int mkz_services_native(void) { return native_families == ALL; }
 
@@ -137,8 +137,8 @@ void mkz_services_setup(void) {
     /* The game notes how long drawing and each process take. Two versions of it never take the same time,
      * so a comparison of their memory stops this clock. Only those notes and the random seed use it. */
     const char *clock = psx_game_option("clock");
-    if (clock && !(still_clock = !strcmp(clock, "still"))) psx_game_option_reject("clock");
-    psx_quiet_allowed |= still_clock;
+    if (clock && !(mkz_in_step = !strcmp(clock, "still"))) psx_game_option_reject("clock");
+    psx_quiet_allowed |= mkz_in_step;
     if (pad && !strcmp(pad, "native")) native_families |= PAD;
     else if (pad && strcmp(pad, "reference")) psx_game_option_reject("pad");
 }
@@ -164,7 +164,7 @@ void mkz_service(psx_cpu *c, psx_func reference, uint32_t entry) {
         psx_stop(PSX_STOP_ERROR, entry, "no service is listed for this entry point");
     if (mkz_on_service && mkz_on_service(c, entry)) return;
     if (mkz_on_wait && !repeatable(c, entry, services[low].family)) mkz_on_wait(entry);
-    if (still_clock && entry == 0x8009fe30u) { c->r[2] = 0x1234; return; }
+    if (mkz_in_step && entry == 0x8009fe30u) { c->r[2] = 0x1234; return; }
     if (native_families & services[low].family) services[low].native(c, entry);
     else reference(c);
 }

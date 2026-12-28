@@ -31,6 +31,7 @@ static void drop(thread &t) {
 
 static void body(void *) {
     u32 start = self->pc;
+    memset(&cpu->r[1], 0, 25 * sizeof cpu->r[0]);               // the original leaves the last one's there
     cpu->r[28] = 0x800d75ac;
     cpu->r[29] = cpu->r[30] = self->sp;
     // A routine that returns starts again: its return address is where the process was told to start.
