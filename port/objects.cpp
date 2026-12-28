@@ -137,7 +137,6 @@ PORT(80027a64) void show(obj *o, s32 *word) {
     memcpy(&p->w, &from->w, 4);
     o->f84 = *(s32 *)&from->w;
     p->left = o->flags & (MIRRORED | UPSIDE_DOWN);             // here it is the way it is turned
-    p->top = 0;
     p->mid = o->flags & MIRRORED ? p->w - from->left : from->left;
     p->foot = o->flags & UPSIDE_DOWN ? p->h - from->top : from->top;
     s16 w = p->w, h = p->h;

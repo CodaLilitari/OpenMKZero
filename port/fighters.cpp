@@ -217,11 +217,11 @@ PORT(80045018) void end_move(obj *o) {
     stop(o);
     clear_move();
     busy = 0;
-    if (self == hero && S32(0x800d8084)) { self->f3dc = 0; become(r8003a674); }
+    if (self == hero && S32(0x800d8084)) { self->f3dc = 0; become(hero_control); }
     if (self->f3be & 1) {
         let_go(self);
         self->f3dc = 1;
-        become(r8003a674);
+        become(hero_control);
     }
     r800617ac();
     if (!self->health) { r80061dbc(); return; }
@@ -631,7 +631,7 @@ PORT(80046128) void air_attack(u16 kick) {                       // out of a jum
     if (kick <= 1) {
         self->action = kick ? 0x10b : 0x10c;
         turn_if_near(o);
-        r8003a3ec();
+        whoosh();
         grunt();
         self->blow = kick ? 10 : 9;
         self->a4 = 4;
@@ -665,7 +665,7 @@ static void fall_from_hit(obj *o) {
 PORT(80046518) void leap_punch(void) {
     obj *o = self->me;
     turn_if_near(o);
-    r8003a3ec();
+    whoosh();
     grunt();
     self->blow = 11;
     self->action = 0x200;
@@ -679,7 +679,7 @@ PORT(80046518) void leap_punch(void) {
 PORT(800467d0) void leap_kick(void) {
     obj *o = self->me;
     turn_if_near(o);
-    r8003a39c();
+    swish();
     grunt();
     self->blow = 12;
     self->action = 0x201;
@@ -718,7 +718,7 @@ PORT(80041ae4) void low_punch(void) {
 }
 PORT(80045ad8) void crouching_kick(void) {
     begin_move(self->me);
-    r8003a3ec();
+    whoosh();
     grunt();
     self->blow = 1;
     simple_attack(1, 0x104, 18, 1);
@@ -726,13 +726,13 @@ PORT(80045ad8) void crouching_kick(void) {
 PORT(80045b64) void crouching_punch(void) {
     begin_move(self->me);
     self->blow = 0;
-    r8003a3ec();
+    whoosh();
     grunt();
     simple_attack(1, 0x103, 17, 0);
 }
 PORT(800457f4) void uppercut(void) {
     obj *o = self->me;
-    r8003a39c();
+    swish();
     grunt();
     begin_move(o);
     self->blow = 5;
@@ -741,7 +741,7 @@ PORT(800457f4) void uppercut(void) {
 }
 PORT(800458a4) void high_kick(void) {
     obj *o = self->me;
-    r8003a3ec();
+    whoosh();
     grunt();
     begin_move(o);
     self->blow = 6;
@@ -749,7 +749,7 @@ PORT(800458a4) void high_kick(void) {
 }
 PORT(80045958) void low_kick(void) {
     obj *o = self->me;
-    r8003a3ec();
+    whoosh();
     grunt();
     begin_move(o);
     self->blow = 7;
@@ -776,7 +776,7 @@ PORT(80045be8) void roundhouse(void) {
 PORT(80041a18) void high_punches(void) {
     set_script(0, 14);
     for (int i = 0; i < 2; i++) {
-        r8003a39c();
+        swish();
         grunt();
         self->action = 0x101;
         play_on(4);

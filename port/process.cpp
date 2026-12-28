@@ -7,7 +7,7 @@
 
 TABLE(proc, processes, 0x800f9428, 60);
 TABLE(addr, func_notes, 0x8012e7d0, 16);        // what a fighter went on in during this turn
-GLOBAL(u16, func_note_count, 0x800d807c);
+GLOBAL(s32, func_note_count, 0x800d807c);
 
 // While a process sleeps its pc is this place in the original's sleep(). Anything else means that
 // somebody has sent it elsewhere meanwhile: hit it, or killed it and used it again.

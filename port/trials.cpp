@@ -33,6 +33,8 @@ void host_die(int number);
 unsigned host_files(const char *folder, const char *ending, char **names, unsigned room);
 
 bool trying;
+static const trial_rule *rules;
+trial_rule::trial_rule(const char *routine, bool (*condition)(void)) : name(routine), holds(condition), next(rules) { rules = this; }
 
 namespace trials {                    // the game has names like these too
 
@@ -255,11 +257,18 @@ static void begin(void) {
     mkz_spins = 100000000u - 2000000u;
 }
 
+static bool can_happen(void) {
+    for (const trial_rule *rule = rules; rule; rule = rule->next)
+        if (!strcmp(rule->name, now.r->name) && !rule->holds()) return false;
+    return true;
+}
+
 static bool one(bool native) {
     running = &runs[native];
     running->sleeps = running->note_count = running->call_count = 0;
     running->text[0] = 0;
     begin();
+    if (!native && !can_happen()) { running->how = STOPPED; return false; }
     if (!_setjmp(out)) {
         host_alarm(4);
         trying = true;
@@ -518,7 +527,10 @@ static void run_all(const char *folder) {
                         memcpy(after + p * PAGE, psx_ram + p * PAGE, PAGE);
                         memcpy(psx_ram + p * PAGE, base + p * PAGE, PAGE);
                     }
-                if (!good || changed[0]) continue;              // it wrote where only the kernel may
+                if (!good || changed[0]) {                      // it wrote where only the kernel may
+                    if (loud) printf("%s: the original %s (%08x) %s\n", r.name, endings[runs[0].how], runs[0].detail, runs[0].text);
+                    continue;
+                }
                 static u8 touched[sizeof mkz_blocks];
                 memcpy(touched, mkz_blocks, sizeof touched);
                 one(true);

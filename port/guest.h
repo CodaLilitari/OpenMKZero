@@ -140,3 +140,12 @@ template <u32 A> constexpr u32 checked() { static_assert(A, "this routine has no
 #define PORT(...)            /* PORT(address) or PORT(level, address): tools/port.py reads these */
 #define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
+
+// TRY_WHEN(routine, condition): only then can the game get there; the trials leave the rest out.
+struct trial_rule {
+    const char *name;
+    bool (*holds)(void);
+    const trial_rule *next;
+    trial_rule(const char *routine, bool (*condition)(void));
+};
+#define TRY_WHEN(routine, ...) static const trial_rule rule_for_##routine(#routine, [] { return (bool)(__VA_ARGS__); });
