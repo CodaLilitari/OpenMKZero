@@ -351,14 +351,14 @@ void port_trace(u32 process, u32 function) {
         psx_stop(PSX_STOP_BUDGET, 0, "turn %llu", (unsigned long long)dump_turn);
     }
 }
-static void turn_over(uint32_t process) {
+static void turn_ended(uint32_t process) {
     u32 function;
     memcpy(&function, psx_ram + ((process + 0x3F0) & 0x1FFFFF), 4);
     port_trace(process, function);
 }
 
 // The rest of the program finds the port through these, when it is linked in.
-static struct link { link() { mkz_on_init = setup; mkz_on_turn = turn_over; mkz_on_wait = port_waits; } } linked;
+static struct link { link() { mkz_on_init = setup; mkz_on_turn = turn_ended; mkz_on_wait = port_waits; } } linked;
 
 // ---- the table ------------------------------------------------------------------------------------
 #define ROUTINE(module, address, name) \

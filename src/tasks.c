@@ -28,6 +28,7 @@ void (*mkz_on_turn)(uint32_t process);
 void (*mkz_on_wait)(uint32_t entry);
 int (*mkz_on_service)(psx_cpu *c, uint32_t entry);
 uint8_t mkz_blocks[MKZ_BLOCKS];
+uint32_t mkz_low, mkz_nowhere;
 
 uint32_t mkz_spins;
 void mkz_spinning(uint32_t pc) {

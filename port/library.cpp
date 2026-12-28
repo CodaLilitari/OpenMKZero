@@ -82,11 +82,11 @@ PORT(80099a6c) s32 csin(s32 angle) {
 }
 
 // ... and steps for the arctangent of a / 4096.
-struct step { s32 from; s16 angle; };
+struct piece { s32 from; s16 angle; };
 #include "arctangent.inc"
 
 PORT(80099cc4) s32 catan(s32 a) {
-    const step *steps = a < 0 ? below : above;
+    const piece *steps = a < 0 ? below : above;
     size_t low = 0, high = a < 0 ? sizeof below / sizeof *below : sizeof above / sizeof *above;
     s32 size = a < 0 ? -a : a;
     if (a == (s32)0x80000000) size = 0x7fffffff;

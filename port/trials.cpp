@@ -136,6 +136,7 @@ enum { SPARE = 0x801fc000, STACK = 0x801fbf00 };              // memory the game
 static u32 some_argument(const choices &c, u8 kind, unsigned n) {
     if (kind == ARG_PROC) return some_process();
     if (kind == ARG_OBJ) return some_object();
+    if (kind == ARG_LIST) return guest_of(&scene);
     u32 fits = 0;
     for (u32 i = 0; i < c.argument_count; i++) fits += c.arguments[i].which == n;
     if (fits && roll(8)) {
@@ -285,6 +286,8 @@ static bool agrees(bool loud) {
             printf("%s (%08x) trial %llu in process %08x with", now.r->name, now.r->address, (unsigned long long)now.seed, now.process);
             for (u32 i = 0; i < now.argument_count; i++) printf(" %08x", now.arguments[i]);
             printf("\n");
+            for (u32 i = 0; loud && i < now.change_count; i++)
+                printf("    changed first: %08x to %x (%u bytes)\n", now.changes[i].at, now.changes[i].value, now.changes[i].size);
         }
         good = false;
         if (shown++ < (loud ? 40u : 6u)) { printf("    "); printf(format, values...); printf("\n"); }
@@ -313,7 +316,7 @@ static bool agrees(bool loud) {
             u32 at = 0x80000000u + p * PAGE + o, x, y, w;
             if (at >= STACK - 0x2000 && at < STACK) continue;
             memcpy(&x, want + o, 4); memcpy(&y, got + o, 4); memcpy(&w, base + p * PAGE + o, 4);
-            if (x == y) continue;
+            if (x == y || (x - 0x80000000u < 0x800000u && y - 0x80000000u < 0x800000u && !((x ^ y) & 0x1fffff))) continue;
             char where[60] = "";
             if (at - 0x800f9428u < 60 * 0x420) {
                 u32 n = (at - 0x800f9428u) / 0x420;
@@ -360,8 +363,14 @@ static void choose(const routine &r, const choices &c, u64 seed) {
         const look &g = c.globals[roll(c.global_count)];
         change(g.at, some_number(c), g.size);
     }
+    // An address that is null now stays null.
+    static const u16 addresses[] = {0x33c, 0x340, 0x344, 0x348, 0x350, 0x38c, 0x398, 0x3e0, 0x3e4, 0x3f0,
+                                    0x000, 0x004, 0x074, 0x07c, 0x098, 0x0f4};
     for (u32 n = c.field_count ? roll(6) : 0; n; n--) {
         const look &f = c.fields[roll(c.field_count)];
+        bool address = false;
+        for (u16 a : addresses) address |= f.at == a;
+        if (address) continue;
         u32 owner = 0;
         if (f.at >= 0x338 && f.at < 0x420) {
             owner = roll(3) ? now.process : guest_of(hero);
@@ -381,7 +390,7 @@ static void choose(const routine &r, const choices &c, u64 seed) {
 }
 
 // ---- all of them -------------------------------------------------------------------------------------
-static struct tally { u32 trials, compared, differences, ends[8]; } *tallies;
+static struct tally { u32 trials, compared, differences, ends[8], nulls; } *tallies;
 static u8 *verified;
 
 static bool belongs_to_kernel(u32 a) {
@@ -481,7 +490,9 @@ static void run_all(const char *folder) {
                 choose(r, c, seed && per_image == 1 ? first : (first + k) * image_count + image);
                 memset(mkz_blocks, 0, sizeof mkz_blocks);
                 t.trials++;
-                bool good = one(false);
+                mkz_low = mkz_nowhere = 0;
+                bool good = one(false) && !mkz_nowhere;
+                bool null_read = mkz_low != 0;
                 t.ends[runs[0].how]++;
                 for (unsigned p = 0; p < PAGES; p++)
                     if ((changed[p] = memcmp(psx_ram + p * PAGE, base + p * PAGE, PAGE) != 0)) {
@@ -492,6 +503,9 @@ static void run_all(const char *folder) {
                 static u8 touched[sizeof mkz_blocks];
                 memcpy(touched, mkz_blocks, sizeof touched);
                 one(true);
+                // The original read on through a null pointer. That is no crash on the console, but here
+                // it says no more than that the situation cannot happen.
+                if (null_read && runs[1].how >= STOPPED) { t.nulls++; put_base_back(); continue; }
                 t.compared++;
                 if (agrees(loud != nullptr)) for (unsigned i = 0; i < sizeof touched; i++) verified[i] |= touched[i];
                 else { t.differences++; wrong++; printf("    image %s\n", images[image]); }
@@ -506,6 +520,7 @@ static void run_all(const char *folder) {
                 const tally &t = tallies[n];
                 fprintf(f, "%u\t%08x\t%s\t%u\t%u\t%u", routines[n].module, routines[n].address, routines[n].name, t.trials, t.compared, t.differences);
                 for (u32 e : t.ends) fprintf(f, "\t%u", e);
+                fprintf(f, "\t%u", t.nulls);
                 fprintf(f, "\n");
             }
         if (f) fclose(f);

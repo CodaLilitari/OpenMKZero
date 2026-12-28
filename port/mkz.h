@@ -19,9 +19,9 @@ struct rect { s16 x, y, w, h; };
 // One picture of an animation, as an object holds it: the disc's, turned the way the object faces.
 struct picture {
     ptr<u8> image;
-    u16 w, h;
+    s16 w, h;
     s16 left, top;              // from its corner to the object's own point
-    u16 mid, foot;              // the same, for the way it is turned now
+    s16 mid, foot;              // the same, for the way it is turned now
 };
 
 // ---- a process ---------------------------------------------------------------------------------------
@@ -199,7 +199,6 @@ GLOBAL(s16, pause_state, 0x800d804a);
 GLOBAL(s32, level, 0x800d76a8);
 GLOBAL(s16, difficulty, 0x800d7df6);
 GLOBAL(ptr<obj>, scene, 0x800f9310);            // objects to draw, back to front
-GLOBAL(ptr<obj>, scene2, 0x800eca10);
 GLOBAL(s32, fighters_depth, 0x800d7e2c);
 GLOBAL(ptr<u16>, hero_may, 0x800d8258);         // what a button may start just now, by button
 GLOBAL(ptr<u16>, foe_may, 0x800d8260);

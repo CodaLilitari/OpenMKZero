@@ -90,6 +90,12 @@ def table(work):
     rows = [f"ROUTINE({level.upper()}, 0x{address:08x}, {name})" for (level, address), (name, _, _) in
             sorted(found.items(), key=lambda i: (i[0][0] != "main", i[0]))]
     atomic(folder / "table.inc", "\n".join(["// Written by tools/port.py from the PORT lines. Do not edit.", *rows]) + "\n")
+    answers = work / "checks/images/answers.txt"
+    if answers.exists():
+        wanted = {(m, int(a, 16)) for m, a in (line.split() for line in answers.read_text().splitlines())}
+        for key, (name, signature, _) in found.items():
+            if key in wanted and re.match(r"(\[\[noreturn\]\] )?void ", signature):
+                print(f"warning: {name} ({key[1]:08x}) answers nothing, but the original's callers use its answer")
     print(f"{len(found)} native routines, {len(used)} placeholders")
     return found
 
@@ -196,6 +202,36 @@ def programs(work):
     return [("main", program), *zip(LEVELS, levels)]
 
 
+def answers_used(program, entry, func):
+    """The routines this one calls and then looks at the answer of."""
+    body, found = set(func.body), set()
+    for a in func.body:
+        if program.image.insn(a).op != "jal":
+            continue
+        seen, paths = set(), [a + 8]
+        while paths:
+            x = paths.pop()
+            while x in body and x not in seen:
+                seen.add(x)
+                i = program.image.insn(x)
+                slot = program.image.insn(x + 4) if i.has_delay_slot else None
+                if 2 in i.reads or slot and 2 in slot.reads:
+                    found.add(program.image.insn(a).target)
+                    paths = []
+                    break
+                if 2 in i.writes or i.links or i.kind == "jr":
+                    break
+                if slot:
+                    gone = 2 in slot.writes
+                    if i.target in body and not gone:
+                        paths.append(i.target)
+                    if gone or i.ends_block:
+                        break
+                    x += 4
+                x += 4
+    return found
+
+
 def choices(work):
     """What the trials choose from, read off the player's own program: the constants each routine is called
     with, and the variables and constants it looks at."""
@@ -203,10 +239,11 @@ def choices(work):
     if path.exists():
         return path
     size = {"lb": 1, "lbu": 1, "lh": 2, "lhu": 2, "lw": 4}
-    found = collections.defaultdict(set)
+    found, used = collections.defaultdict(set), set()
     for module, program in programs(work):
         for entry, func in program.functions.items():
             me = (module, entry)
+            used |= {(module if a >= 0x80130ff8 else "main", a) for a in answers_used(program, entry, func)}
             known, call, starts = {28: 0x800d75ac}, None, set(func.labels)
             for table in func.jump_tables.values():
                 starts |= set(table.targets)
@@ -253,6 +290,7 @@ def choices(work):
             for kind, x, y in sorted(items):
                 if kind != "G" or 0x80010000 <= x < 0x80200000:
                     f.write(f"{kind} {x:x} {y:x}\n")
+    path.with_name("answers.txt").write_text("".join(f"{module} {a:08x}\n" for module, a in sorted(used)))
     return path
 
 
@@ -275,8 +313,11 @@ def build(work, jobs=2, quiet=False):
     cpu = (rt / "cpu.c").read_text(encoding="utf-8")
     cpu = re.sub(r"(?m)^( +)psx_stop\(PSX_STOP_", r"\1mkz_stop(PSX_STOP_", cpu)
     cpu = cpu.replace('#include "runtime.h"', '#include "runtime.h"\nPSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);', 1)
-    # Native code reads and writes the 1 KB scratchpad directly.
+    # Native code reads and writes the 1 KB scratchpad directly. And a trial wants to know whether the original
+    # went astray: read through a null pointer, or from where nothing is.
     memory = (rt / "memory.c").read_text(encoding="utf-8").replace("static uint8_t scratchpad[", "uint8_t scratchpad[", 1)
+    memory = re.sub(r"(?m)^((?:uint32_t psx_read|void psx_write)_slow\([^)]*\) \{)$", r"\1\n    mkz_strayed(address);", memory)
+    memory = memory.replace('#include "devices.h"', '#include "devices.h"\n#include "hooks.h"', 1)
     for name, text in (("cpu.c", cpu), ("memory.c", memory)):
         if not (made / name).exists() or (made / name).read_text(encoding="utf-8") != text:
             atomic(made / name, text)

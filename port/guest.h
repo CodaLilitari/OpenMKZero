@@ -41,11 +41,15 @@ inline u32 guest_of(const void *p) {
 template <class T> struct ptr {
     u32 at;
     operator T *() const { return at ? (T *)host_of(at) : nullptr; }
+    explicit operator bool() const { return at != 0; }
     T *operator->() const { return (T *)host_of(at); }
     ptr &operator=(T *p) { at = guest_of(p); return *this; }
     ptr &operator+=(s32 n) { at += n * (s32)sizeof(T); return *this; }
     ptr operator++(int) { ptr was = *this; *this += 1; return was; }
 };
+
+template <class T> inline bool operator==(ptr<T> a, ptr<T> b) { return a.at == b.at; }
+template <class T> inline bool operator!=(ptr<T> a, ptr<T> b) { return a.at != b.at; }
 
 template <class T> inline T *at_address(u32 a) { return a ? (T *)host_of(a) : nullptr; }
 
@@ -83,7 +87,7 @@ template <class R> struct result { enum { kind = sizeof(R) == 1 ? RESULT_BYTE : 
 template <> struct result<void> { enum { kind = RESULT_NONE }; };
 
 // What an argument is, for whoever has to make one up (trials.cpp).
-enum : u8 { ARG_DATA, ARG_NUMBER, ARG_PROC, ARG_OBJ };
+enum : u8 { ARG_DATA, ARG_NUMBER, ARG_PROC, ARG_OBJ, ARG_LIST };
 struct proc;
 struct obj;
 template <class T> struct argument_kind { enum { value = ARG_NUMBER }; };
@@ -91,6 +95,7 @@ template <class T> struct argument_kind<T *> { enum { value = ARG_DATA }; };
 template <class T> struct argument_kind<ptr<T>> : argument_kind<T *> {};
 template <> struct argument_kind<proc *> { enum { value = ARG_PROC }; };
 template <> struct argument_kind<obj *> { enum { value = ARG_OBJ }; };
+template <> struct argument_kind<ptr<obj> *> { enum { value = ARG_LIST }; };
 
 // bridge<F>::call is F as the runtime calls it, with arguments and answer in the registers.
 template <class S, S F> struct bridge;

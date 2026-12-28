@@ -15,6 +15,14 @@ void mkz_spinning(uint32_t pc);
 #define MKZ_LOOP(c, pc) do { if (PSX_UNLIKELY(++mkz_spins > 100000000u)) mkz_spinning(pc); PSX_LOOP(c, pc); } while (0)
 #define MKZ_WAIT(c, pc) do { mkz_spins = 0; psx_wait_event(c, pc); } while (0)
 
+/* Memory accesses that left the RAM the game has: to the kernel's part, and to nowhere. */
+extern uint32_t mkz_low, mkz_nowhere;
+static inline void mkz_strayed(uint32_t address) {
+    uint32_t physical = address & 0x1FFFFFFFu;
+    if (physical < 0x10000u) mkz_low++;
+    else if (physical - 0x1F800000u >= 0x400u && physical >= 0x800000u) mkz_nowhere++;
+}
+
 /* Which parts of the originals have run, block by block, for the checker's coverage. */
 enum { MKZ_BLOCKS = 65536 };
 extern uint8_t mkz_blocks[MKZ_BLOCKS];

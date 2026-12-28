@@ -77,7 +77,7 @@ PORT(800212fc) void unpack_sixes(const u8 *from, ptr<u8> *to) {
 // ---- kind 4: points, or pieces of the last 1024 ----------------------------------------------------------------
 NOT_TRIED(80021578, its input is a packed picture)
 PORT(80021578) void unpack_pieces(const u8 *from, ptr<u8> *to) {
-    u8 seen[1024] = {};
+    u8 *seen = scratchpad;                                      // some drawing code still reads what is left there
     u32 at = 1, data;
     memcpy(&data, from + 4, 4);
     const u8 *flags = from + 8;
