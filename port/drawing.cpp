@@ -53,7 +53,7 @@ static void load_corner(int n, const svec &p) {
     gte_write_data(cpu, 2 * n + 1, z);
 }
 enum { FIRST = 12, SECOND = 13, THIRD = 14 };                   // of the points it made last
-static void read_point(int which, s16 *xy) { u32 v = gte_read_data(cpu, which); memcpy(xy, &v, 4); }
+static void read_point(int which, s16 *xy) { u32 v = gte_read_data(cpu, which); memcpy(xy, &v, 4); note_corner(xy, last_points[which - FIRST]); }
 static void project_three(const svec &a, const svec &b, const svec &c) {
     load_corner(0, a);
     load_corner(1, b);
@@ -65,13 +65,13 @@ static bool faces_us(void) { gte_command(cpu, 0x1400006, 0); return (s32)gte_rea
 static s32 middle_depth(void) { gte_command(cpu, 0x158002d, 0); return (s32)gte_read_data(cpu, 7); }
 static s32 last_depth(void) { return (s32)gte_read_data(cpu, 19) >> 2; }
 
-struct corner { s16 x, y; };
+struct corner { s16 x, y; exact at; };
 static corner on_screen(s32 x, s32 y, s32 *depth) {             // a point of an object's own plane
     svec p = {(s16)x, (s16)y, 0, 0};
     u32 screen, flag;
     s32 fade;
     *depth = RotTransPers(&p, &screen, &fade, &flag);
-    return {(s16)screen, (s16)(screen >> 16)};
+    return {(s16)screen, (s16)(screen >> 16), last_points[THIRD - FIRST]};
 }
 
 // ---- quads of a mesh --------------------------------------------------------------------------------------------
@@ -125,6 +125,7 @@ static void draw_mesh(const mesh *m, u32 *order, s32 shift, const u8 *glow) {
         if (!faces_us()) continue;
         quad_count++;
         s32 depth = middle_depth();
+        note_packet(q, IN_WORLD);
         put_corners(q, *f);
         put_colours(q, &c->at[1]);
         s32 light = put_picture_on(q, *f);
@@ -163,6 +164,7 @@ PORT(80025a84) void draw_part_with_pictures(obj *o, u32 *order) {
         memcpy(&q->r0, &c->at[0], 4);
         if (!faces_us()) continue;
         quad_count++;
+        note_packet(q, IN_WORLD);
         put_corners(q, *f);
         put_colours(q, &c->at[1]);
         s32 depth = last_depth();
@@ -192,6 +194,7 @@ PORT(80025fc8) void draw_part_of_glass(obj *o, u32 *order) {    // without a pic
         q->r0 = colour[0];
         if (!faces_us()) continue;
         quad_count++;
+        note_packet(q, IN_WORLD);
         read_point(FIRST, corners);
         read_point(SECOND, corners + 2);
         read_point(THIRD, corners + 4);
@@ -266,28 +269,53 @@ static void set_mesh_view(const obj *o, mesh *m) {
     }
 }
 
+static u32 room_at(const room_tree *tree, s32 at_x, s32 at_y) {
+    s32 left = tree->left, top = tree->top, right = tree->right, bottom = tree->bottom, room = 0;
+    for (s32 i = 0; i < tree->depth; i++) {
+        s32 bit = 1 << (tree->depth - 1) >> i, x = left + ((right - left) >> 1), y = top + ((bottom - top) >> 1);
+        if (i & 1) { if (y < at_y) { room += bit; top = y; } else bottom = y; }
+        else if (x < at_x) { room += bit; left = x; }
+        else right = x;
+    }
+    return tree->rooms[room];
+}
+static void draw_room_mesh(const obj *o, mesh *m, u32 *order) {
+    if (!m->count) return;
+    set_mesh_view(o, m);
+    bool near_by = guest_of(o) == U32(0x800d8088) || guest_of(o) == U32(0x800d81f4) || level == 2 || (level == 5 && stage != 5);
+    if (near_by) draw_plain_mesh(m, order, 1);
+    else if (m->band & 0x100) draw_glowing_mesh(m, order, mesh_depth_shift);
+    else draw_plain_mesh(m, order, mesh_depth_shift);
+}
+// What can be seen from beside the camera, too, since a wider picture shows more. Each mesh once
+static void draw_more_scenery(const obj *o, const room_tree *tree, u32 *order) {
+    enum { MOST_MESHES = 4096 };
+    static u8 seen[MOST_MESHES];
+    memset(seen, 0, sizeof seen);
+    mesh *all = at_address<mesh>(o->pic.at);
+    for (s32 aside : each(0, -128, 128, -256, 256)) {
+        if (aside && !view_is_wide()) break;
+        u32 list = room_at(tree, aside - camera->x, -camera->y);
+        const s16 *which = (const s16 *)&tree->rooms[1 << tree->depth] + (list & 0xffffff);
+        for (u32 n = list >> 24; n; n--, which++) {
+            if (*which < 0 || *which >= MOST_MESHES || seen[*which]) continue;
+            seen[*which] = 1;
+            draw_room_mesh(o, &all[*which], order);
+        }
+    }
+}
 TRY_WITH(draw_scenery, 0, one_with(MESHES, true))
 TRY_WITH(draw_scenery, 1, guest_of(drawing->order))
 PORT(80023b84) void draw_scenery(obj *o, u32 *order) {
     const room_tree *tree = at_address<room_tree>(o->file.at);
-    s32 left = tree->left, top = tree->top, right = tree->right, bottom = tree->bottom, room = 0;
-    for (s32 i = 0; i < tree->depth; i++) {
-        s32 bit = 1 << (tree->depth - 1) >> i, x = left + ((right - left) >> 1), y = top + ((bottom - top) >> 1);
-        if (i & 1) { if (y < -camera->y) { room += bit; top = y; } else bottom = y; }
-        else if (x < -camera->x) { room += bit; left = x; }
-        else right = x;
-    }
-    u32 list = tree->rooms[room];
+    if (draws_own_picture()) { draw_more_scenery(o, tree, order); return; }
+    u32 list = room_at(tree, -camera->x, -camera->y);
     const s16 *which = (const s16 *)&tree->rooms[1 << tree->depth] + (list & 0xffffff);
     mesh *all = at_address<mesh>(o->pic.at);
     for (u32 n = list >> 24; n; n--) {
         mesh *m = &all[*which++];
         if (!m->count) continue;
-        set_mesh_view(o, m);
-        bool near_by = guest_of(o) == U32(0x800d8088) || guest_of(o) == U32(0x800d81f4) || level == 2 || (level == 5 && stage != 5);
-        if (near_by) draw_plain_mesh(m, order, 1);
-        else if (m->band & 0x100) draw_glowing_mesh(m, order, mesh_depth_shift);
-        else draw_plain_mesh(m, order, mesh_depth_shift);
+        draw_room_mesh(o, m, order);
         if (quad_count > MOST_QUADS) break;
     }
 }
@@ -307,6 +335,7 @@ static const u8 *sprite_colour(const strip &s, const obj *o, u8 *out) {
 TRY_WITH(draw_strips, 0, one_with(STRIPS, false))
 TRY_WITH(draw_strips, 1, guest_of(&drawing->order[BACKDROP]))
 PORT(8002419c) void draw_strips(obj *o, u32 *order) {
+    belongs backdrop(ALL_OVER);
     const s32 *list = o->file;
     for (int n = 0; n < 17; n++) {
         const strips *all = at_address<strips>(U32(0x800d7e98) + list[n]);
@@ -348,6 +377,11 @@ static void put_places(packet *q, const corner at[4], u32 turned_over) {
     q->x1 = at[o[1]].x; q->y1 = at[o[1]].y;
     q->x2 = at[o[2]].x; q->y2 = at[o[2]].y;
     q->x3 = at[o[3]].x; q->y3 = at[o[3]].y;
+    note_packet(q, at[0].at.z ? IN_WORLD : IN_MIDDLE);
+    note_corner(&q->x0, at[o[0]].at);
+    note_corner(&q->x1, at[o[1]].at);
+    note_corner(&q->x2, at[o[2]].at);
+    note_corner(&q->x3, at[o[3]].at);
 }
 static u32 turned_over(const obj *o) { return (o->flags & (MIRRORED | UPSIDE_DOWN)) >> 4; }
 
@@ -468,10 +502,10 @@ static s32 scaled(s32 v, s32 scale) { return scale == 256 ? v : v * scale >> 8; 
 static s32 object_corners(obj *o, const picture *p, corner at[4]) {
     if (o->look & ON_SCREEN) {
         s16 x = o->x >> 8, y = o->y >> 8, right = o->w + x, bottom = o->h + y;
-        at[0] = {x, y};
-        at[1] = {right, y};
-        at[2] = {right, bottom};
-        at[3] = {x, bottom};
+        at[0] = {x, y, {}};
+        at[1] = {right, y, {}};
+        at[2] = {right, bottom, {}};
+        at[3] = {x, bottom, {}};
         return o->z >> 8;
     }
     s32 wide = o->scale_y == 256 ? 256 : o->scale_x;            // sic
@@ -537,15 +571,22 @@ PORT(8002316c) void draw_rope(obj *o, u32 *order) {
         corner a, b;
         project_one(p);
         read_point(THIRD, &a.x);
+        a.at = last_points[THIRD - FIRST];
         p.x = r->points[0].x;
         p.y = r->points[0].y + done + 8;
-        if (a.x < -16 || a.x > 380 || a.y < -16 || a.y > 256) continue;
+        if (a.x < (view_is_wide() ? -76 : -16) || a.x > (view_is_wide() ? 440 : 380) || a.y < -16 || a.y > 256) continue;
         SetPolyGT4(q);
         object_colours(q, o);
         project_one(p);
         read_point(THIRD, &b.x);
+        b.at = last_points[THIRD - FIRST];
         q->x0 = a.x; q->x1 = a.x + 3; q->y0 = q->y1 = a.y;
         q->x2 = b.x; q->x3 = b.x + 3; q->y2 = q->y3 = b.y;
+        note_packet(q, IN_WORLD);
+        note_corner(&q->x0, a.at);
+        note_corner(&q->x1, {a.at.x + 3, a.at.y, a.at.z});
+        note_corner(&q->x2, b.at);
+        note_corner(&q->x3, {b.at.x + 3, b.at.y, b.at.z});
         quad_depth = last_depth();
         set_corners(q, textures[16].u, textures[16].v, 4, 16);
         q->page = o->page;
@@ -635,6 +676,10 @@ static void draw_object(obj *o, u32 look) {
     }
 }
 
+void draw_objects_again(void) {                                // for the player's own picture: nothing moves
+    quad_count = 0;
+    for (obj *o = scene; o; o = o->next) draw_object(o, o->look);
+}
 PORT(8002178c) void draw_objects(s32, ptr<obj> *list) {
     S16(0x800d7d98) = guest<s16>(0x8009fe30, 0xf2000001);
     quad_count = mesh_draws = faces_seen = 0;

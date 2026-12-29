@@ -24,16 +24,21 @@ bool films_are_off(void);    // the player was told to leave them out
 
 extern "C" u8 scratchpad[0x400];   // 1 KB of fast memory at 0x1f800000. The original puts its stack there at times.
 
+#ifdef MKZ_ALONE
+enum : u32 { RAM_SIZE = 0x400000 };            // twice the console's: the player's own picture is made in the second half
+#else
+enum : u32 { RAM_SIZE = 0x200000 };
+#endif
 inline u8 *host_of(u32 at) {
     u32 physical = at & 0x1FFFFFFFu;
-    if (physical < 0x00800000u) return psx_ram + (physical & 0x1FFFFFu);
+    if (physical < 0x00800000u) return psx_ram + (physical & (RAM_SIZE - 1));
     if (physical - 0x1F800000u < 0x400u) return scratchpad + (physical & 0x3FFu);
     port_stop(at, "%08x is not an address in RAM", at);
 }
 inline u32 guest_of(const void *p) {
     if (!p) return 0;
     size_t offset = (size_t)((const u8 *)p - psx_ram);
-    if (offset < 0x200000u) return 0x80000000u + (u32)offset;
+    if (offset < RAM_SIZE) return 0x80000000u + (u32)offset;
     offset = (size_t)((const u8 *)p - scratchpad);
     if (offset < 0x400u) return 0x1F800000u + (u32)offset;
     port_stop(0, "a pointer to the host's memory was about to go into the game's");

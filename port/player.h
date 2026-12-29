@@ -10,7 +10,7 @@ struct part_head {              // in the file
     s16 pitch;
     u8 loud, side, f08, modes;
     u16 beat, tempo;            // ticks, and beats a minute
-    u16 label_count;
+    s16 label_count;
     s32 bytes;
 };
 struct tune_part { ptr<part_head> head; ptr<u32> labels; ptr<u8> notes; };

@@ -4,6 +4,7 @@
 // Positions are 24.8 fixed point: x to the right, y down, z away. Angles are 4096 to the circle.
 #pragma once
 #include "guest.h"
+#include "enhanced.h"
 
 // Questions are answered this way throughout. A few routines have a third answer, "neither".
 enum answer : u16 { YES = 0x8000, NO = 0x4000, NEITHER = 0x5555 };
@@ -210,6 +211,7 @@ TABLE(vec, camera, 0x80130334, 1);
 inline packet *new_packet(void) {
     packet *p = drawing->next;
     drawing->next = p + 1;
+    note_packet(p, new_packets_are);
     return p;
 }
 // Puts a packet in front of what an entry of an ordering table has already

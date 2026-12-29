@@ -4,6 +4,7 @@
 #define MKZ_GPU_BRIDGE_H
 extern int mkz_inflate(const uint8_t *, size_t, uint8_t *, size_t, uint32_t);
 extern uint32_t mkz_disc_cursor(void);
+extern int mkz_own_picture, mkz_view_is_wide;             /* src/hooks.h */
 
 static void mkz_open_tiles(psx_gpu_hw_ctx *ctx, const char *dir) {
     char *path=NULL;
@@ -84,7 +85,8 @@ static int mkz_status_strip(hw_frame *f) {
 /* The guest owns submitted[rec_idx] until handoff. The main thread uses the
  * other slot and never reaches into guest RAM. */
 static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world) {
-    if (world && !d.rgb24 && psx_gte_widescreen_enabled())
+    mkz_view_is_wide = ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE;
+    if (world && !d.rgb24 && psx_gte_widescreen_enabled() && !mkz_own_picture)
         ctx->hud_frames += mkz_status_strip(&ctx->frames[ctx->rec_idx]) != 0;
     if (!ctx->cinema) return;
     mkz_frame *p=&ctx->cinema->submitted[ctx->rec_idx];

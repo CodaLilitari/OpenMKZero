@@ -81,6 +81,7 @@ static void draw_bar(s32 left, s32 right, s32 y, rgb8 middle) { // bright in the
 }
 
 static void draw_gauges(s32 y, s32 health, s32 power, s32 foe_health) {
+    belongs on_the_left(AT_LEFT);
     draw_frame(HERO_X, y - 1);
     draw_art(face_art, FACE_ART, 4, y - 1);
     draw_art(power_art, POWER_ART, HERO_X + 1, y + 8);
@@ -89,6 +90,7 @@ static void draw_gauges(s32 y, s32 health, s32 power, s32 foe_health) {
         draw_bar(HERO_X + 2, HERO_X + 2 + wide, y, {red, blue, blue});
     }
     if (last_foe) {
+        belongs on_the_right(AT_RIGHT);
         draw_frame(FOE_X, y - 1);
         s32 all = health_at_first[last_foe->me->chr];
         if (s32 wide = (bar_art->w * ((foe_health << 8) / all * 10)) >> 8) {

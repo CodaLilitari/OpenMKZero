@@ -620,7 +620,7 @@ PORT(earth, 80136498) void work_column(void) {                  // a process: a8
     enum { UP_AT = 21, HITS_TOP = 29, IS_UP = 31, DOWN_AT = 42, HALF_WAY = 30, SEEN_FROM = 400, SEEN_DOWN = 200, ROOM = 50, HIGH = 400 };
     const column *c = at_address<column>(self->a8);
     u16 hurt = (difficulty + 2) * 4;
-    bool once = false, was_cut = false;
+    bool once = false, was_cut = true;                          // so nobody lands on it before it has begun to rise
     if (is_in_cellar(c)) sleep(60);
     platform &top = floors[c->floor];
     s32 left = top.x + top.points[0].x, right = top.x + top.points[1].x;

@@ -20,6 +20,7 @@ PORT(80041d44) void stand_aside(obj *o) {                       // the hero on t
 TRY_WITH(make_fighter, 3, U32(0x800d7f2c))
 LIMITS(80041bf0, 0: 0..34)
 PORT(80041bf0) obj *make_fighter(s16 chr, s32 shown, s32, s32 *file, s32 how) {
+    if (!file) leave();                                         // it is not in memory: nobody comes. The original reads what lies at 0
     const s32 *first = file + *file / 4;                        // the first animation's first picture
     while (*first == 8) first = file + first[2] / 4;
     obj *o = new_object(file + *first / 4, how, file, 0);

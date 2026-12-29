@@ -1031,6 +1031,7 @@ PORT(8006f980) void bob(s32 *speed, s32 y, s32 frames_) {       // up and down a
 PORT(800812f8) void flash(void) {
     for (int n = 0; n < 7; n++) {
         plain_quad *q = (plain_quad *)new_packet();
+        note_packet(q, ALL_OVER);
         q->length = 8;
         q->code = 0x38;
         SetSemiTrans((packet *)q, 1);

@@ -35,7 +35,7 @@ from media import prepare_psx
 
 PORT = ROOT / "port"
 CHECKER = {"registry.cpp", "trials.cpp", "trials_host.cpp"}     # only there,
-PLAYER = {"alone.cpp"}                                          # and only in the player without the originals (native.py)
+PLAYER = {"alone.cpp", "picture.cpp"}                                          # and only in the player without the originals (native.py)
 MAP = ROOT / "symbols/us.tsv"
 UNUSED = ROOT / "symbols/us-unused.tsv"          # what nothing on the disc calls or points to
 LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
@@ -438,7 +438,8 @@ LINE = struct.Struct("<QIIII")
 
 
 def turns(path):
-    return list(LINE.iter_unpack(path.read_bytes()))
+    data = path.read_bytes()
+    return list(LINE.iter_unpack(data[:len(data) - len(data) % LINE.size]))          # a crash cuts the last one short
 
 
 def names_at():
@@ -626,7 +627,7 @@ def compared(work, listing=False):
                 print(f"  {native[key][0]:28} {key[0]:8} {key[1]:08x} {d:5} of {n:5}")
 
 
-def compare(work, routes, except_for=None, only=None, quiet=False, alone=None):
+def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, extra=()):
     """The same input to the original and to the port. The game's memory must agree after every turn. The port is the checker
     with its native routines, or the player that has nothing else (alone)."""
     binary = build(work, quiet=True)
@@ -637,7 +638,7 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None):
         traces = {label: folder / (label + ".turns") for label in ("original", "native")}
 
         def run(label):
-            options = [f"blocks={folder / 'blocks'}", "port=off"] if label == "original" else [] if alone else ["port=on"]
+            options = [f"blocks={folder / 'blocks'}", "port=off"] if label == "original" else [*extra] if alone else ["port=on"]
             options += [f"except={except_for}"] if except_for and label == "native" else []
             options += [f"only={only}"] if only and label == "native" else []
             (folder / label).mkdir(exist_ok=True)
@@ -779,6 +780,7 @@ def main():
         q.add_argument("--except", dest="without")
         if name == "compare":
             q.add_argument("--alone", action="store_true", help="the native player, which has no originals in it")
+            q.add_argument("--with", dest="extra", action="append", default=[], help="an option for that player: pictures=60")
     a = p.parse_args()
     if a.command == "coverage":
         coverage(a.list)
@@ -802,7 +804,7 @@ def main():
     elif a.command == "check":
         return check(work, a.routes, a.only)
     elif a.command == "compare":
-        return compare(work, a.routes, a.without, a.only, alone=player_alone(work) if a.alone else None) is not None
+        return compare(work, a.routes, a.without, a.only, alone=player_alone(work) if a.alone else None, extra=a.extra) is not None
     elif a.command == "soak":
         low, _, high = a.seeds.partition("-")
         return soak(work, a.levels, range(int(low), int(high or low) + 1), a.frames)

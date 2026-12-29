@@ -68,10 +68,15 @@ static void put_hero(s32 x, s32 y) {
     hero_obj->y = hero_obj->was_y = y * 256;
     eye.y = hero_obj->y - eye_height;
 }
-static void put_hero_on_floor(u32 n) {                          // if he can be moved
-    if (!hero_obj || !hero || !hero->health || hero->on_rope || hero_waits || !floor_count) return;
-    const platform &f = floors[n % (u32)floor_count];
-    if (!floor_there[n % (u32)floor_count]) return;
+static void put_hero_on_floor(u32 n) {                          // one not too far away, if he can be moved
+    if (!hero_obj || !hero || !hero->health || hero->on_rope || hero_waits) return;
+    s32 near_by[200], count = 0;
+    for (s32 i = 0; i < floor_count && count < 200; i++) {
+        s32 x = floors[i].x - (hero_obj->x >> 8), y = floors[i].y - (hero_obj->y >> 8);
+        if (floor_there[i] && x > -2500 && x < 2500 && y > -1200 && y < 1200) near_by[count++] = i;
+    }
+    if (!count) return;
+    const platform &f = floors[near_by[n % (u32)count]];
     put_hero(f.x + (f.points[0].x + f.points[f.count - 1].x) / 2, f.y + f.points[f.count / 2].y);
     hero_obj->z = hero_obj->was_z = f.z * 256;
     hero_obj->path = 0;

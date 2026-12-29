@@ -279,7 +279,7 @@ PORT(water, 80131aa8) void watch_water(void) {
 }
 
 // ---- pools ------------------------------------------------------------------------------------------------------------------------------------
-struct on_screen { s16 x, y; };
+struct on_screen { s16 x, y; exact at; };
 static on_screen seen_at(s32 x, s32 y, s32 z) {
     svec v = {(s16)x, (s16)y, (s16)z, 0};
     u32 at, flag;
@@ -287,7 +287,7 @@ static on_screen seen_at(s32 x, s32 y, s32 z) {
     SetTransMatrix(view);
     SetRotMatrix(view);
     RotTransPers(&v, &at, &fade, &flag);
-    return {(s16)at, (s16)(at >> 16)};
+    return {(s16)at, (s16)(at >> 16), last_points[2]};
 }
 static void blend_so(s32 how) { packet *q = new_packet(); SetDrawTPage(q, 1, 0, GetTPage(1, how, 0, 0)); link_in(drawing->order[2], q); }
 static void draw_water(on_screen from, s16 bottom, u8 green, u8 blue) {         // to the right edge of the picture
@@ -303,6 +303,16 @@ static void draw_water(on_screen from, s16 bottom, u8 green, u8 blue) {         
     q->y0 = q->y1 = from.y < 0 ? 0 : from.y;
     q->x1 = q->x3 = RIGHT_EDGE;
     q->y2 = q->y3 = bottom;
+    note_packet(q, IN_WORLD);                                   // in a wide view it begins and ends farther out
+    exact upper = from.at, lower = from.at;
+    if (upper.x < -64) upper.x = lower.x = -64;
+    if (upper.y < 0) upper.y = 0;
+    lower.y = bottom;
+    note_corner(&q->x0, upper);
+    note_corner(&q->x2, lower);
+    upper.x = lower.x = RIGHT_EDGE + 64;
+    note_corner(&q->x1, upper);
+    note_corner(&q->x3, lower);
     link_in(drawing->order[2], q);
 }
 static on_screen corner_of(const spot &s) { return seen_at(s.x - (s.w >> 1), s.y - s.h, s.z); }
@@ -584,6 +594,11 @@ static s32 draw_wave_front(const spot &s, const texture &t, u8 across, u8 down, 
     q->y0 = q->y1 = upper.y;
     q->x0 = q->x2 = lower.x;
     q->y2 = q->y3 = lower.y;
+    note_packet(q, IN_WORLD);
+    note_corner(&q->x0, {lower.at.x, upper.at.y, upper.at.z});
+    note_corner(&q->x1, upper.at);
+    note_corner(&q->x2, lower.at);
+    note_corner(&q->x3, {upper.at.x, lower.at.y, lower.at.z});
     link_in(drawing->order[2], q);
     return q->x1 - q->x0;
 }

@@ -328,14 +328,16 @@ static void turn(void) {
     SetTransMatrix(view);
     SetRotMatrix(view);
     if (!show_objects) return;
+    keep_state_for_picture();
     draw_objects((s32)0x800d7e00, &scene);
     guest<>(0x8009c6f8, 0);
     S32(0x800d8180) = S32(0x800d7d44);
     guest<>(0x800945e4, 0);
+    if (!picture_time) show_halfway();
     while (*(volatile u16 *)&frames_passed < 2) wait_for_event(0x800310d8);          // 30 pictures a second
     draw_background();
-    if (!picture_time) show_picture();
-    else picture_time--;
+    if (picture_time) picture_time--;
+    else if (!show_own_picture()) show_picture();
 }
 
 NOT_TRIED(8002fc84, it is the game)

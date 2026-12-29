@@ -24,6 +24,10 @@ static inline void mkz_strayed(uint32_t address) {
     else if (physical - 0x1F800000u >= 0x400u && physical >= 0x800000u) mkz_nowhere++;
 }
 
+/* The native player can draw its own picture (port/picture.cpp). The renderer tells it whether the view is wide, and leaves the
+ * gauges to it. */
+extern int mkz_own_picture, mkz_view_is_wide;
+
 /* Which parts of the originals have run, block by block, for the checker's coverage. */
 enum { MKZ_BLOCKS = 65536 };
 extern uint8_t mkz_blocks[MKZ_BLOCKS];
