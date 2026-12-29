@@ -344,7 +344,7 @@ PORT(8008efc4) void guard_chooses_blow(void) {
     stop_walking();
     self->action = STRIKING;
     s32 does = hero->action;
-    bool low = does == 0x302 || does == 0x106 || does == 0x107 || does == 0x108 || slides(does);
+    bool low = is_low(does);
     if (away < ARMS_LENGTH || slides(hero->action)) {
         if (low && in_his_place()) guard_sweeps();
         else if (chance(500) == YES) guard_pushes();
@@ -450,7 +450,6 @@ PORT(8008cd90) void blast_hits_guard(void) { shoves = BY_THE_BLAST; hurt_guard(1
 TRY_WITH(strike_guard, 0, U32(U32(0x80010fc8 + self->me->chr * 4) + any(24) * 4))
 TRY_WHEN(strike_guard, he_is_there())
 PORT(8008c3d8) s32 strike_guard(addr which) {
-    enum { LOW_KICK = 0x101, HIGH_PUNCH = 0x103, KNEE = 0x105, ROUNDHOUSE = 0x10b, HIGH_KICK, LOW_PUNCH, ELBOW, UPPERCUT = 0x200, SWEEP };
     enum { QUICK = 20, SOON = 100, TOO_SLOW = -1 };
     auto part = [](s32 n, s32 axis) { return guard_pieces[n].place.t[axis] * SIZE >> 9; };
     if (giant_obj->z || reaches_giant(at_address<blow>(which), part(OTHER_HIP, 0), part(HIP, 0), part(HEAD, 1), 0) == NO) return NO;
@@ -460,12 +459,12 @@ PORT(8008c3d8) s32 strike_guard(addr which) {
     auto tell = [&stops_him](addr what) { stops_him = true; send(guard, what); };
     if ((s16)guard->health <= 0) shield_sound();
     else switch (hero->action) {
-    case HIGH_PUNCH: case KNEE: case ELBOW:
+    case doing::CROUCHING_PUNCH: case doing::ROUNDHOUSE: case doing::UPPERCUT:
         if (his == STRIKING_BACK) shield_sound(); else stops_him = true;
         if (now - last_punch < SOON) send(guard, AT(guard_strikes_back));
         else { shoves = 0; send(guard, AT(guard_is_hit)); }
         break;
-    case LOW_KICK:
+    case doing::PUNCH:
         if (his == STRIKING_BACK) shield_sound();
         else if (low_kicks != TOO_SLOW && (now - last_low_kick < QUICK || !low_kicks)) {
             low_kicks++;
@@ -475,11 +474,11 @@ PORT(8008c3d8) s32 strike_guard(addr which) {
             else { shoves = AFTER_KICKS; tell(AT(guard_is_shoved)); }
         } else { low_kicks = TOO_SLOW; tell(AT(guard_strikes_back)); }
         break;
-    case LOW_PUNCH: shield_sound(); hurt_guard(1); break;
-    case ROUNDHOUSE: case HIGH_KICK:
+    case doing::SWEEP: shield_sound(); hurt_guard(1); break;
+    case doing::KICK_IN_JUMP: case doing::PUNCH_IN_JUMP:
         if (his == REELS || his == TURNING) { hurt_guard(1); shield_sound(); one_from_giant(0xaf, 0xb0, 6); break; }
         // falls through
-    case UPPERCUT: case SWEEP:
+    case doing::LEAP_PUNCH: case doing::LEAP_KICK:
         if (his == FENDING_OFF) shield_sound(); else tell(AT(guard_is_shoved));
         break;
     default: return NO;

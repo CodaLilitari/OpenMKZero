@@ -209,7 +209,7 @@ PORT(earth, 80131a04) void guard_itself(void) {                 // whoever comes
         room = LEAPING;
     } else {
         auto sign = [](s32 v) { return v > 0 ? 1 : v < 0 ? -1 : 0; };
-        by_middle = does == 0x60b || does == 0x107 || does == 0x10d || (does == SLIDES && sign(hero_obj->speed) != sign(away));
+        by_middle = does == 0x60b || does == doing::LOW_KICK || does == doing::SWEEP || (does == SLIDES && sign(hero_obj->speed) != sign(away));
         room = !by_middle ? WALKING : does == SLIDES ? SLIDING : SMALL;
     }
     s32 left = by_middle ? hero_obj->x : left_edge(hero_obj), right = by_middle ? hero_obj->x : right_edge(hero_obj);

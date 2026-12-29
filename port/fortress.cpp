@@ -385,7 +385,7 @@ PORT(fortress, 80132de4) void work_gates_of_hall(void) {
         sleep(2);
         s32 x = hero_obj->x;
         if (gate_wanted == 1) x = gate_x;
-        else if (!stands_or_walks() && hero->action != 0x302) continue;
+        else if (!stands_or_walks() && hero->action != doing::CROUCHES) continue;
         else if ((u32)(x - FROM) < WIDE) x = GATES_AT;
         else if ((u32)(x + FROM + WIDE - 1) < WIDE) x = -GATES_AT;
         else continue;

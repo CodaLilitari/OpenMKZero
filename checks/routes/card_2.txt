@@ -1,0 +1,16 @@
+# US PlayStation: a card that was never formatted, as from the shop: he refuses, then has it formatted, and saves.
+# frames: 2400
+# level: 4/0
+# movies: off
+# health: keep
+# card: blank
+# change: 121:0x800d8110.1=0
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+400 cross 4
+700 cross 4
+900 cross 4
+1200 down 4
+1230 cross 4

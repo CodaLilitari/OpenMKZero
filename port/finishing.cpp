@@ -6,7 +6,7 @@
 TRY_AS(1, 3)
 
 enum : u32 { FOUNTAIN = 0x800ae4d8 };                           // a cloud: of blood
-enum { UPPERCUT = 0x10e, STRUCK = 0x603, HIGH = 108, MOST = 0x7ff0ffff };
+enum { STRUCK = 0x603, HIGH = 108, MOST = 0x7ff0ffff };
 
 static bool in_temple(void) { return level == TEMPLE; }
 static u32 file_of_head(void) { return in_temple() ? OWN : 0x800d81c8; }
@@ -224,7 +224,7 @@ PORT(80045d2c) void uppercut(void) {
         proc *he = dazed_one;
         dazed_one = nullptr;
         busy = 1;
-        self->action = UPPERCUT;
+        self->action = doing::UPPERCUT;
         if (in_temple()) other_prison = 1; else S16(0x80135d96) = 0;
         spawn(ANYBODY, fly_head);
         play(o);
@@ -247,7 +247,7 @@ PORT(80045d2c) void uppercut(void) {
         busy = 0;
     }
     self->blow = 8;
-    u16 hit = attack(0, 2, UPPERCUT, 11, 1, 8);
+    u16 hit = attack(0, 2, doing::UPPERCUT, 11, 1, 8);
     self->action = STRUCK;
     if (hit == NO) sleep(10);
     else if (blocked == 1) sleep(18);

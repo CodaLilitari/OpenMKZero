@@ -1,0 +1,15 @@
+# US PlayStation: a card full of another game's files: there is no room, and he writes down the password instead.
+# frames: 2300
+# level: 4/0
+# movies: off
+# health: keep
+# card: full
+# change: 121:0x800d8110.1=0
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+400 cross 4
+1100 up 4
+1130 cross 4
+1300 cross 4

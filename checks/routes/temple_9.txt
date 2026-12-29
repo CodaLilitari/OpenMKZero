@@ -1,0 +1,11 @@
+# US PlayStation: the blades of the Temple cut him, and cut him and his enemies to pieces.
+# frames: 5600
+# level: 0/2
+# movies: off
+# change: 600:0x800d7d48=20 640:hero=-1344/1900 1900:hero=-1728/1900 3300:hero=-1240/1900 4000:hero=-2432/-10
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+1000 l2 5
+2400 l2 5

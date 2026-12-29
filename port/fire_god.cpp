@@ -81,7 +81,7 @@ PORT(8006805c) void burning_uppercut(void) {
     play(o);
     sleep(1);
     self->blow = 12;
-    attack(0, 2, 0x10e, 75, 1, 12);
+    attack(0, 2, doing::UPPERCUT, 75, 1, 12);
     self->action = 0x603;
     if (blocked == 1) sleep(10);
     self->action = 0x603;

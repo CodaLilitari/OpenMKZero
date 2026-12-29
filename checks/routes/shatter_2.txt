@@ -1,0 +1,16 @@
+# US PlayStation: a monk of the arena has two coats of ice, and a roundhouse kick breaks him into pieces.
+# frames: 1700
+# level: 7/1
+# movies: off
+# health: keep
+# change: 100:0x800d7e48=0 300:0x800d7dc4=20000 500:hero=600/54 780:0x800d812a.1=1 800:hero=150/54 940:hero=575/54 945:0x800fac80.2=1
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+400 right 3
+822 l2 5
+860 down 3
+864 right 3
+867 cross 5
+950 left+triangle 8

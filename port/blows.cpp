@@ -107,7 +107,7 @@ static void burns_there(proc *p, s32 longer) {                  // the ice melts
 static void may_nothing(const obj *who) { (guest_of(who) == hero_obj.at ? hero_may : foe_may).at = NOTHING; }
 
 static u16 strike_hero(const blow *b, u16 how) {
-    enum { LEAPS = 0x302, ON_EDGE = 0x30d, ON_EDGE_TOO = 0x30f };
+    enum { ON_EDGE = 0x30d, ON_EDGE_TOO = 0x30f };
     const obj *striker = self->me;
     blocked = 0;
     if (hero->me->look & NOBODY) return NO;
@@ -117,7 +117,7 @@ static u16 strike_hero(const blow *b, u16 how) {
     blow_box(striker, b, blow_);
     body_box(hero->me, left, top, right, bottom, body);
     if (!overlap(blow_->corner, &around_body) && !overlap(body->corner, &around_blow)) return NO;
-    if (b->if_blocked == 6 && !b->if_hit && hero->action == LEAPS) return NO;
+    if (b->if_blocked == 6 && !b->if_hit && hero->action == doing::CROUCHES) return NO;
     if (wall_between(hero->me, self->me)) return NO;
     if (how == ONLY_ASK) return YES;
     may_nothing(hero->me);

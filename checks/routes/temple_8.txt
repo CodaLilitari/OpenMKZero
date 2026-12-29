@@ -1,0 +1,18 @@
+# US PlayStation: Scorpion stands dazed, and the last uppercut takes his head off.
+# frames: 4200
+# level: 0/2
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=-5659/1900 1390:0x800d7830.2=1 1795:0x800d812a.1=1 1800:foe=1 1802:hero=-6930/1923 1880:hero=-7061/1923
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 l2 5
+1000 left 80
+1300 left 80
+1810 triangle 5
+1892 left 3
+1896 down 3
+1900 left 3
+1904 square 6

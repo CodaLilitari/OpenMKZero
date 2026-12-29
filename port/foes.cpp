@@ -448,7 +448,7 @@ PORT(80018d0c) void rise(void) {                                // the pictures 
 }
 PORT(80018ce4) void rise_and_think(void) { rise(); done(); }
 PORT(8001ab58) void duck(void) {
-    self->action = 0x302;
+    self->action = doing::CROUCHES;
     stop(self->me);
     face_foe(self->me);
     set_script(0, 4);
@@ -1112,8 +1112,8 @@ PORT(8001e080) void answer_punch(s32 what) {
     }
     as_before();
 }
-PORT(8001e040) void answer_punch_1(void) { answer_punch(0x101); }
-PORT(8001e060) void answer_punch_2(void) { answer_punch(0x102); }
+PORT(8001e040) void answer_punch_1(void) { answer_punch(doing::PUNCH); }
+PORT(8001e060) void answer_punch_2(void) { answer_punch(doing::OTHER_PUNCH); }
 PORT(8001e1ac) void answer_kick(s32 what) {
     if (would_hit() == YES) answer(what, 0x800ac03c);
     if (away() < 170) {
@@ -1122,9 +1122,9 @@ PORT(8001e1ac) void answer_kick(s32 what) {
     }
     as_before();
 }
-PORT(8001e14c) void answer_kick_5(void) { answer_kick(0x105); }
-PORT(8001e16c) void answer_kick_3(void) { answer_kick(0x103); }
-PORT(8001e18c) void answer_kick_4(void) { answer_kick(0x104); }
+PORT(8001e14c) void answer_kick_5(void) { answer_kick(doing::ROUNDHOUSE); }
+PORT(8001e16c) void answer_kick_3(void) { answer_kick(doing::CROUCHING_PUNCH); }
+PORT(8001e18c) void answer_kick_4(void) { answer_kick(doing::LOW_BLOW); }
 PORT(8001e2e4) void duck_or_sweep(void) {
     if (hero_does(self) == 0x104) become(block_attack);
     if (strikes(8, 1) == YES) { if (can(NO_CROUCH)) become(duck_and_strike); }

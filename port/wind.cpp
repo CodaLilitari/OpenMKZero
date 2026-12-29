@@ -571,7 +571,7 @@ enum what {
 };
 NOT_TRIED(wind, 80132eb4, a place can end the stage)
 PORT(wind, 80132eb4) void what_happens_in_wind(spot *here) {
-    enum { CROUCHES = 0x302, BESIDE_POST = 196 };
+    enum { BESIDE_POST = 196 };
     spot &s = *here;
     const s32 n = number_of(s), one = s.more[0];
     switch (n) {
@@ -636,7 +636,7 @@ PORT(wind, 80132eb4) void what_happens_in_wind(spot *here) {
     case DUST_HERE: dust_at(0, s.x, s.y, s.z); dust_is_led = 1; break;
     case RIGHT_OF_POST:
     case LEFT_OF_POST:
-        if (hero->action != CROUCHES || !wind_blows) break;
+        if (hero->action != doing::CROUCHES || !wind_blows) break;
         at_post = n == RIGHT_OF_POST ? -1 : 1;
         hero_obj->x = (s.x - at_post * BESIDE_POST) << 8;
         s.there = 0;

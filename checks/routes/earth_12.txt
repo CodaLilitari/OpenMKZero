@@ -1,0 +1,12 @@
+# US PlayStation: the second and the third lock of the Earth: lids, the other ceiling, the last gate, and the way out.
+# frames: 5600
+# level: 3/5
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=2306/-10 700:0x800d7ee4=3 3400:0x800d7ee4=7 3500:hero=6500/-3460
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+3300 right 60
+4200 right 60

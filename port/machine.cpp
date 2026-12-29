@@ -253,7 +253,6 @@ PORT(bridge, 801360d4) void machine_is_shoved(void) {
 TRY_WITH(strike_machine, 0, U32(U32(0x80010fc8 + self->me->chr * 4) + any(24) * 4))
 TRY_WHEN(strike_machine, it_is_there())
 PORT(bridge, 801363f0) s32 strike_machine(addr which) {
-    enum { LOW_KICK = 0x101, KNEE = 0x105, ROUNDHOUSE = 0x10b, HIGH_KICK, ELBOW = 0x10e, UPPERCUT = 0x200, SWEEP };
     if (machine->action == REELS) return NO;
     auto part = [](s32 n, s32 axis) { return machine_pieces[n].place.t[axis] * SIZE >> 9; };
     const blow *b = at_address<blow>(which);
@@ -267,10 +266,14 @@ PORT(bridge, 801363f0) s32 strike_machine(addr which) {
     }
     s32 does = hero->action;
     if ((s16)machine->health <= 0) one_from_it(3, 4);
-    else if (does == LOW_KICK) { is_provoked = 1; one_from_it(3, 4); }
-    else if (does == KNEE || does == ROUNDHOUSE || does == HIGH_KICK || does == ELBOW || does == UPPERCUT || does == SWEEP)
+    else switch (does) {
+    case doing::ROUNDHOUSE: case doing::KICK_IN_JUMP: case doing::PUNCH_IN_JUMP: case doing::UPPERCUT: case doing::LEAP_PUNCH: case doing::LEAP_KICK:
         send(machine, at_leg ? AT(machine_is_shoved) : AT(machine_is_hit));
-    else is_provoked = 1;
+        break;
+    default:
+        is_provoked = 1;
+        if (does == doing::PUNCH) one_from_it(3, 4);
+    }
     lightning.life = 0;
     stop_sound(LIGHTNING_RUNS);
     return YES;

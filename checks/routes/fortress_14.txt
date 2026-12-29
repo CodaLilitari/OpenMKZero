@@ -1,0 +1,18 @@
+# US PlayStation: he goes into the rooms of the Fortress on his own feet: the door shuts, and a guardian comes.
+# frames: 7000
+# level: 9/1
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=900/-1350 760:0x800d7830.2=2 1700:0x800d812a.1=1 1800:foe=1 1802:hero=981/-1344 2300:0x800d812a.1=0 2400:hero=1500/-1344 2900:0x800d7830.2=0
+# change: 2910:hero=6300/-2695 3100:0x800d7830.2=2 4000:0x800d812a.1=1 4100:foe=1 4102:hero=6138/-2688 4600:0x800d812a.1=0 4700:hero=7000/-2688 5200:0x800d7830.2=0 5210:hero=16900/-4035
+# change: 5400:0x800d7830.2=2
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 l2 5
+1806 triangle 5
+1850 triangle 5
+1900 triangle 5
+4106 triangle 5
+4150 triangle 5

@@ -30,6 +30,12 @@ enum : u16 { IN_MENU = 1, IN_PLAY = 2, NO_CREDIT = 23, BETWEEN = 26, IN_THINGS =
 // Some of the characters. The three assassins of the last level can be spared or not.
 enum who { SUB_ZERO = 4, WIND_GOD = 8, WATER_GOD = 11, FIRE_GOD, KIA, SCORPION = 18, JATAAKA, QUAN_CHI = 27, SAREENA, SHINNOK };
 
+// Blows, as proc::action tells them: the hero's and those of everybody who fights like him
+namespace doing {
+enum : u16 { PUNCH = 0x101, OTHER_PUNCH, CROUCHING_PUNCH, LOW_BLOW, ROUNDHOUSE, HIGH_KICK, LOW_KICK, ELBOW, CLOSE_BLOW, OTHER_CLOSE_BLOW, KICK_IN_JUMP,
+    PUNCH_IN_JUMP, SWEEP, UPPERCUT, LEAP_PUNCH = 0x200, LEAP_KICK, CROUCHES = 0x302 };
+}
+
 // Of each entry in a level's list of foes: how many are to come, and are there. obj::ff8 says which is his.
 struct standing { s16 left, together, now, wait; };
 TABLE(standing, standings, 0x80130348, 400);

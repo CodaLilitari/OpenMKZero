@@ -14,6 +14,9 @@ GLOBAL(ptr<mesh>, giant_pieces, 0x800d81e4);
 TABLE(s16, health_at_first, 0x800ac8f8, 40);                    // by character
 
 inline bool slides(s32 action) { return action == 0x210 || action == 0x215; }           // the hero, on the ground
+inline bool is_low(s32 action) {
+    return action == doing::CROUCHES || action == doing::HIGH_KICK || action == doing::LOW_KICK || action == doing::ELBOW || slides(action);
+}
 inline const motion *now_playing(void) { return (const motion *)(const s32 *)self->script; }
 inline u8 giants_side(void) { return side_of_x(giant_obj->x); }
 inline void loud_from_giant(s32 n) {                            // louder than usual

@@ -21,8 +21,10 @@ import argparse
 import collections
 import concurrent.futures
 import csv
+import functools
 import hashlib
 import json
+import operator
 import os
 from pathlib import Path
 import re
@@ -393,6 +395,22 @@ def player_alone(work):
     return native.build(work, jobs=2, headless=True)[0]
 
 
+def card_for(folder, kind):
+    """new: the player makes it, formatted and empty. blank: never formatted. full: another game's files are all over it."""
+    path = folder / "card.mcd"
+    path.unlink(missing_ok=True)
+    if kind == "blank":
+        path.write_bytes(bytes(0x20000))
+    elif kind == "full":
+        frame = lambda data: data.ljust(127, b"\0") + bytes([functools.reduce(operator.xor, data)])
+        head = frame(b"MC")
+        used = [frame(struct.pack("<IIH", 0x51, 0x2000, 0xffff) + b"BASLUS-00000NOTHING%02d" % n) for n in range(15)]
+        path.write_bytes(b"".join([head, *used, *[frame(b"\xff" * 4)] * 20, b"\xff" * 128 * 27, head]).ljust(0x20000, b"\0"))
+    elif kind != "new":
+        raise SystemExit(f"a card is new, blank or full, not {kind}")
+    return path
+
+
 def start(work, binary, route, folder, *options, frames=None):
     name, _, count = route.partition(":")
     script = ROOT / "checks/routes" / (name + ".txt")
@@ -406,10 +424,8 @@ def start(work, binary, route, folder, *options, frames=None):
     cmd = [*psx.player_args(work, binary, boot, disc), "--frames", str(frames), "--input", str(script), "--waits", "1000000",
            "--instant-cd", "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu", "--option", "services=native", "--option", "clock=still",
            "--report", str(folder / "report.txt"), "--frame", str(folder / "last.ppm")]
-    if header.get("card") == "new":                             # each run has a memory card of its own
-        card = folder / "card.mcd"
-        card.unlink(missing_ok=True)
-        cmd += ["--card", str(card)]
+    if "card" in header:                                        # each run has a memory card of its own
+        cmd += ["--card", str(card_for(folder, header["card"]))]
     for item in [*options, *(f"{k}={v}" for k, v in header.items() if v and k in ("level", "movies", "health", "change"))]:
         cmd += ["--option", item]
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
@@ -523,11 +539,14 @@ def wander(name, level, frames, seed, change=None, first=700, roams=False, folde
             press(block, chance.randint(10, 70), 2)
             if chance.random() < 0.4:
                 press(f"{block}+{turn}", 6, 16)
-        elif what == "special":                                 # two directions and a button
-            a, b = pick({("down", on): 6, ("down", back): 2, (back, on): 2, (on, "down"): 1, ("up", "down"): 1}), pick({low: 5, high: 2, kick: 3, high_kick: 2, block: 1})
-            press(a[0], 4, 2)
-            press(a[1], 4, 1)
-            press(b, 5, 34)
+        elif what == "special":
+            # Directions and a button, all within 20 or 60 ticks: ice ahead, a statue, ice up and at the floor, the run, the blast and
+            # the last uppercut. Or three buttons at once, away from where he looks: he slides.
+            order, button = pick({("down on", low): 5, ("down back", low): 2, ("down on", high_kick): 3, ("down back", kick): 3, ("down on on", high): 2,
+                                  ("on back back", high): 2, ("on down on", high): 1, ("", f"{back}+{block}+{low}+{kick}"): 3, ("", f"{back}+{block}+{high}+{low}"): 2})
+            for way in order.split():
+                press({"on": on, "back": back}.get(way, way), 3, 1)
+            press(button, 5, 34)
         elif what == "climb":
             press(pick({"up": 2, "down": 1}), chance.randint(20, 90), 2)
         elif what in ("turn", "use"):
@@ -636,16 +655,43 @@ def remember(work, paths):
     total.write_bytes(have)
 
 
+def code_of_blocks(work, name):
+    """What each block does, without where it goes on: a routine that is entered in its middle, too, is generated once more from there."""
+    gen, found = work / "build/psx" / name, {}
+    kept = gen / "blocks.code"
+    if not kept.exists():
+        for path in sorted(gen.glob("*.c")):
+            n = None
+            for line in path.read_text(encoding="utf-8").splitlines():
+                m = re.match(r"\s*MKZ_BLOCK\((\d+)\);", line)
+                if m:
+                    n = int(m.group(1))
+                    found[n] = hashlib.sha256()
+                elif line.startswith("}"):
+                    n = None
+                elif n is not None and not re.search(r"\bgoto\b|\breturn;|^\s*L_\w+:;", line):
+                    found[n].update(line.strip().encode())
+        atomic(kept, "\n".join(found[n].hexdigest()[:16] for n in range(len(found))) + "\n")
+    return kept.read_text().split()
+
+
 def compared(work, listing=False):
     """How much of what is native has been compared with the original: by block, weighted by length."""
     blocks, name = blocks_of(work)
     total = work / "checks/port" / f"compared-{name}.bin"
     have = total.read_bytes() if total.exists() else bytes(len(blocks))
     native = definitions()
+    size = {(module, address): length for module, address, length, _ in routes_known()}
+    code = code_of_blocks(work, name)
+    elsewhere = collections.defaultdict(set)                    # the same code ran in a routine that begins at these addresses
+    for (module, address, _), seen, does in zip(blocks, have, code):
+        if seen:
+            elsewhere[module, does].add(int(address, 16))
     count = collections.defaultdict(lambda: [0, 0])
-    for (module, address, length), seen in zip(blocks, have):
+    for (module, address, length), seen, does in zip(blocks, have, code):
         key = (module, int(address, 16))
         if key in native:
+            seen = seen or any(key[1] < a < key[1] + size.get(key, 0) for a in elsewhere[module, does])
             count[key][0] += int(length) * bool(seen)
             count[key][1] += int(length)
     done, size = sum(c[0] for c in count.values()), sum(c[1] for c in count.values())

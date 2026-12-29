@@ -263,7 +263,7 @@ static state do_crouch(obj *o) {
 static state stay_crouched(obj *o) {
     set_may(o, MAY_CROUCHED);
     do {
-        self->action = 0x302;
+        self->action = doing::CROUCHES;
         sleep(1);
         self->f3c0++;
         if (holds_block() == YES) return BLOCK_LOW;
@@ -286,7 +286,7 @@ static state stay_blocking_low(obj *o, bool *held) {
         self->action = 0x701;
         self->f3c0++;
     } while (holds_block() == YES);
-    self->action = 0x302;
+    self->action = doing::CROUCHES;
     play_script_back(3, 6);
     set_script(0, 4);
     last_picture();
@@ -341,7 +341,7 @@ static bool punch(bool other, bool count_blow_later) {
     else { self->blow = other ? 3 : 2; swish(); }
     play_one_voice(0, 2, 0, my_side(), self->me->chr);
     if (count_blow_later) self->blow = other ? 3 : 2;
-    self->action = other ? 0x102 : 0x101;
+    self->action = other ? doing::OTHER_PUNCH : doing::PUNCH;
     play_on(3);
     return !S16(0x800d7d9a);
 }
@@ -755,7 +755,7 @@ PORT(8003a124) void puff(void) {
 PORT(80038b10) void close_blow(void) {
     obj *o = self->me;
     begin_move(o);
-    u16 hit = attack(2, 1, 0x109, 19, 1, 14);
+    u16 hit = attack(2, 1, doing::CLOSE_BLOW, 19, 1, 14);
     if (U32(0x800ac840 + o->chr * 4) && !S16(0x800d7eec)) {
         go_in_front();
         chain(at_address<link>(U32(0x800ac840 + o->chr * 4)));
@@ -770,7 +770,7 @@ PORT(80038c44) void other_close_blow(void) {
     begin_move(o);
     u8 script = table<u8>(0x800ac8b8)[o->chr];
     self->script = set_script(script >> 7, script & 127);
-    if (attack(2, 1, 0x10a, -1, 5, 15) == YES) {
+    if (attack(2, 1, doing::OTHER_CLOSE_BLOW, -1, 5, 15) == YES) {
         go_in_front();
         u32 list = table<u32>(0x800ac7c8)[o->chr];
         if (list && !S16(0x800d7eec)) chain(at_address<link>(list));

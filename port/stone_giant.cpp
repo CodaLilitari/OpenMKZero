@@ -380,7 +380,7 @@ PORT(80088584) void choose_blow(void) {
     stop_walking();
     self->action = STRIKING;
     s32 does = hero->action;
-    bool low = does == 0x302 || does == 0x106 || does == 0x107 || does == 0x108 || slides(does);
+    bool low = is_low(does);
     if (hero_on_ledge() || giant->a3 >= steps_before) { strike_ground(); giant->a3 = 0; return; }
     giant->a3 = 0;
     if (left < ARMS_LENGTH || slides(hero->action)) {
@@ -522,7 +522,6 @@ PORT(80086624) s32 giant_stands_under_stone(void) {
 TRY_WITH(strike_giant, 0, U32(U32(0x80010fc8 + self->me->chr * 4) + any(24) * 4))
 TRY_WHEN(strike_giant, he_is_there())
 PORT(80086b8c) s32 strike_giant(addr which) {
-    enum { LOW_KICK = 0x101, HIGH_PUNCH = 0x103, KNEE = 0x105, ROUNDHOUSE = 0x10b, HIGH_KICK, ELBOW = 0x10e, UPPERCUT = 0x200, SWEEP };
     s32 height = giant_pieces[HEAD].place.t[1] * SIZE >> 9;
     if (reaches_giant(at_address<blow>(which), -10, -10, height, 20) == NO) return NO;
     s32 does = hero->action, his = giant->action;
@@ -531,11 +530,11 @@ PORT(80086b8c) s32 strike_giant(addr which) {
     bool helpless = his == REELS || his == TURNING, blocks = false;
     addr then = 0;
     if (his != TURNING) switch (does) {
-    case LOW_KICK: one_from_giant(3, 4, 0); hurt_giant(1); return YES;
-    case HIGH_PUNCH: case ELBOW: case KNEE: then = AT(giant_is_hit); break;
-    case ROUNDHOUSE: blocks = his == FENDING_OFF; then = AT(giant_is_hit_hard); break;
-    case HIGH_KICK: blocks = his == FENDING_OFF; then = AT(giant_is_hit); break;
-    case UPPERCUT: case SWEEP: blocks = his == FENDING_OFF; then = AT(giant_is_shifted); helpless = false; break;
+    case doing::PUNCH: case doing::SWEEP: one_from_giant(3, 4, 0); hurt_giant(1); return YES;
+    case doing::CROUCHING_PUNCH: case doing::UPPERCUT: case doing::ROUNDHOUSE: then = AT(giant_is_hit); break;
+    case doing::KICK_IN_JUMP: blocks = his == FENDING_OFF; then = AT(giant_is_hit_hard); break;
+    case doing::PUNCH_IN_JUMP: blocks = his == FENDING_OFF; then = AT(giant_is_hit); break;
+    case doing::LEAP_PUNCH: case doing::LEAP_KICK: blocks = his == FENDING_OFF; then = AT(giant_is_shifted); helpless = false; break;
     default: return NO;
     }
     if (blocks) {

@@ -122,7 +122,7 @@ PORT(80031dd0) void select_pressed(void) {                      // his things: o
     if (game_mode != PLAY) leave();
     if (!(pad_now & 0x800) && level != -1 && stage > 0 && hero) {
         u16 now_at = hero->action;
-        if (now_at == 0x302 || now_at == 0x303 || now_at == 0x30f || hero->on_rope) spawn(0x100, look_at_things);
+        if (now_at == doing::CROUCHES || now_at == 0x303 || now_at == 0x30f || hero->on_rope) spawn(0x100, look_at_things);
     }
     leave();
 }

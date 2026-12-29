@@ -3,7 +3,7 @@
 #include "play.h"
 
 enum { NEEDS_NO_ROOM = 2, PLAIN = 3, STANDS_STILL = 4 };
-enum { BENDS_DOWN = 0x30c, CROUCHES = 0x303, NOT_THERE = 0x8000 };
+enum { BENDS_DOWN = 0x30c, STANDS = 0x303, NOT_THERE = 0x8000 };
 
 namespace {
 struct floating {               // what an animation needs between two turns
@@ -87,7 +87,7 @@ PORT(8005499c) void show_finds(void) {                          // a process: a0
             if (!is_out_of_view(self->me) && f.kind != STANDS_STILL) animate();
             put_down(shown[n]);
             bob(self->me);
-            if (!(shown[n].me->look & HIDDEN) && wanted == -1 && hero->action == CROUCHES && *hero->buttons & 2 && in_reach(self->me)) {
+            if (!(shown[n].me->look & HIDDEN) && wanted == -1 && hero->action == STANDS && *hero->buttons & 2 && in_reach(self->me)) {
                 wanted = n;
                 reaching = BENDS_DOWN;
                 hero->f3dc = 0x16;

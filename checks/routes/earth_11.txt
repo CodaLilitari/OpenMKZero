@@ -1,0 +1,12 @@
+# US PlayStation: he falls through trapdoors of the Earth into the cellar, and columns throw him out again.
+# frames: 4600
+# level: 3/5
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=-1150/-20 1420:hero=-1152/-1545 2100:hero=-8832/-60 3300:hero=2689/-30
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+1900 l2 5
+2900 l2 5

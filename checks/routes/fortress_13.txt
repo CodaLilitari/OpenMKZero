@@ -1,0 +1,16 @@
+# US PlayStation: Sareena stands dazed, and the last uppercut takes her head off.
+# frames: 4600
+# level: 9/4
+# movies: off
+# health: keep
+# change: 880:0x800d812a.1=1 900:foe=1 960:hero=16810/-4032 1060:hero=16934/-4032
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 right 110
+964 triangle 5
+1072 right 3
+1076 down 3
+1080 right 3
+1084 square 6

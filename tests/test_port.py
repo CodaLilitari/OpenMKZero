@@ -48,6 +48,51 @@ class Port(unittest.TestCase):
             levels.add(route.partition("_")[0])
         self.assertLessEqual(set(port.LEVELS), levels)
 
+    def test_routes(self):
+        for path in sorted((ROOT / "checks/routes").glob("*.txt")):
+            with self.subTest(path.name):
+                lines = path.read_text(encoding="utf-8").splitlines()
+                self.assertTrue(lines[0].startswith("# US PlayStation"))
+                self.assertLess(max(map(len, lines)), 256)      # the player's buffer
+                header = dict(line[2:].split(": ", 1) for line in lines[1:] if line.startswith("# "))
+                self.assertRegex(header["frames"], r"^\d+$")
+                self.assertIn(header.get("card", "new"), ("new", "blank", "full"))
+                changes = " ".join(line[10:] for line in lines if line.startswith("# change: ")).split()
+                self.assertLessEqual(len(changes), 64)          # and its list
+                for change in changes:
+                    self.assertRegex(change, r"^\d+:(hero=-?\d+/-?\d+|foe=\d+|floor=\d+|0x[0-9a-fA-F]+(\.[124])?=(-?\d+|0x[0-9a-fA-F]+))$")
+                for line in lines:
+                    if not line.startswith("#"):
+                        self.assertRegex(line, r"^\d+ [a-z0-9+]+ \d+$")
+
+    def test_cards(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertFalse(port.card_for(Path(tmp), "new").exists())                        # the player makes it
+            self.assertEqual(port.card_for(Path(tmp), "blank").read_bytes(), bytes(0x20000))
+            full = port.card_for(Path(tmp), "full").read_bytes()
+            self.assertEqual((len(full), full[:2]), (0x20000, b"MC"))
+            for n in range(64):                                 # each frame of the first block ends with its sum
+                frame, total = full[n * 128:n * 128 + 128], 0
+                for byte in frame[:127]:
+                    total ^= byte
+                if not 36 <= n < 63:
+                    self.assertEqual(total, frame[127], n)
+            self.assertEqual([full[n * 128] for n in range(1, 16)], [0x51] * 15)              # every block belongs to a file
+            with self.assertRaises(SystemExit):
+                port.card_for(Path(tmp), "lost")
+
+    def test_walks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            port.wander("walk", "4/3", 9000, 1, roams=True, folder=Path(tmp))
+            first = (Path(tmp) / "walk.txt").read_text(encoding="utf-8")
+            port.wander("walk", "4/3", 9000, 1, roams=True, folder=Path(tmp))
+            self.assertEqual(first, (Path(tmp) / "walk.txt").read_text(encoding="utf-8"))     # the same seed, the same walk
+            presses = [line.split() for line in first.splitlines() if not line.startswith("#")]
+            ice = [(int(a[0]), int(b[0]), int(c[0])) for a, b, c in zip(presses, presses[1:], presses[2:])
+                   if a[1] == "down" and b[1] in ("left", "right") and c[1] == "cross"]
+            self.assertTrue(ice)
+            self.assertLess(max(c - a for a, _, c in ice), 10)                                 # frames, of two ticks each: he has 20
+
     def test_marks(self):
         with tempfile.TemporaryDirectory() as tmp:
             a, b = Path(tmp) / "a", Path(tmp) / "b"
