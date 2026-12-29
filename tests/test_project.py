@@ -94,7 +94,7 @@ class MediaTests(unittest.TestCase):
     def test_tracker(self):
         record = json.loads((work.ROOT / ".recomp.json").read_bytes())
         self.assertEqual(record["$schema"], "https://recomp.fyi/schema/v1.json")
-        self.assertEqual(record["type"], "recomp")
+        self.assertEqual(record["type"], ["port", "recomp"])
         self.assertEqual(record["project"], "OpenMKZero")
         self.assertEqual(record["system"], ["PS1", "N64"])
         for src, item in zip(work.MEDIA.values(), record["original"], strict=True):

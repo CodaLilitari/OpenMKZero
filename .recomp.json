@@ -3,7 +3,7 @@
   "game": "Mortal Kombat Mythologies: Sub-Zero",
   "wikidata": "Q1300673",
   "system": ["PS1", "N64"],
-  "type": "recomp",
+  "type": ["port", "recomp"],
   "original": [
     {"region": "USA", "serial": "SLUS-00476", "size": 538586832, "crc32": "83988529", "sha1": "bf5803d35aa7f55dc60bebbac645fc0d4e99c978"},
     {"region": "USA", "serial": "NMYE", "revision": "0", "size": 16777216, "crc32": "51a07fd9", "sha1": "ef3df4e1496260d44c44ab7dd145751141f11c60"}
@@ -12,7 +12,7 @@
   "status": "released",
   "targets": ["Windows"],
   "toolchain": ["psyq-recomp", "r4300-recomp"],
-  "approach": "Static recompilation from owner-supplied media, replacing platform services and gameplay incrementally with native C under replay tests.",
+  "approach": "A native C++ port of the PlayStation game, compared with a static recompilation of the owner's disc after every step. The PS1 and N64 recompiles stay as options.",
   "started": "2026-12-28",
   "maintainers": [{"name": "Andrei Kiralv", "link": "https://github.com/CodaLilitari"}],
   "launchers": [{"path": "frontends/windows.json", "in": "repo", "format": "OpenMKZero front end 1"}],
@@ -21,5 +21,5 @@
     {"label": "Replay results", "url": "https://github.com/CodaLilitari/OpenMKZero/blob/main/docs/verification.md"}
   ],
   "tags": ["SDL3", "widescreen"],
-  "notes": "Both US editions reach the first Temple encounter in input replays. PlayStation has sound and optional local texture, movie and voice packs. N64 stereo audio is in development builds. The Preview 3 download is silent on N64. Full playthroughs are unverified."
+  "notes": "The port has all of the game's routines and runs without recompiled code: 60 fps, widescreen, level select and duels, with optional local texture, film and sound packs. It is in the source; the Preview 3 download has the two recompiled players only. Full playthroughs are unverified."
 }
