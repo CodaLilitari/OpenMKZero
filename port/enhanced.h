@@ -14,6 +14,7 @@ extern part_of_picture new_packets_are;        // text and gauges
 extern exact last_points[3];                   // the geometry unit's last three
 void note_packet(const void *packet, part_of_picture where);
 void note_corner(const void *xy, const exact &e);          // xy: the corner's place in the packet
+bool has_own_picture(void);                    // not the console's
 bool draws_own_picture(void);                  // just now, so without the console's limits
 bool view_is_wide(void);
 void keep_state_for_picture(void);             // before the game draws
@@ -34,6 +35,7 @@ static part_of_picture new_packets_are;
 static const exact last_points[3] = {};
 inline void note_packet(const void *, part_of_picture) {}
 inline void note_corner(const void *, const exact &) {}
+inline bool has_own_picture(void) { return false; }
 inline bool draws_own_picture(void) { return false; }
 inline bool view_is_wide(void) { return false; }
 inline void keep_state_for_picture(void) {}

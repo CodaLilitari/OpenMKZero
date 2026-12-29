@@ -1,4 +1,4 @@
-# Verified scope on 28 December 2026
+# Verified scope on 29 December 2026
 
 The native port comes first here. It is compared with the PS1 recompile, which has tests of its own below. The N64 recompile provides a second rendition of the same scenes and a separate test of its compiler. Use [the commands in the README](../README.md) to regenerate all results. Captures, logs and binaries remain external.
 
@@ -9,22 +9,27 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Check | Result |
 | --- | --- |
 | Routines | 1,663 of 1,663 are native, for 675,340 bytes of the original's code. Another 533 on the disc are not needed: 445 have no caller, and the rest are parts of other routines or belong to the driver's and the system's own start. |
-| Recorded routes | @ALL@ |
-| `check-native` | Ten of these routes, at least one in every level, with 60 pictures a second: 675,000 turns, all equal |
-| Random walks | @SOAK@ |
-| Sound and video memory | Ten routes and the opening films: every sample of the mix is the same as the original's, 21 minutes in all, and so is the video memory at the end |
+| Recorded routes | All 130 routes in `checks/routes` agree to the end with the finished player: 6,267,460 turns. They lead through every level, against every opponent, and through menus, passwords, saving and films. |
+| From level to level | One of these routes, `whole`, goes through the end of every level in a single run: from the Temple's scroll past the gods of wind, water and fire, out of the Prison and over the Bridge to Quan Chi, Shinnok, the gate and the title. Changes to the memory move Sub-Zero from place to place and weaken his opponents, and nobody can kill him. 163,578 turns. With the films between the levels it was 185,569 turns and 19 minutes. |
+| `check-native` | Eleven of these routes, `whole` among them, with 60 pictures a second: 835,000 turns, all equal |
+| Random walks | 232 walks with random input through all 56 stages a game can begin at: 13,936,408 turns. Five earlier ones showed mistakes in the port. Those are mended, and the five walks agree now. The last 56 ran after that without a difference. On some walks the original stops by itself. |
+| Sound and video memory | `whole` with all films, ten more routes and the opening films: every sample of the mix is the same as the original's, 40 minutes in all, and so is the video memory at the end |
 | Saving | A route beats the god of wind, saves, quits, loads the game and goes on. Both versions leave byte-identical memory cards. |
-| Reach | @REACH@ of the original's instructions have run in a comparison |
+| Single routines | 25.5 million trials of 1,503 routines with numbers taken from the original's own comparisons. In 22.3 million of them both versions came to an end that could be compared. The last two rounds, 8.8 million trials, found nothing that can come about in play. Five routines never got through in a trial. |
+| Reach | 94.2% of the original's instructions have run in a comparison: 302,467 of 321,124 in the routines the port replaces. Much of the rest cannot run in play. |
 | The player's own picture | Looked at in all levels, in 4:3 and wide, with menus, pause and saving. It does not change the game: see `check-native`. |
 | Packs | Textures, films and sounds of the packs are found and used. Edge refinement works. |
+| Test MCP | Its smoke test passes for all three players on Linux and for the port with the Windows kit under Wine. There `port_window` also ran a route in a window and measured its pictures, on a software renderer. |
 | Extra menus | All 17 duels were won once by script and returned to the list. A level was started from the list. |
 | Windows | The kit's own Python and compiler (Clang 23.1.8) built the port in 33 seconds under Wine 9. That build passed `check-native` on all ten routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
 
 What this does not show:
 
-- **A full playthrough.** Routes start at a level or a stage. Many move Sub-Zero to other places, and most keep him alive.
+- **A full playthrough.** Nobody has played from the first room to the end. Many routes move Sub-Zero to other places, and most keep him alive.
 - **A real Windows PC**, Direct3D 12, a physical controller, sound by ear, or how even the pictures come.
-- **The original's own mistakes.** The port keeps them. On some random walks that put Sub-Zero outside his stage, the original stops with a bad memory access. The comparison ends there.
+- **The original's own mistakes.** The port keeps them. On some random walks that put Sub-Zero outside his stage, the original stops with a bad memory access, and the comparison ends there. It can also stop when all 60 places for processes are taken. For that one the finished player [has more places](port.md#additions-stay-out-of-the-game).
+
+The random walks and the hunt found eleven mistakes of the port that no recorded route had shown. A gate in Earth shut two frames late, a sweep did not hurt the stone giant, and the player crashed when an opponent ducked while the ice was still forming. All eleven are mended.
 
 ## PlayStation recompile
 

@@ -14,7 +14,7 @@ Each of these can be switched off, and [`--classic`](docs/port.md#play-it) plays
 
 > **The native port is newer than the download above.** Preview 3 has the two recompiled players only. Until the next preview, [build the port from source](#build-from-source).
 
-On the recorded test routes the port holds the same game memory as the original after every step, in every level, and mixes the same sound. **No full playthrough has been verified**, by hand or by replay. See [how it is checked](docs/port.md#how-it-is-checked), [the results](docs/verification.md#the-native-port) and [what comes next](docs/roadmap.md).
+On the recorded test routes the port holds the same game memory as the original after every step and mixes the same sound. The routes cover every level, and one of them goes through the end of each to the last gate in a single run, helped along. **No full playthrough has been verified**, by hand or by replay. See [how it is checked](docs/port.md#how-it-is-checked), [the results](docs/verification.md#the-native-port) and [what comes next](docs/roadmap.md).
 
 [The native port](docs/port.md) · [Roadmap](docs/roadmap.md) · [Replay results](docs/verification.md) · [Windows front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/README.md) · [Tracker manifest](.recomp.json)
 

@@ -158,8 +158,8 @@ static bool lets_it_pass(proc *p) {                             // no matter how
 static bool feels_nothing(const proc *p, const obj *striker) {
     enum { ICE = 0x700, BUSY = 0x21, BLOWS_WIND = 0x117, ARM = 0x40 };
     const obj *o = p->me;
-    bool from_behind = striker->speed > 0 ? o->flags & MIRRORED : striker->speed < 0 && !(o->flags & MIRRORED);
-    if (o->chr == SHINNOK && striker->tag == ICE && p->action != BUSY && p->action != FROZEN && from_behind) return true;
+    bool he_sees_it = striker->speed > 0 ? o->flags & MIRRORED : striker->speed < 0 && !(o->flags & MIRRORED);
+    if (o->chr == SHINNOK && striker->tag == ICE && p->action != BUSY && p->action != FROZEN && he_sees_it) return true;
     if (o->chr == WIND_GOD && p->action == BLOWS_WIND) return true;
     if (o->chr == FIRE_GOD && striker->tag == ICE) return true;
     return o->chr == SHINNOK && o->tag == ARM;

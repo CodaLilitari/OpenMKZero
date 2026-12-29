@@ -1,6 +1,7 @@
 // The films. The disc delivers a film's pictures one by one; each is unpacked in upright slices, and a slice goes to
 // video memory as soon as it is ready. Two pictures there are shown in turn.
 #include "mkz.h"
+#include "enhanced.h"
 
 struct film {                                                   // how each file is to be played
     s32 deep;                                                   // 24 bits for a dot
@@ -118,6 +119,7 @@ NOT_TRIED(80084f04, it plays a film)
 PORT(80084f04) s32 play_film(s32 n, s32 deep) {
     enum { RING = 0x10000, CODES = 0x28000, SLICE = 0x2d00, START_OR_CROSS = 0x840, PAUSE = 9 };
     if (films_are_off()) return 0;
+    if (has_own_picture()) guest<>(0x8009c65c, 0);              // dark until the first one is there. The original can show it coming in, as noise
     s32 pictures = 0, shown;
     film *f = &films[n];
     decoder *d = &unpacker;

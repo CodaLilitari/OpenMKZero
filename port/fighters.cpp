@@ -139,6 +139,7 @@ LIMITS(8003cc88, 0: 0..20)
 PORT(8003cc88) s16 try_blow(s16 n) {
     return strike(blow_of(self->me, n), 0) == NO ? n : -1;
 }
+LIMITS(8003d5f8, 1: -1..20)
 PORT(8003d5f8) u16 wait_for_button(s32 frames, s32 blow) {
     do {
         sleep(1);

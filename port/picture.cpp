@@ -27,6 +27,7 @@ static u8 *before = states[0], *now_ = states[1], *after = states[2];      // be
 static bool have_before, have_now;
 static bool drawing_own;
 
+bool has_own_picture(void) { return own; }
 bool draws_own_picture(void) { return drawing_own; }
 bool view_is_wide(void) { return own && mkz_view_is_wide; }
 template <class T> static T &in(u8 *state, u32 at) { return *(T *)(state + (at & (GAME - 1))); }

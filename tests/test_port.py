@@ -68,7 +68,7 @@ class Port(unittest.TestCase):
                     self.assertRegex(change, r"^\d+:(hero=-?\d+/-?\d+|foe=\d+|floor=\d+|0x[0-9a-fA-F]+(\.[124])?=(-?\d+|0x[0-9a-fA-F]+))$")
                 for line in lines:
                     if not line.startswith("#"):
-                        self.assertRegex(line, r"^\d+ [a-z0-9+]+ \d+$")
+                        self.assertRegex(line, r"^\d+ ([a-z0-9+]+ \d+|poke 0x[0-9a-f]{8}=0x[0-9a-f]{8})$")
 
     def test_cards(self):
         with tempfile.TemporaryDirectory() as tmp:

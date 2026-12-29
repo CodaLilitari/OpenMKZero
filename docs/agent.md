@@ -37,6 +37,17 @@ The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP st
 
 `hero` and `opponents` give the place (x grows to the right, y downwards), the health (166 is full) and what each is doing. The same steps always lead to the same place.
 
+| Buttons | What they do in play |
+| --- | --- |
+| `left`, `right`, with `r2` | Walk, run |
+| `up`, `down` | Jump, crouch |
+| `l2` | Turn |
+| `l1` | Use or take what is there |
+| `square`, `cross`, `triangle`, `circle` | High punch, low punch, high kick, low kick |
+| `r1` | Block |
+| `down`, then the way he faces, then `cross`, a few frames each | Throw ice |
+| `select`, `start` | What he carries, pause |
+
 To report a mistake, `port_save` the run and play it beside the original. That needs the [recompile and the checker](handoff.md#how-to-go-on).
 
 ```powershell

@@ -63,7 +63,8 @@ TOOLS = [
     tool("port_start", "Start the native port fresh, replacing any paused run, and go through its menus until Sub-Zero can act. "
          "place is level/stage: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress. safe keeps him alive. Returns where everybody is and a PNG. No memory card.",
          schema({"place":choice(["new",*portplay.PLACES]), "safe":yes_or_no()})),
-    tool("port_step", "Hold a button chord in the native port for 1 to 3600 frames, 60 to a second. Omit buttons to release everything. Returns where everybody is then, and a PNG if picture is true.",
+    tool("port_step", "Hold a button chord in the native port for 1 to 3600 frames, 60 to a second. Omit buttons to release everything. "
+         "r2 runs, l2 turns, l1 uses things, r1 blocks, square and cross punch, triangle and circle kick. Returns where everybody is then, and a PNG if picture is true.",
          schema({"frames":integer(1,3600), "buttons":buttons(BUTTONS), "picture":yes_or_no()}, ["frames"])),
     tool("port_look", "Where everybody is in the native port, and a PNG. No frame advance. around adds the floors, ropes, levers, deadly places and things to take near Sub-Zero.",
          schema({"around":yes_or_no()})),
