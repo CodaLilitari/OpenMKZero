@@ -6,7 +6,6 @@
 extern int mkz_inflate(const uint8_t *, size_t, uint8_t *, size_t, uint32_t);
 extern uint32_t mkz_disc_cursor(void);
 extern int mkz_screen_clock(double *period, double *refresh);        /* pace.h */
-extern double mkz_planned;
 
 static void mkz_open_tiles(psx_gpu_hw_ctx *ctx, const char *dir) {
     char *path=NULL;
@@ -112,20 +111,23 @@ static void mkz_show_the_newest(psx_gpu_hw_ctx *ctx) {
 /* How evenly the pictures reach the window. The guest thread notes when it hands one over, the main thread when it has been
  * drawn. The first refresh of the screen after that is taken for the one that shows it. With OPENMKZERO_MEASURE a picture counts as
  * drawn when the graphics card has finished it, otherwise when it has got the orders. */
-typedef struct { double planned; Uint64 handed; } mkz_times;
+typedef struct { struct mkz_plan plan; Uint64 handed; } mkz_times;
 static mkz_times mkz_handed[2];                           /* one for each of ctx->frames */
 static struct {
-    mkz_times of;                                         /* the picture in work */
+    mkz_times of; Uint64 taken;                           /* the picture in work, and when the window's thread took it */
     Uint64 first, last, longest, longest_at;
     unsigned gaps; Uint32 gap[1<<16];                     /* microseconds */
     double seen; unsigned stays[8];                       /* for how many refreshes, 7 or more in the last */
-    unsigned planned, in_time;
+    unsigned planned, in_time, why[6]; double by;         /* of the late ones, what held them up, and all their milliseconds */
+    struct { double at, by, parts[6]; } late[64];
     unsigned drawn; double work, most;                    /* milliseconds */
 } mkz_shown;
+static void mkz_take_picture(int index) { mkz_shown.of=mkz_handed[index]; mkz_shown.taken=SDL_GetTicksNS(); }
 static void mkz_note_picture(psx_gpu_hw_ctx *ctx, SDL_GPUFence *fence) {
     static int measure=-1;
     double period, refresh, seen=0;
     if (measure<0) measure=SDL_getenv("OPENMKZERO_MEASURE")!=NULL;
+    Uint64 ordered=SDL_GetTicksNS();
     if (measure && fence) SDL_WaitForGPUFences(ctx->dev,true,&fence,1);
     Uint64 now=SDL_GetTicksNS();
     if (measure) {
@@ -146,9 +148,24 @@ static void mkz_note_picture(psx_gpu_hw_ctx *ctx, SDL_GPUFence *fence) {
             unsigned stays=(unsigned)SDL_floor((seen-mkz_shown.seen)/period+0.5);
             mkz_shown.stays[stays<7 ? stays : 7]++;
         }
-        if (mkz_shown.of.planned) {                       /* less than a refresh before the one that should show it */
+        const struct mkz_plan *plan=&mkz_shown.of.plan;
+        if (plan->when) {                                 /* less than a refresh before the one that should show it */
             mkz_shown.planned++;
-            mkz_shown.in_time+=seen<mkz_shown.of.planned+period;
+            if (seen<plan->when+period) mkz_shown.in_time++;
+            else {
+                double parts[]={plan->behind,plan->overslept,plan->ready-plan->behind-plan->overslept,(double)(mkz_shown.taken-mkz_shown.of.handed),
+                                (double)(ordered-mkz_shown.taken),(double)(now-ordered)};
+                double by=(double)now-(refresh+SDL_ceil((plan->when-refresh)/period)*period);
+                unsigned n=mkz_shown.planned-mkz_shown.in_time-1, most=0;
+                for (unsigned i=1; i<SDL_arraysize(parts); i++) if (parts[i]>parts[most]) most=i;
+                mkz_shown.why[most]++;
+                mkz_shown.by+=by/1e6;
+                if (n<SDL_arraysize(mkz_shown.late)) {
+                    mkz_shown.late[n].at=(double)(now-mkz_shown.first)/1e9;
+                    mkz_shown.late[n].by=by/1e6;
+                    for (unsigned i=0; i<SDL_arraysize(parts); i++) mkz_shown.late[n].parts[i]=parts[i]/1e6;
+                }
+            }
         }
     }
     mkz_shown.seen=seen;
@@ -174,6 +191,13 @@ static void mkz_shown_report(FILE *out) {
     fprintf(out,"most stayed for %u (",most);
     for (unsigned i=0; i<8; i++) fprintf(out,"%s%u",i ? " " : "",mkz_shown.stays[i]);
     fprintf(out," for 0, 1, 2 and so on)\n");
+    unsigned late=mkz_shown.planned-mkz_shown.in_time;
+    if (late) fprintf(out,"Late: by %.1f ms on average. The game was behind already for %u, overslept for %u and took long for %u, the window for %u, its orders for %u, the graphics card for %u\n",
+                      mkz_shown.by/late,mkz_shown.why[0],mkz_shown.why[1],mkz_shown.why[2],mkz_shown.why[3],mkz_shown.why[4],mkz_shown.why[5]);
+    for (unsigned i=0; i<late && i<SDL_arraysize(mkz_shown.late); i++) {
+        const double *p=mkz_shown.late[i].parts;
+        fprintf(out,"  late at %.3f s by %.2f: behind %.2f overslept %.2f game %.2f window %.2f orders %.2f card %.2f\n",mkz_shown.late[i].at,mkz_shown.late[i].by,p[0],p[1],p[2],p[3],p[4],p[5]);
+    }
 }
 /* The window's thread rests here until there is something to draw, and looks after the window in between. */
 void mkz_wait_for_picture(psx_gpu_hw_ctx *ctx) {
@@ -185,7 +209,7 @@ void mkz_wait_for_picture(psx_gpu_hw_ctx *ctx) {
 /* The guest owns submitted[rec_idx] until handoff. The main thread uses the
  * other slot and never reaches into guest RAM. */
 static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world) {
-    mkz_handed[ctx->rec_idx]=(mkz_times){mkz_planned,SDL_GetTicksNS()};
+    mkz_handed[ctx->rec_idx]=(mkz_times){mkz_plan,SDL_GetTicksNS()};
     mkz_view_is_wide = ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE;
     if (world && !d.rgb24 && psx_gte_widescreen_enabled() && !mkz_own_picture)
         ctx->hud_frames += mkz_status_strip(&ctx->frames[ctx->rec_idx]) != 0;
@@ -200,7 +224,6 @@ static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world
 
 static void mkz_upload_movie(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd, int index) {
     mkz_film *m=ctx->cinema;
-    mkz_shown.of=mkz_handed[index];
     if (!m) return;
     const mkz_frame *p=&m->submitted[index];
     if (!p->width) { ctx->movie_visible=0; m->previous.width=0; return; }

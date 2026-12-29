@@ -128,7 +128,7 @@ int mkz_screen_clock(double *period, double *refresh) {
 
 /* ---- the player's side. The game's thread is here but for mkz_pace_begin and mkz_look_at_screen */
 static struct { int on; mkz_pacer pictures; mkz_queue sound; int dry, rang; unsigned gaps; double speed; } mkz_pace;
-double mkz_planned;                               /* when the picture that is handed over should be. 0: it does not matter to a refresh */
+struct mkz_plan mkz_plan;
 
 static void mkz_wait_until(double when) {
     double now = (double)SDL_GetTicksNS();
@@ -136,9 +136,10 @@ static void mkz_wait_until(double when) {
 }
 static void mkz_hand_over(int n) {
     mkz_pacer *p = &mkz_pace.pictures;
-    double when = mkz_pacer_ready(p, (double)SDL_GetTicksNS(), n);
+    double now = (double)SDL_GetTicksNS(), when = mkz_pacer_ready(p, now, n);
     mkz_wait_until(when);
-    mkz_planned = p->fits ? when : 0;
+    mkz_plan.when = p->fits ? when : 0;
+    mkz_plan.ready = now - when;
     psx_gpu_hw_submit_frame(gpu_hw);
 }
 /* For the player that draws more pictures than the console did */
@@ -184,8 +185,11 @@ static void mkz_pace_blank(void) {
         period = rate > 0 ? 1e12 / rate : 0;
         refresh = 0;
     }
-    mkz_wait_until(mkz_pacer_next(p, period, refresh));
+    double go_on = mkz_pacer_next(p, period, refresh), behind = (double)SDL_GetTicksNS() - go_on;
+    mkz_wait_until(go_on);
     p->went_on = (double)SDL_GetTicksNS();
+    mkz_plan.behind = fmax(behind, 0);
+    mkz_plan.overslept = p->went_on - go_on - mkz_plan.behind;
     if (audio && mkz_pace.sound.at_once) {
         mkz_pace.speed = p->game / p->step * mkz_queue_speed(&mkz_pace.sound, SDL_GetAudioStreamQueued(audio) / 4.0, p->allow);
         SDL_SetAudioStreamFrequencyRatio(audio, (float)mkz_pace.speed);

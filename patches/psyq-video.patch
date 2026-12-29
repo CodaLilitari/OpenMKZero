@@ -201,7 +201,11 @@
  
      present_uniforms pu = {
          ctx->last_disp.x, ctx->last_disp.y, ctx->last_disp.w, ctx->last_disp.h,
-@@ -1916,6 +1958,7 @@
+@@ -1913,9 +1955,11 @@
+     SDL_UnlockMutex(ctx->mu);
+ 
+     if (work_idx < 0 && !ctx->pending_full_blit && !ctx->need_present) return 0;
++    if (work_idx >= 0) mkz_take_picture(work_idx);
  
      /* Fast path: nothing to replay on GPU and no swapchain present requested. */
      if (work_idx >= 0 && !present_now && !ctx->need_present &&
@@ -209,7 +213,7 @@
          ctx->frames[work_idx].op_count == 0 && ctx->vram_raw_inited &&
          ctx->vram_color_inited && !ctx->pending_full_blit) {
          SDL_LockMutex(ctx->mu);
-@@ -1945,6 +1988,7 @@
+@@ -1945,6 +1989,7 @@
  
      if (work_idx >= 0) {
          replay_frame(ctx, cmd, &ctx->frames[work_idx]);
@@ -217,7 +221,7 @@
          SDL_LockMutex(ctx->mu);
          ctx->has_pending = 0;
          SDL_SignalCondition(ctx->cond);
-@@ -1966,6 +2010,7 @@
+@@ -1966,6 +2011,7 @@
      }
  
      ctx->fences[ctx->fence_idx] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
@@ -225,7 +229,7 @@
      ctx->fence_idx ^= 1;
      return work_idx >= 0 ? 1 : 0;
  }
-@@ -1978,8 +2023,11 @@
+@@ -1978,8 +2024,11 @@
      uint32_t w = ctx->last_disp.w ? ctx->last_disp.w : 320u;
      uint32_t h = ctx->last_disp.h ? ctx->last_disp.h : 240u;
      uint32_t scale = ctx->last_disp.rgb24 ? 1u : (uint32_t)ctx->cfg.res_scale;
@@ -237,7 +241,7 @@
      uint32_t bytes = pw * ph * 4u;
  
      SDL_GPUTextureCreateInfo ti;
-@@ -2058,7 +2106,7 @@
+@@ -2058,7 +2107,7 @@
  void psx_gpu_hw_set_res_scale(psx_gpu_hw_ctx *ctx, int scale) {
      if (!ctx) return;
      if (scale < 1) scale = 1;

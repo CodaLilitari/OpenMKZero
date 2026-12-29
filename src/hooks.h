@@ -35,6 +35,11 @@ extern struct mkz_triangles { uint64_t all, exact; } mkz_triangles;
  * whether there is time for the n-th, and shows that one. The last one is shown with the blank. Without a window these are empty. */
 extern struct mkz_clock { int (*pictures)(int most); int (*time_for)(int n); void (*show)(int n); } mkz_clock;
 
+/* What the window knows of the picture it hands over (pace.h), for whoever measures it (gpu_bridge.h). In nanoseconds: when that should be, or 0 if no
+ * refresh of the screen waits for it, and how much later the picture was ready. Before that, how much too late the game had come to the end of
+ * the turn before, and how much it overslept then. */
+extern struct mkz_plan { double when, ready, behind, overslept; } mkz_plan;
+
 /* Where on the disc the film starts that is playing, or 0. The native player reads films without the disc drive's model, which knows it otherwise. */
 extern uint32_t mkz_film_sector;
 

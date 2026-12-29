@@ -246,6 +246,10 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures=nati
         stays = re.search(r"^Refreshes: (?:(\d+) of (\d+) pictures at the one they were made for, )?most stayed for (\d+)", text, re.M)
         if stays:
             result["refreshes"] = {"each": int(stays[3])} | ({"in_time": int(stays[1]), "of": int(stays[2])} if stays[1] else {})
+        late = re.search(r"^Late: by ([\d.]+) ms on average\. (.+)$", text, re.M)
+        if late:
+            result["late"] = {"ms": float(late[1])} | dict(zip(("behind", "overslept", "game", "window", "orders", "card"), map(int, re.findall(r"\d+", late[2]))))
+            result["first_late"] = re.findall(r"^  late at (.+)$", text, re.M)[:10]
         screen = re.search(r"^Screen: ([\d.]+) .*? the game at ([\d.]+)%(?:.*want of time: (\d+))?", text, re.M)
         if screen:
             result["screen"] = {"rate": float(screen[1]), "percent_speed": float(screen[2])} | ({"left_out": int(screen[3])} if screen[3] else {})
