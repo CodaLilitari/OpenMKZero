@@ -1176,8 +1176,8 @@ PORT(8002aa18) void choose_opponent(void) {
         was = pad;
         if (pressed & 0x4000) now++;
         if (pressed & 0x1000) now--;
-        if (pressed & 8) difficulty = difficulty ? difficulty - 1 : 9;
-        if (pressed & 4) difficulty = difficulty < 9 ? difficulty + 1 : 0;
+        if (pressed & 8 && --difficulty < 0) difficulty = 9;
+        if (pressed & 4 && ++difficulty > 9) difficulty = 0;
         if (pressed & 12) U8(U32(0x800ac760) + 5) = '0' + difficulty;
         if (now < 0) now = 24;
         if (now > 24) now = 0;

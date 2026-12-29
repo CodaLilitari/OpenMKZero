@@ -32,6 +32,8 @@ static int empty_register(const uint8_t *at, uint64_t *const *value) {
     int code = *at++;
     if (code == 0xa4 || code == 0xa5) return is_empty(RSI) ? RSI : is_empty(RDI) ? RDI : -1;            // it copies
     if (code == 0xaa || code == 0xab) return is_empty(RDI) ? RDI : -1;                                  // it fills
+    if (code == 0xc4 || code == 0x62) extended = ~*at >> 5 & 3; // vectors, in the library's functions: a longer beginning, then the code
+    if (code == 0xc5 || code == 0xc4 || code == 0x62) at += code == 0xc5 ? 2 : code == 0xc4 ? 3 : 4;
     if (code == 0x0f) { code = *at++; if (code == 0x38 || code == 0x3a) at++; }
     int form = at[0], base = form & 7, index = -1, times = 0;
     if (form >> 6 == 3) return -1;                              // no address

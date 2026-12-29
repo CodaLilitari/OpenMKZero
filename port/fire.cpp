@@ -403,7 +403,7 @@ static void move_lift(proc *lift, s32 which, s32 least, s32 most, s32 speed, s32
 NOT_TRIED(fire, 80131f68, it never ends)
 PORT(fire, 80131f68) void work_lifts_of_fire(void) {            // a process: a0 their groups
     enum { MOVES = 0xa7 };
-    ptr<proc> all[3];
+    ptr<proc> all[3] = {};
     start_groups(self->a0, 0x28, all);
     if (S32(0x800d7d24)) {                                      // in the arena one goes down once, with the fighters
         lifts[0] = GOES;
@@ -465,7 +465,7 @@ PORT(fire, 801357d0) void look_there(void) {                    // a process: a0
 NOT_TRIED(fire, 801324d8, it waits for the locks)
 PORT(fire, 801324d8) void work_door_of_fire(void) {
     enum { UP = -640 };
-    ptr<proc> all[1];
+    ptr<proc> all[1] = {};
     start_groups(self->a0, 0x32, all);
     while (door != GO) sleep(2);
     play_sound(0x3c, 0, 0x40);

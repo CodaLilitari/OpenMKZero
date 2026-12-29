@@ -7,7 +7,13 @@
 // right, run and turn.
 enum { HIGH_PUNCH, LOW_PUNCH, BLOCK, HIGH_KICK, LOW_KICK, USE, UP_, DOWN_, LEFT_, RIGHT_, RUN, TURN };
 enum : u32 { PRESSED = 0x800f8b98, HIS_PRESSED = 0x800f8bf8, MOVED = 0x800f8c58, HE_MOVED = 0x800f8cb8,
-    RELEASED = 0x800f8d18, HIS_RELEASED = 0x800f8d78 };          // the last 22 of each: see earlier_button
+    RELEASED = 0x800f8d18, HIS_RELEASED = 0x800f8d78 };          // the last 22 of each, and first where the next one goes: see earlier_button
+VALUES(0x800f8b98, 0..22)
+VALUES(0x800f8bf8, 0..22)
+VALUES(0x800f8c58, 0..22)
+VALUES(0x800f8cb8, 0..22)
+VALUES(0x800f8d18, 0..22)
+VALUES(0x800f8d78, 0..22)
 GLOBAL(u16, first_pad_plays, 0x800d8126);
 GLOBAL(u16, second_pad_plays, 0x800d8128);
 enum { MENU = 1, PLAY = 2, DEMO = 25, PAUSED = 27, QUITTING = 26, CHOOSE_LEVEL = 24 };

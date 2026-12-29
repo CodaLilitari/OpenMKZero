@@ -709,7 +709,7 @@ PORT(water, 8013517c) void work_gates(void) {                   // a process: a0
     enum { UP = -256, HIGHER = -384, OUT_OF_THE_WAY = 3000, ABIT_MORE = 300, POOL_VIEW = 94, POOL_X = -0xd1622, POOL_Y = 0x283d00 };
     enum { OLD_WALL, OLD_DAM, NEW_WALL, SECOND_GATE, THIRD_GATE, EXIT_GATE, GROUPS };
     struct group { u32 pieces, floors, walls; };
-    ptr<proc> all[GROUPS];
+    ptr<proc> all[GROUPS] = {};
     s32 n = 0;
     for (const group *g = at_address<group>(self->a0); g->pieces; g++) {
         self->a0 = self->a1 = self->a2 = 0;

@@ -123,7 +123,7 @@ class Port(unittest.TestCase):
             subprocess.run([compiler, *port.CXX, "-Wall", "-Wextra", "-Werror", "-O2", "-I", work.PSY / "runtime",
                             ROOT / "tests/nothing.cpp", ROOT / "port/nothing.cpp", "-o", program], cwd=tmp, timeout=100, check=True)
             done = subprocess.run([program], cwd=tmp, timeout=20, capture_output=True, text=True)
-            self.assertEqual((done.returncode, done.stdout), (0, "11 times\n"))
+            self.assertEqual((done.returncode, done.stdout), (0, "fine\n"))
 
     def test_settings(self):
         ours, classic = native.settings(), native.settings(pictures="60", turning="helped", classic=True)
