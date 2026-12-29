@@ -1,4 +1,4 @@
-# Building Preview 3 on Windows
+# Building a release on Windows
 
 Users of the [Windows kit](../README.md) do not need this procedure. Maintainers can rebuild it from the reviewed Git tree with initialized submodules. Only the specified toolkit commits are read. The runtime package excludes screenshots, game images, game-derived builds, reports, saved settings and asset packs. The source archive includes both toolkits, notices, tests and the six documentation images.
 
@@ -12,7 +12,7 @@ Prepare these three official ZIPs in a dedicated external folder. The [packager]
 | [LLVM-MinGW 20261215 UCRT x64](https://github.com/mstorsjo/llvm-mingw/releases/tag/20261215) | `3a8a99a53ba23f48e8f9c41214e3170a97aeb1b0b7d9dd2eb4e2c514669a2797` |
 | [SDL3 3.4.2 VC](https://github.com/libsdl-org/SDL/releases/tag/release-3.4.2) | `fd4c60400634df13a86b69432b22b32f23bccd6a2f4c6a34b42b471c65eb4fd2` |
 
-The launcher is built with the Windows .NET Framework 4.8 C# compiler. The packager checks the SHA-256 of the original `MoonGate.png` and `Frost.png` illustrations. Both are embedded in the launcher. [The LLVM file list](../launcher/llvm-mingw-files.txt) selects the x64 tools and headers for both players and the C filters. The offline build uses Python's embedded interpreter and a relative module path. No Git or external compiler is needed on the player's machine.
+The launcher is built with the Windows .NET Framework 4.8 C# compiler. The packager checks the SHA-256 of the original `MoonGate.png` and `Frost.png` illustrations. Both are embedded in the launcher. [The LLVM file list](../launcher/llvm-mingw-files.txt) selects the x64 tools and headers for all three players and the C filters. The native port is C++, but it needs no C++ library: beyond the C headers the list has only the three that the compiler itself asks for in C++. The offline build uses Python's embedded interpreter and a relative module path. No Git or external compiler is needed on the player's machine.
 
 ## Build and exercise
 
@@ -26,7 +26,9 @@ python -B tools/package.py --out E:\out\preview-3 `
   --sdl E:\deps\SDL3-devel-3.4.2-VC.zip
 ```
 
-Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing dual-edition library and complete packs.
+While it assembles the kit, the packager builds the whole native port once with nothing but the packaged files. That needs no disc, takes about a minute and fails if a header or library is missing.
+
+Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing library that has all three players and complete packs.
 
 ```powershell
 python -B tests/gui_smoke.py --work E:\checks\preview-3 `
@@ -36,7 +38,16 @@ python -B tests/gui_smoke.py --work E:\checks\preview-3 `
 
 The `--compare` option tests the disc alone, adds the cartridge, rebuilds, checks the sound source switch and repeats the presentation test. This extended install check needs a Direct3D 12 device. The two HTML outputs under `checks/gui` embed local game assets. Keep them private. Omit the option for the shorter install check.
 
-Use the released CLI in a separate work folder to run the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download. Pin the verified Windows ZIP in the [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) on `main` after publication. The tag records the source used to build that ZIP.
+Use the released CLI in a separate work folder to run `check-native` and the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download. Pin the verified Windows ZIP in the [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) on `main` after publication. The tag records the source used to build that ZIP.
+
+## The next preview
+
+Preview 3 is from before the native port. In the first release that has it, a few things change for other programs:
+
+- `setup --psx IMAGE --build` and `play` build and start the native port. With `--recomp` they mean the PS1 recompile.
+- `status` has a new field `native` beside `psx` and `n64`. In the [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) the PS1 edition's `readyKey` becomes `native` and its `verify` becomes `["check-native"]`. The recompile can be a third edition there, with `readyKey` `psx`, `["setup", "--psx", "{image}", "--build", "--recomp"]`, `["play", "--recomp"]` and `["check", "--pad", "reference"]`.
+- Version numbers stand in `config/release.json`, `launcher/Launcher.cs` and `launcher/Launcher.manifest`. A unit test compares them.
+- The README's download links and the note that the port is newer than the download.
 
 ## Rebuilding the optional shader
 

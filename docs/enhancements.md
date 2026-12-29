@@ -1,6 +1,6 @@
 # Picture and sound
 
-Open **Enhancements** in the Windows launcher and choose **Best match** or **Disc only** for textures and sound. **Build all** verifies and reuses good caches. Each **Rebuild** button regenerates just that pack. Turn on the switches you want, return to **Play** and launch the PlayStation build. All enhancements start off. Changes take effect the next time you run the game. The cartridge preview stays independent.
+Open **Enhancements** in the Windows launcher and choose **Best match** or **Disc only** for textures and sound. **Build all** verifies and reuses good caches. Each **Rebuild** button regenerates just that pack. Turn on the switches you want, return to **Play** and launch the native port or the PS1 recompile. The packs are the same for both. All enhancements start off. Changes take effect the next time you run the game. The cartridge preview stays independent.
 
 [![Three installed packs on the Enhancements page](screenshots/enhancements.png)](screenshots/enhancements.png)
 
@@ -9,11 +9,12 @@ Open **Enhancements** in the Windows launcher and choose **Best match** or **Dis
 | Control | Behavior |
 | --- | --- |
 | Original 4:3 | Default projection and framing. Use this for comparisons and if a later scene shows a seam. |
-| Widescreen 16:9 | Widens the 3D projection to show more space. A game-specific HUD pass corrects the health bar. The renderer returns to 4:3 for pure 2D screens and movies. Projection arithmetic can affect the virtual clock. |
+| Widescreen 16:9 | Shows more space at both sides. The native port draws the neighboring rooms for it and keeps the gauges at the edges, and the game does not notice. The PS1 recompile widens the 3D projection, and a game-specific HUD pass corrects the health bar. Its projection arithmetic can affect the virtual clock. Both return to 4:3 for pure 2D screens and movies. |
 | Internal scale | The 320×240 game view at 4× is 1280×960 in 4:3. Wide 6× and 9× generate 2560×1440 and 3840×2160 readbacks. The final window fits the chosen aspect on your display. |
 | 4K preset | Fullscreen Direct3D 12, 9×, true color, nearest texture sampling, wide projection and edge refinement. This button leaves the pack switches and controller mode alone. |
 | Edge refinement | The GPU looks for high-contrast corners across both axes and blends those pixels. A separate bounded contrast step brings out lower-contrast detail. This last pass skips pure 2D screens and movies and protects the upper-left HUD area. |
-| Native pad | Replaces the digital controller service and turns off SIO0. **This disables the memory card.** Leave it off for normal play. |
+| Motion, Turning, Skip films | Options of the native port. See [its notes](port.md#play-it). |
+| Color, Native pad | Options of the PS1 recompile. Native pad replaces the digital controller service and turns off SIO0. **This disables the memory card.** Leave it off for normal play. |
 
 The 4K preset was tested with an RTX 5070 Ti. The [validation runs](verification.md#windows-preview-1-release-checks) used offscreen GPU readback and a separate Windows fullscreen test. They establish internal output size, virtual timing and image comparisons on that machine. Monitor refresh, frame pacing and performance during a complete game have separate test requirements.
 

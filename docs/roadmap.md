@@ -1,0 +1,34 @@
+# Roadmap
+
+The aim is the best way to play *Mythologies: Sub-Zero* on a PC: a native port that behaves like the original where it should and improves on it where the player wants that. The recompiled players stay as the reference and as options.
+
+## Done
+
+1. **The console's services are native.** Graphics, sound, disc, films, pads, memory cards and timers go to native code. All eight device models can be switched off.
+2. **The port can be checked.** One tool compares single routines, single calls, whole runs and random walks with the original ([how](port.md#how-it-is-checked)).
+3. **The whole game is native.** All 1,663 routines are written in C++. The player has no recompiled code in it.
+4. **The first improvements.** 60 pictures a second, exact geometry, a wide view that draws the neighboring rooms, short loading times, the turning help, the level list and the duels.
+5. **The launcher has three editions**, with the native port first.
+
+## Next
+
+These need a real Windows PC, a controller and a person.
+
+1. Play the port from the first Temple room to the end, and note the level and place of whatever looks, sounds or feels wrong. No replay does that yet.
+2. Try Direct3D 12, fullscreen pacing, a physical controller, and sound through speakers. So far the Windows build has run under Wine with Vulkan.
+3. Review the `red/native-port` branch and merge it. Then make the next preview with the port in it and update the [front-end profile](../frontends/README.md) as [the release guide](release.md#the-next-preview) says.
+
+## Later
+
+- **Textures without bends.** Every surface is split into four before it is drawn, which hides most of the console's texture bending. A depth value for each corner in psyq-recomp's renderer would remove it.
+- **An analog stick that does more than the D-pad.** Walking and running could follow how far it is pushed.
+- **The last sixth of the comparison.** About 84% of the originals' code has run beside the port. `port.py compared --list` names the rest, mostly rare moves and places a random walk does not reach.
+- **The test MCP for the port.** It drives the PS1 recompile today.
+- **Small blemishes of the original**, as options: the screen with Sub-Zero's things shows a few stray dots, and some rooms end before the wide view does.
+- **The god of wind as a duel.** He needs data from his own level beside Fire's.
+- **More names.** Fields that are still called by their offset (`f3ae`) get a name when somebody finds out what they are for.
+
+## Not planned
+
+- Rewriting the N64 version. Its recompile stays for comparison and for its sounds and poses.
+- Shipping anything from the disc or the cartridge.

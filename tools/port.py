@@ -333,8 +333,8 @@ def build(work, jobs=2, quiet=False):
     if psx.WINDOWS:
         common.append("-D_CRT_SECURE_NO_WARNINGS")
     skip = {"game_none.c", "play.c", "gpu_hw.c", "png_io.c", "bios.c", "cpu.c", "memory.c"}
-    # A fault of the guest ends a trial instead of the run. The linker sends the other files' calls to
-    # psx_stop through trials.cpp; the ones within cpu.c need another name.
+    # A fault of the guest ends a trial instead of the run: everybody's calls to psx_stop go to mkz_stop in trials.cpp, which
+    # passes them on otherwise. Only cpu.c, which has the real one, and trials.cpp keep the name.
     cpu = (rt / "cpu.c").read_text(encoding="utf-8")
     cpu = re.sub(r"(?m)^( +)psx_stop\(PSX_STOP_", r"\1mkz_stop(PSX_STOP_", cpu)
     cpu = cpu.replace('#include "runtime.h"', '#include "runtime.h"\nPSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);', 1)
@@ -360,6 +360,8 @@ def build(work, jobs=2, quiet=False):
             args += ["-O2", "-g1"]
         if native:
             args += ["-Wall", "-Wextra", "-Wno-unused-parameter", "-I", str(PORT), "-I", str(made)]
+        if source.name not in ("cpu.c", "trials.cpp"):
+            args.append("-Dpsx_stop=mkz_stop")
         seen = headers[native] if not (native and source.name != "routines.cpp") else files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", *rt.glob("*.h")])
         key = digest(json.dumps([info, args, seen, sha(source)]).encode())
         obj = out / f"{source.stem}-{key[:18]}.o"
@@ -376,7 +378,7 @@ def build(work, jobs=2, quiet=False):
         objects = list(pool.map(compile_one, sources))
     target = work / "play" / ("OpenMKZero-port" + psx.EXE)
     target.parent.mkdir(exist_ok=True, parents=True)
-    run([cc, *(o.name for o in objects), *(["-lws2_32"] if psx.WINDOWS else ["-lm", "-pthread", "-rdynamic", "-Wl,--wrap=psx_stop"]), "-o", target], out)
+    run([cc, *(o.name for o in objects), *(["-lws2_32"] if psx.WINDOWS else ["-lm", "-pthread", "-rdynamic"]), "-o", target], out)
     if not quiet:
         print(target)
     return target

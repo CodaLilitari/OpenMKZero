@@ -298,7 +298,7 @@ static bool one(bool native) {
     running->text[0] = 0;
     begin();
     if (!can_happen()) { running->how = STOPPED; return false; }
-    if (!_setjmp(out)) {
+    if (!setjmp(out)) {
         host_alarm(4);
         trying = true;
         port_side(native);
@@ -494,28 +494,18 @@ void trial_sleep(s16 frames) {
     trials::dice = kept;
 }
 
-// The stop of a whole run ends a trial instead. The linker sends every call here (tools/port.py).
-extern "C" {
-PSX_NORETURN void __real_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...);
-PSX_NORETURN static void stop_here(psx_stop_kind kind, uint32_t pc, const char *fmt, va_list ap) {
+// The stop of a whole run ends a trial instead. In the checker every other file calls this for psx_stop (tools/port.py).
+extern "C" PSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
     char text[600];
+    va_list ap;
+    va_start(ap, fmt);
     vsnprintf(text, sizeof text, fmt, ap);
+    va_end(ap);
     if (trying) {
         snprintf(trials::running->text, sizeof trials::running->text, "%s", text);
         trial_over(STOPPED, pc);
     }
-    __real_psx_stop(kind, pc, "%s", text);
-}
-PSX_NORETURN void __wrap_psx_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
-    va_list ap;
-    va_start(ap, fmt);
-    stop_here(kind, pc, fmt, ap);
-}
-PSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const char *fmt, ...) {
-    va_list ap;
-    va_start(ap, fmt);
-    stop_here(kind, pc, fmt, ap);
-}
+    psx_stop(kind, pc, "%s", text);
 }
 
 namespace trials {

@@ -1,0 +1,33 @@
+# Handoff, 28 December 2026
+
+Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. It starts at `837af8a` on `main`. Nothing is merged or released.
+
+## Where it stands
+
+- The native port is finished as a program: every routine is native, and the player runs without recompiled code. `build` and `play` mean the port now. `build --recomp` and `play --recomp` are the PS1 recompile.
+- The launcher shows the native port first. Old settings move to it once. Choosing the recompile again is remembered.
+- [verification.md](verification.md#the-native-port) lists what was compared and how it went.
+
+## What nobody has checked
+
+- A full playthrough. The replays start at a level or a stage, move Sub-Zero to places and mostly keep him alive.
+- A real Windows PC, Direct3D 12, a physical controller, sound by ear, and frame pacing. The Windows build was made with the kit's own compiler and Python and ran under Wine 9 with Vulkan on a software renderer.
+- `tests/gui_smoke.py` on Windows. Its controls test passed here with Mono. The part that installs from two images did not run.
+- The launcher pictures in `docs/screenshots` were drawn with Mono on Linux, so the letters look a little different on Windows. Replace them with the ones the Windows test writes.
+- `check-gpu` compares with a picture from an RTX 5070 Ti. A software renderer gives another one, the same before and after this branch.
+
+## How to go on
+
+1. Get a disc into a work folder and build: `setup --psx DISC --build`. Then `check-native` takes a few minutes and needs nothing else.
+2. For work on the port also run `build --recomp` once, and `python -B tools/port.py build` for the checker. It needs Clang. The trials (`port.py try`) use Linux signals, so run them on Linux or in WSL.
+3. `python -B tools/port.py compare temple_2` shows a normal comparison. [port.md](port.md#how-it-is-checked) explains the other commands.
+4. When something looks wrong in the game, first play the same place with `--classic` and with `play --recomp`. If the recompile does it too, it is the original's own behavior.
+
+## Things that took time to find out
+
+- `port.py images ROUTE --first N` counts turns, not frames.
+- Changing `tools/psx.py`, `src/` or the runtime makes the recompile's receipt invalid. Rebuild it before `check`.
+- A route's header can hold several `# change:` lines. The player reads lines of up to 255 letters.
+- `# card: new` in a route gives each version an empty memory card of its own.
+- On some random walks that put Sub-Zero outside his stage the original itself stops with a bad memory access. The comparison counts as passed up to there, and says so.
+- The commit message of `982f255` gives 257,528 turns for the first comparison with 60 pictures a second. The right number is 223,544.

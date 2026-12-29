@@ -1,8 +1,32 @@
 # Verified scope on 28 December 2026
 
-The first target is a PlayStation reference that can be compared with individual native replacements. The N64 build provides a second rendition of the same scenes and a separate test of the new compiler. Use [the commands in the README](../README.md) to regenerate all results. Captures, logs and binaries remain external.
+The native port comes first here. It is compared with the PS1 recompile, which has tests of its own below. The N64 recompile provides a second rendition of the same scenes and a separate test of its compiler. Use [the commands in the README](../README.md) to regenerate all results. Captures, logs and binaries remain external.
 
-## PlayStation
+## The native port
+
+The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes](port.md#how-it-is-checked) explain the commands. A turn is one process's share of one picture, and the game's memory is compared after each of them.
+
+| Check | Result |
+| --- | --- |
+| Routines | 1,663 of 1,663 are native, for 675,340 bytes of the original's code. Another 533 on the disc are not needed: 445 have no caller, and the rest are parts of other routines or belong to the driver's and the system's own start. |
+| Recorded routes | @ALL@ |
+| `check-native` | Ten of these routes, at least one in every level, with 60 pictures a second: 675,000 turns, all equal |
+| Random walks | @SOAK@ |
+| Sound and video memory | Ten routes and the opening films: every sample of the mix is the same as the original's, 21 minutes in all, and so is the video memory at the end |
+| Saving | A route beats the god of wind, saves, quits, loads the game and goes on. Both versions leave byte-identical memory cards. |
+| Reach | @REACH@ of the original's instructions have run in a comparison |
+| The player's own picture | Looked at in all levels, in 4:3 and wide, with menus, pause and saving. It does not change the game: see `check-native`. |
+| Packs | Textures, films and sounds of the packs are found and used. Edge refinement works. |
+| Extra menus | All 17 duels were won once by script and returned to the list. A level was started from the list. |
+| Windows | The kit's own Python and compiler (Clang 23.1.8) built the port in 33 seconds under Wine 9. That build passed `check-native` on all ten routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
+
+What this does not show:
+
+- **A full playthrough.** Routes start at a level or a stage. Many move Sub-Zero to other places, and most keep him alive.
+- **A real Windows PC**, Direct3D 12, a physical controller, sound by ear, or how even the pictures come.
+- **The original's own mistakes.** The port keeps them. On some random walks that put Sub-Zero outside his stage, the original stops with a bad memory access. The comparison ends there.
+
+## PlayStation recompile
 
 The US boot program enters at `0x80090e70`. The disc supplies the initial stack `0x801fff00`. The recompiler reports 2,309 candidate functions and 153,291 instructions. Eight level overlays share `0x80130ff8`. Their hashes in [media.json](../config/media.json) identify the versions used. Counts include heuristic discoveries. They do not measure the percentage of a native port.
 
@@ -72,7 +96,7 @@ The 25 live hits in the Temple replay above come from disc sounds. The 24 cartri
 
 The private comparison page uses independent dry probes. Six examples use observed Temple cue IDs and pitch values. Three additional pairs use a fixed pitch for cartridge comparisons when available. They keep their own test envelope and matched listening levels. The page never embeds the full game mix. The separate `psx_audio` MCP call produced the same Temple measurements and left a paused session at frame 3,650 and cycle 2,066,722,832.
 
-## Nintendo 64
+## Nintendo 64 recompile
 
 [The cartridge map](../config/n64-us.json) covers a resident image and eight interchangeable programs, in slots 127 through 134. Together the generator reports 202,973 distinct word locations across nine address maps, 36,492 basic blocks and 186 unresolved indirect jump sites. Some instructions have multiple meanings across different banks. Detection can include data or miss code. Unknown execution stops instead of switching to an interpreter.
 
@@ -180,7 +204,7 @@ A separate Windows session checked the animation timer during first focus, page 
 
 ## Next evidence to collect
 
-1. Follow the first level beyond the opening encounter with an ordinary input route. Record a real transition before treating any other bank as tested.
-2. Compare the original and native controller behavior at the first differing update. Preserve the reference when experimenting with faster timing.
+1. Play the native port through on a Windows PC, with a controller and Direct3D 12. [The roadmap](roadmap.md#next) has the list.
+2. Record a route that goes from one level to the next by ordinary input alone, without moving Sub-Zero.
 3. Extend the two live pose checks to more rooms and costumes. Keep substitutions optional and check both editions independently.
 4. Compare the N64 mix with a hardware capture and check later levels for new RSP operations. Test physical gamepads separately.

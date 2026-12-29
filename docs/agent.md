@@ -18,6 +18,8 @@ python -B tools/openmkzero.py mcp
 
 The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP stdio](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports). It has no network listener, shell tool, arbitrary path parameter or guest memory editing tool. Each process holds at most one paused PS1 session. Closing stdin or calling `psx_stop` discards it. Local config files, screenshots and receipts are excluded from source control. An installed edition is needed to run its tests.
 
+The MCP drives the **PS1 recompile** and the N64 player. For the native port use `check-native` and [port.py](port.md#how-it-is-checked) from a terminal.
+
 ## Tools
 
 | Name | Arguments | Result |

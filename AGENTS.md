@@ -4,7 +4,9 @@ Keep owner-supplied game media, derivatives, test captures, executables, depende
 
 The two toolkit directories are independent Git submodules. Follow their own instructions inside each. Keep game addresses, mapping data and input scripts in this repository. Retain both toolkits' credits. Serialize Git commands per repository and bound external tools with real timeouts.
 
-Treat the PlayStation recompile as the comparison baseline. Keep native replacements selectable until they have a focused test and an input-only route with the corresponding device off. Record timing divergence. For a new scene, preserve the first failing input or task, then test one small change against that evidence.
+The native port in port/ is the product. Read [docs/port.md](docs/port.md) before changing it: write routines by what they do, keep listings from decompilers and recompilers out of the repository, and put every change of behavior behind an option that `--classic` turns off. After a change run `tools/port.py try` for the file, `tools/port.py compare` for a route that reaches it, and `tools/openmkzero.py check-native`.
+
+Treat the PlayStation recompile as the comparison baseline. Keep it buildable and playable as an option. In the recompile, keep native replacements selectable until they have a focused test and an input-only route with the corresponding device off. Record timing divergence. For a new scene, preserve the first failing input or task, then test one small change against that evidence.
 
 Use the SDL3 player and its headless companion. Rebuild when code, the compiler or maps change. See docs/verification.md for receipts, failure criteria and the next unverified boundary. Static translation counts do not show playthrough progress. A candidate asset needs decoded evidence before selection.
 

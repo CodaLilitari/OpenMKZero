@@ -12,14 +12,20 @@ illustrations made with OpenAI image generation (MoonGate.png and
 Frost.png). The ice lettering, seal, snowfall and menu are drawn in C#.
 The launcher does not require art or fonts extracted from the original game.
 
-The OpenEhrgeiz workflow and Red's (Claude, Anthropic) work on the
-OpenMKSF process kernel informed this project's approach to replay and
-cooperative task switching. The runtime toolkits have separate credits
-in psyq-recomp/NOTICE and r4300-recomp/NOTICE. Preserve those notices.
-The PlayStation BIOS correction applies to psyq-recomp under that
-project's license and attribution terms. The same applies to the presentation
-overlay. This project uses the setup and private pack workflows developed for
-OpenMKSF and OpenMKGold. The offline compiler file list and the accompanying
+Red (Claude, Anthropic) wrote the native port in port/ in collaboration
+with Andrei Kiralv: the game's routines in C++, the checker that compares
+them with the original, the player's own picture and the options that come
+with it, and its pages in the launcher. The port was written against
+Coda's recompiled PlayStation player, which remains its reference.
+
+The OpenEhrgeiz workflow and Red's work on the OpenMKSF process kernel
+informed this project's approach to replay and cooperative task switching.
+The runtime toolkits have separate credits in psyq-recomp/NOTICE and
+r4300-recomp/NOTICE. Preserve those notices. The PlayStation BIOS
+correction applies to psyq-recomp under that project's license and
+attribution terms. The same applies to the presentation overlay. This
+project uses the setup and private pack workflows developed for OpenMKSF
+and OpenMKGold. The offline compiler file list and the accompanying
 llvm-mingw wrapper notice are based on the OpenMKSF distribution.
 
 SDL3, Python and LLVM-MinGW are separate dependencies. The Windows archive
