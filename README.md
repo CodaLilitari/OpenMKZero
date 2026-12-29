@@ -153,7 +153,7 @@ python -B tools/openmkzero.py check-packs --driver both --scale 9
 python -B tools/openmkzero.py mcp --smoke
 ```
 
-The unit tests use synthetic data. `check-native` plays ten routes through all levels with the native port and compares the game's memory with what the original did. `check` and the GPU and pack checks use the PS1 recompile. The replay checks require the corresponding local builds. The GPU comparison needs both drivers or select just `direct3d12` or `vulkan`. The asset comparison requires both verified editions. The checks leave reports and images under `<work>\checks`. They start fresh and avoid your save file. The tools reject binaries that disagree with their build receipts.
+The unit tests use synthetic data. `check-native` plays eleven routes through all levels with the native port and compares the game's memory with what the original did. `check` and the GPU and pack checks use the PS1 recompile. The replay checks require the corresponding local builds. The GPU comparison needs both drivers or select just `direct3d12` or `vulkan`. The asset comparison requires both verified editions. The checks leave reports and images under `<work>\checks`. They start fresh and avoid your save file. The tools reject binaries that disagree with their build receipts.
 
 The [verification notes](docs/verification.md) describe what has run and what is still experimental. The [asset comparison](docs/assets.md) records evidence for choosing between editions. See [the research log](docs/research.md) for Absolute Zero and prototype evidence, or [the packaging guide](docs/release.md) for the offline distribution.
 
