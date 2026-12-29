@@ -32,7 +32,7 @@ Without `--classic` the options menu has two more lines.
 - **Levels** starts any level with the experience its password would give.
 - **Duels** is one fight against any of 17 opponents, in the last hall of Fire. It uses a list of opponents that the game's makers left on the disc, where nothing leads to it any more. After a win the list opens again. After a defeat the fight starts over, as long as there are lives. Shinnok cannot be hurt by blows. Freeze him while he casts and take his amulet with the use button. The god of wind is missing because part of him is in his own level's code.
 
-Everything after `--` goes to the player itself, as with the recompiled one: `-- --renderer gpu --res-scale 6 --widescreen`. In the wide view the port draws the rooms to both sides as well, keeps the gauges at the edges and leaves the menus in the middle. The sky is stretched over the whole picture. The makers never meant some places to be seen, so the scenery can end before the picture does.
+Everything after `--` goes to the player itself, as with the recompiled one: `-- --renderer gpu --res-scale 6 --widescreen`. In the wide view the port draws the rooms to both sides as well, keeps the gauges at the edges and leaves the menus in the middle. The sky keeps its shape and goes on at both sides. The makers never meant some places to be seen, so the scenery can end before the picture does.
 
 The memory card is `play/OpenMKZero.mcd`, the same file the recompiled player uses.
 

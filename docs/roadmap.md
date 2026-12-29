@@ -23,7 +23,6 @@ These need a person at a PC.
 - **Textures without bends.** Every surface is split into four before it is drawn, which hides most of the console's texture bending. A depth value for each corner in psyq-recomp's renderer would remove it.
 - **An analog stick that does more than the D-pad.** Walking and running could follow how far it is pushed.
 - **The rest of the comparison.** About 94% of the originals' code has run beside the port. `port.py compared --list` names the rest. Much of it cannot run at all: a flyer who drops bombs but stands in no level, for instance, or messages for the makers.
-- **A round moon in the wide view.** The sky is stretched by a third to fill it, and the moon and the clouds with it.
 - **Small blemishes of the original**, as options: the screen with Sub-Zero's things shows a few stray dots, and some rooms end before the wide view does.
 - **The god of wind as a duel.** He needs data from his own level beside Fire's.
 - **More names.** Fields that are still called by their offset (`f3ae`) get a name when somebody finds out what they are for.

@@ -336,40 +336,95 @@ static const u8 *sprite_colour(const strip &s, const obj *o, u8 *out) {
     return out;
 }
 
+static void draw_strip(const strip &s, s32 x, s32 y, const obj *o, u32 *order) {
+    const texture &t = textures[s.texture];
+    sprite *q = (sprite *)new_packet();
+    q->length = 4;
+    q->code = 0x64;
+    sprite_colour(s, o, &q->r);
+    q->x = x;
+    q->u = t.u;
+    q->v = t.v;
+    q->y = y;
+    q->w = t.w * 2;
+    q->h = t.h;
+    q->clut = palettes[s.palette].clut;
+    s32 page = t.page, how = s.how & 15;
+    if (how) {
+        SetSemiTrans((packet *)q, 1);
+        page &= ~0x60;
+        if (how == 1) page |= 0x20;
+        if (how == 4) page |= 0x60;
+        if (how == 8) page |= 0x40;
+    }
+    link_in(*order, q);
+    packet *mode = new_packet();
+    SetDrawTPage(mode, 0, 1, page);
+    link_in(*order, mode);
+}
+// The same as in a mirror
+static void draw_strip_turned(const strip &s, s32 x, s32 y, const obj *o, u32 *order) {
+    const texture &t = textures[s.texture];
+    s32 w = t.w * 2, right = t.u + w, bottom = t.v + t.h;
+    packet *q = new_packet();
+    SetPolyGT4(q);
+    u8 *corners[4] = {&q->r0, &q->r1, &q->r2, &q->r3};
+    for (u8 *colour : corners) sprite_colour(s, o, colour);
+    q->x0 = q->x2 = x;
+    q->x1 = q->x3 = x + w;
+    q->y0 = q->y1 = y;
+    q->y2 = q->y3 = y + t.h;
+    q->u0 = q->u2 = right > 255 ? 255 : right;
+    q->u1 = q->u3 = t.u;
+    q->v0 = q->v1 = t.v;
+    q->v2 = q->v3 = bottom > 255 ? 255 : bottom;
+    q->page = t.page;
+    q->clut = palettes[s.palette].clut;
+    link_in(*order, q);
+}
+// A wide view sees past the ends of the backdrop, so there it has to go on. Most backdrops are one picture over and over in a row. The Temple's
+// is a painting that ends just beyond the console's screen: its mirror image goes on from there.
+static void draw_more_strips(const strips *all, int layer, const obj *o, u32 *order) {
+    enum { LEFT = -88, RIGHT = 408, SCREEN = 320, CLOUDS = 3, ROUND = 640 };           // a wide view's 427 dots, and some for pictures in between
+    const strip *first = all->first;
+    if (first->end) return;
+    auto at = [&](const strip &s) { return s.x - s.left - all->x; };
+    auto up = [&](const strip &s) { return s.y - s.top - all->y; };
+    auto wide = [](const strip &s) { return textures[s.texture].w * 2; };
+    if (level == 0 && layer == CLOUDS) for (const strip *s = first; !s->end; s++) draw_strip(*s, at(*s) - ROUND, up(*s), o, order);      // they come round: keep_sky
+    s32 left = at(*first), right = left + wide(*first), apart = 0;
+    bool row = true;
+    for (const strip *s = first; !s->end; s++) {
+        if (s->how & 15) return;                                // clouds and lightning have ends of their own
+        const s32 x = at(*s);
+        if (x < left) left = x;
+        if (x + wide(*s) > right) right = x + wide(*s);
+        row &= s->texture == first->texture && s->y == first->y;
+        for (const strip *other = first; other != s; other++) {
+            s32 by = x > at(*other) ? x - at(*other) : at(*other) - x;
+            if (by && (!apart || by < apart)) apart = by;
+        }
+    }
+    if (row && apart) {
+        for (s32 x = left; x > LEFT;) draw_strip(*first, x -= apart, up(*first), o, order);
+        for (s32 x = right; x < RIGHT; x += apart) draw_strip(*first, x + apart - wide(*first), up(*first), o, order);
+        return;
+    }
+    for (const strip *s = first; !s->end; s++) {
+        if (right >= SCREEN && right < RIGHT && at(*s) + wide(*s) == right) draw_strip_turned(*s, right, up(*s), o, order);
+        if (left <= 0 && left > LEFT && at(*s) == left) draw_strip_turned(*s, left - wide(*s), up(*s), o, order);
+    }
+}
+
 TRY_WITH(draw_strips, 0, one_with(STRIPS, false))
 TRY_WITH(draw_strips, 1, guest_of(&drawing->order[BACKDROP]))
 PORT(8002419c) void draw_strips(obj *o, u32 *order) {
-    belongs backdrop(ALL_OVER);
     const s32 *list = o->file;
     for (int n = 0; n < 17; n++) {
         const strips *all = at_address<strips>(U32(0x800d7e98) + list[n]);
         stands_on_screen(&all->x);
-        for (const strip *s = all->first; !s->end; s++) {
-            const texture &t = textures[s->texture];
-            sprite *q = (sprite *)new_packet();
-            q->length = 4;
-            q->code = 0x64;
-            sprite_colour(*s, o, &q->r);
-            q->x = s->x - s->left - all->x;
-            q->u = t.u;
-            q->v = t.v;
-            q->y = s->y - s->top - all->y;
-            q->w = t.w * 2;
-            q->h = t.h;
-            q->clut = palettes[s->palette].clut;
-            s32 page = t.page, how = s->how & 15;
-            if (how) {
-                SetSemiTrans((packet *)q, 1);
-                page &= ~0x60;
-                if (how == 1) page |= 0x20;
-                if (how == 4) page |= 0x60;
-                if (how == 8) page |= 0x40;
-            }
-            link_in(*order, q);
-            packet *mode = new_packet();
-            SetDrawTPage(mode, 0, 1, page);
-            link_in(*order, mode);
-        }
+        for (const strip *s = all->first; !s->end; s++) draw_strip(*s, s->x - s->left - all->x, s->y - s->top - all->y, o, order);
+        if (draws_own_picture()) draw_more_strips(all, n, o, order);
     }
 }
 
