@@ -12,6 +12,7 @@ import zipfile
 sys.dont_write_bytecode = True
 from work import MEDIA, workspace
 import media
+import native
 import psx
 import library
 
@@ -24,7 +25,7 @@ def main():
     setup = cmds.add_parser("setup", help="verify US media and prepare private inputs")
     setup.add_argument("--psx", type=Path, help="US raw BIN, single-track CUE or ZIP")
     setup.add_argument("--n64", type=Path, help="US Z64, V64, N64 or ZIP")
-    setup.add_argument("--build", action="store_true", help="also build the selected players")
+    setup.add_argument("--build", action="store_true", help="also build the selected players: for a disc the native one")
     cmds.add_parser("status", help="inspect installed editions and local packs as JSON")
     launcher = cmds.add_parser("launcher", help="build and open the Windows launcher")
     launcher.add_argument("--capture", choices=("play", "packs", "lab", "n64"),
@@ -38,10 +39,11 @@ def main():
     mode.add_argument("--write-config", action="store_true", help="write a client configuration to the work folder")
     mode.add_argument("--smoke", action="store_true", help="exercise the stdio transport with installed players")
     cmds.add_parser("assets", help="compare PS1 and N64 files and pose metadata")
-    build = cmds.add_parser("build", help="build PS1 reference and windowed player")
+    build = cmds.add_parser("build", help="build the native player, or with --recomp the recompiled PS1 player")
+    build.add_argument("--recomp", action="store_true", help="translate the disc's program instead, as a reference and a second way to play")
     build.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
     build.add_argument("--sdl", type=Path, help="Windows SDL3 VC SDK root")
-    build.add_argument("--headless", action="store_true", help="skip SDL and build only the reference")
+    build.add_argument("--headless", action="store_true", help="skip SDL and build only what runs without a window")
     nbuild = cmds.add_parser("build-n64", help="translate and compile the US N64 cartridge")
     nbuild.add_argument("--jobs", type=int, choices=range(1, 9), default=3)
     nbuild.add_argument("--sdl", type=Path, help="Windows SDL3 VC SDK root")
@@ -50,7 +52,14 @@ def main():
     nplay.add_argument("--silent", action="store_true", help="skip sound tasks and use legacy AI timing")
     ncheck = cmds.add_parser("check-n64", help="verify N64 startup, Temple, input, stereo audio and SDL output")
     ncheck.add_argument("--headless", action="store_true")
-    play = cmds.add_parser("play", help="launch the game")
+    play = cmds.add_parser("play", help="launch the native port, or with --recomp the recompiled PS1 game")
+    play.add_argument("--recomp", action="store_true", help="the recompiled player")
+    play.add_argument("--pictures", choices=native.PICTURES, default=native.PICTURES[0],
+                      help="how many a second: 60 with one in between, 30 of the native ones, or shown as on the console")
+    play.add_argument("--turning", choices=native.TURNING, default=native.TURNING[0], help="he turns by himself, or only with the button")
+    play.add_argument("--level", help="where a new game begins: a level, or a stage of it, as in 3 or 3/2")
+    play.add_argument("--no-films", action="store_true")
+    play.add_argument("--classic", action="store_true", help="the native port as the console showed and played it")
     play.add_argument("--packs", default="", help="all or any combination of textures,movies,sounds")
     play.add_argument("--fullscreen", action="store_true")
     play.add_argument("--edges", action="store_true", help="smooth high contrast corners and refine scene detail")
@@ -79,7 +88,7 @@ def main():
                 print("Verified", MEDIA[key]["serial"], target)
                 if args.build:
                     if key == "psx":
-                        psx.build(work)
+                        native.build(work)
                     else:
                         import cartridge
                         cartridge.build(work)
@@ -97,7 +106,7 @@ def main():
         import assets
         assets.compare(work)
     elif args.command == "build":
-        psx.build(work, args.jobs, args.sdl.resolve() if args.sdl else None, args.headless)
+        (psx if args.recomp else native).build(work, args.jobs, args.sdl.resolve() if args.sdl else None, args.headless)
     elif args.command == "build-n64":
         import cartridge
         cartridge.build(work, args.jobs, args.sdl.resolve() if args.sdl else None, args.headless)
@@ -110,7 +119,11 @@ def main():
     elif args.command == "play":
         flags, env = library.presentation(work, args.packs, args.fullscreen, args.edges)
         flags += args.options[1:] if args.options[:1] == ["--"] else args.options
-        return psx.play(work, flags, env)
+        if args.recomp:
+            return psx.play(work, flags, env)
+        if args.classic:
+            args.pictures, args.turning = native.PICTURES[-1], native.TURNING[-1]
+        return native.play(work, flags, env, args.pictures, args.turning, args.level, not args.no_films, not args.classic)
     elif args.command == "check":
         import replay
         if args.pad != "native":

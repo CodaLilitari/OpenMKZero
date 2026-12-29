@@ -1,0 +1,17 @@
+# US PlayStation: he is sent back and forth, to see how he turns.
+# frames: 1500
+# level: 0/2
+# movies: off
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 right 60
+800 left 5
+830 left 60
+930 right+r2 40
+1000 down 4
+1006 left 4
+1011 cross 5
+1060 left 6
+1100 left+r2 60

@@ -1,4 +1,4 @@
-"""Build the native player: the game's routines from port/, without a recompiled program behind them.
+"""Build and start the native player: the game's routines from port/, without a recompiled program behind them.
 
 Nothing of the game goes into it. It reads the player's own disc when it runs, and there is no translation step, so a build takes
 about a minute. tools/port.py compares it with the original, turn by turn."""
@@ -12,7 +12,12 @@ import subprocess
 import overrides
 import port
 import psx
-from work import EXE, PSY, ROOT, WINDOWS, atomic, compiler, digest, files_id, run, save, sha
+from media import prepare_psx
+from work import EXE, PSY, ROOT, WINDOWS, atomic, compiler, digest, files_id, run, save, sha, verified
+
+# How the game is shown and played. The first of each is what the launcher begins with; the last is as it was on the console.
+PICTURES = ("60", "30", "console")
+TURNING = ("helped", "button")
 
 
 def names(work):
@@ -98,6 +103,36 @@ def build(work, jobs=3, sdl=None, headless=False):
             binaries[dll.name] = sha(dll)
     save(work / "play/native.json", {"compiler": info, "binaries": binaries, "sources": identity()})
     return check, player
+
+
+def play(work, options, env=None, pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, quick=True):
+    """The memory card is the recompiled player's, too. quick: the disc answers at once, apart from films."""
+    boot, disc = prepare_psx(work)
+    player = names(work)[1]
+    if not player.exists():
+        raise ValueError("Run build to create the native player")
+    validate(work, [player])
+    args = [*psx.player_args(work, player, boot, disc), "--title", "OpenMKZero", "--stick-dpad",
+            "--option", "pictures=" + pictures, "--option", "turning=" + turning]
+    if quick:
+        args.append("--instant-cd")
+    if begin:
+        args += ["--option", "level=" + begin]
+    if not films:
+        args += ["--option", "movies=off"]
+    if "--card" not in options:
+        args += ["--card", "OpenMKZero.mcd"]
+    return subprocess.call([*args, *options], cwd=player.parent, env=env)
+
+
+def validate(work, binaries):
+    built = json.loads((work / "play/native.json").read_bytes())
+    if built.get("sources") != identity():
+        raise ValueError("The native player does not match its sources, rerun build")
+    for path in binaries:
+        verified(path, built["binaries"].get(path.name, "rebuild required"))
+    if WINDOWS and "SDL3.dll" in built["binaries"]:
+        verified(work / "play/SDL3.dll", built["binaries"]["SDL3.dll"])
 
 
 def identity():

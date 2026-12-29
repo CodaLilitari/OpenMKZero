@@ -204,7 +204,7 @@ def play(work, options, env=None):
     boot, disc = prepare_psx(work)
     _, player = names(work)
     if not player.exists():
-        raise ValueError("Run build without --headless to create the player")
+        raise ValueError("Run build --recomp without --headless to create the player")
     validate_build(work, [player], True)
     card = [] if "pad=native" in options or "--card" in options else ["--card", "OpenMKZero.mcd"]
     return subprocess.call(player_args(work, player, boot, disc) +

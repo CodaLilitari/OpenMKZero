@@ -35,7 +35,7 @@ from media import prepare_psx
 
 PORT = ROOT / "port"
 CHECKER = {"registry.cpp", "trials.cpp", "trials_host.cpp"}     # only there,
-PLAYER = {"alone.cpp", "picture.cpp"}                                          # and only in the player without the originals (native.py)
+PLAYER = {"alone.cpp", "helps.cpp", "picture.cpp"}                                     # and only in the player without the originals (native.py)
 MAP = ROOT / "symbols/us.tsv"
 UNUSED = ROOT / "symbols/us-unused.tsv"          # what nothing on the disc calls or points to
 LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
@@ -656,8 +656,10 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, e
                 print(f"  {label}: it crashed (signal {-p.returncode})")
         a, b = traces["original"], traces["native"]
         same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
-        if same is None and abs(len(a) - len(b)) <= 40:
-            print(route, "in step for", min(len(a), len(b)), "turns")
+        report = folder / "original/report.txt"
+        gave_up = report.exists() and report.read_text(errors="replace").startswith("stop: error") and len(b) >= len(a)
+        if same is None and (abs(len(a) - len(b)) <= 40 or gave_up):
+            print(route, "in step for", min(len(a), len(b)), "turns" + (", then the original gives up" if gave_up else ""))
             if not only and not except_for:
                 remember(work, [folder / "blocks"])
             continue

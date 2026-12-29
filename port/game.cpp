@@ -271,6 +271,7 @@ PORT(80032760) void vertical_blank(void) {
         bool play = game_mode == 2 || game_mode == 7;
         pad_now = translate_buttons(pad_now, (s16 *)(play ? own : plain));
         second_pad = translate_buttons(second_pad, (s16 *)(play ? other : plain));
+        if (!demo) pad_now = helped_buttons(pad_now);
     }
     if (demo == 1 && !S16(0x800d77f0)) pad_now = 0;
     if (demo < 0) { demo = 1; at = 0; }

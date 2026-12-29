@@ -12,6 +12,7 @@ void mkz_services_answer(void);
 
 psx_cpu *cpu;
 void begin_own_picture(void);                  // picture.cpp
+void begin_helps(void);                        // helps.cpp
 
 // ---- which routines there are ------------------------------------------------------------------------
 static unsigned module;                        // the level whose code is loaded
@@ -49,7 +50,9 @@ void psx_game_init(psx_cpu *c) {
     mkz_services_answer();
     read_way();
     psx_memory_set_ram_4mb(1);
+    psx_quiet_allowed = 1;                                     // some waits are long, and nothing here can go astray in a loop of the CPU's
     begin_own_picture();
+    begin_helps();
 }
 static void begin(psx_cpu *c) {                                // what is done before a program's main()
     enum { GP = 0x800d75ac, HEAP = 0x80130ffc, HEAP_SIZE = 0xc7008, INIT_HEAP = 0x39 };

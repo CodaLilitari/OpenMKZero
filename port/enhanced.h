@@ -18,6 +18,7 @@ bool view_is_wide(void);
 void keep_state_for_picture(void);             // before the game draws
 void show_halfway(void);                       // the picture between the last one and this one
 bool show_own_picture(void);                   // whether there is one
+u16 helped_buttons(u16 pad);
 #else
 static part_of_picture new_packets_are;
 static const exact last_points[3] = {};
@@ -28,6 +29,7 @@ inline bool view_is_wide(void) { return false; }
 inline void keep_state_for_picture(void) {}
 inline void show_halfway(void) {}
 inline bool show_own_picture(void) { return false; }
+inline u16 helped_buttons(u16 pad) { return pad; }
 #endif
 struct belongs {                               // what is written while this is there belongs elsewhere
     part_of_picture was;

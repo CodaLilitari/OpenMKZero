@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import os
 
+import native
 import packs
 import psx
 from work import MEDIA, ROOT, image, sha
@@ -80,6 +81,14 @@ def status(work):
                 if not valid:
                     state = "invalid"
         info[key] = state
+        if key == "psx":                                        # the same disc, and a player of its own
+            info["native"] = state if state in ("missing", "invalid") else "installed"
+            try:
+                if info["native"] == "installed":
+                    native.validate(work, native.names(work))
+                    info["native"] = "ready"
+            except (ValueError, OSError, KeyError, TypeError):
+                pass
     for key in packs.KINDS:
         try:
             result = packs.available(work, key)

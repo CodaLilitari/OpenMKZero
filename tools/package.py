@@ -86,7 +86,7 @@ def runtime_source(name):
     for prefix in ("", "psyq-recomp/", "r4300-recomp/"):
         if name in (prefix+n for n in NOTICES):
             return True
-    return (name.startswith(("tools/", "checks/", "src/", "recipes/", "patches/", "config/", "n64/",
+    return (name.startswith(("tools/", "checks/", "src/", "port/", "recipes/", "patches/", "config/", "n64/",
                              "psyq-recomp/recomp/", "psyq-recomp/runtime/", "r4300-recomp/vr4300/",
                              "r4300-recomp/runtime/", "r4300-recomp/frontend/"))
             or name in ("r4300-recomp/r4300.py","psyq-recomp/tools/psxagent.py","psyq-recomp/tools/psxmcp.py",
