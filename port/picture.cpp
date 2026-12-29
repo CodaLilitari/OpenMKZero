@@ -4,6 +4,7 @@
 //     --option pictures=30        drawn once more by the player, and shown at once
 //     --option pictures=60        and another one between every two, halfway. 120 stands for three between every two, 180 for five, 240 for seven
 //     --option pictures=screen    as many as the window's screen can show, from 60 to 240. Without a window 120
+//     --option view=wide          for the checks: draw for a wide view though there is no window to ask for it
 //
 // The game draws into its own memory as ever. Then the player goes back to the state the game had before it drew, and draws that again:
 // nothing is left out for want of time or memory, corners keep the fractions the console cut off, and a wide view shows more of the level
@@ -31,7 +32,7 @@ static bool drawing_own;
 
 bool has_own_picture(void) { return own; }
 bool draws_own_picture(void) { return drawing_own; }
-bool view_is_wide(void) { return own && mkz_view_is_wide; }
+bool view_is_wide(void) { return drawing_own && mkz_view_is_wide; }
 template <class T> static T &in(u8 *state, u32 at) { return *(T *)(state + (at & (GAME - 1))); }
 
 // ---- exact corners ----------------------------------------------------------------------------------------------------------------
@@ -231,7 +232,7 @@ static float across(float x, u8 where) {                        // a wide view h
     default: return MIDDLE + (x - MIDDLE) * 0.75f;
     }
 }
-struct point { s16 *xy; exact at; };
+struct point { s32 x, y; exact at; };
 static void add_triangle(const point &a, const point &b, const point &c, bool deep, s32 down) {
     if (triangle_count == MOST_TRIANGLES) return;
     triangle &t = triangles[triangle_count++];
@@ -239,8 +240,8 @@ static void add_triangle(const point &a, const point &b, const point &c, bool de
     t.moves = true;
     t.deep = deep;
     for (int i = 0; i < 3; i++) {
-        t.x[i] = p[i]->xy[0];
-        t.y[i] = p[i]->xy[1] + down;
+        t.x[i] = p[i]->x;
+        t.y[i] = p[i]->y + down;
         t.to[i] = p[i]->at;
         t.to[i].y += down;
     }
@@ -253,6 +254,12 @@ static void go_back(exact &e) {
     e.x = MIDDLE + x * lens / e.z;
     e.y = 120 + y * lens / e.z;
 }
+static s16 whole_dot(float at) { return at < -1024 ? -1024 : at > 1023 ? 1023 : (s16)at; }       // no place is farther out on the console
+static s32 eleven_bits(s16 n) { return (s16)(n << 5) >> 5; }     // the console takes no notice of the rest, and the sky counts on that
+static bool too_large(const point c[4]) {
+    for (int i = 0; i < 4; i++) for (int n = 0; n < i; n++) if (!near_by(c[i].x, c[n].x, 1024) || !near_by(c[i].y, c[n].y, 512)) return true;
+    return false;
+}
 static void read_packet(u32 at, bool wide, s32 down) {
     u8 *p = host_of(at);
     static const u8 places[4][4] = {{8, 12, 16, 20}, {8, 16, 24, 32}, {8, 16, 24, 32}, {8, 20, 32, 44}};      // F4 FT4 G4 GT4
@@ -262,32 +269,29 @@ static void read_packet(u32 at, bool wide, s32 down) {
     u32 where = (at & (RAM_SIZE - 1)) / 4;
     const kept_packet &k = packets[where];
     point c[4];
-    s16 more[3][2];
     bool deep = !sprite_ && k.where == IN_WORLD;
-    if (sprite_) {
-        const sprite *s = (const sprite *)p;
-        c[0].xy = (s16 *)(p + 8);
-        for (int i = 0; i < 3; i++) {
-            more[i][0] = s->x + (i != 1 ? s->w : 0);
-            more[i][1] = s->y + (i ? s->h : 0);
-            c[i + 1].xy = more[i];
+    for (int i = 0; i < 4; i++) {
+        point &q = c[i];
+        const u32 of = sprite_ ? 8 : places[(code >> 4 & 1) * 2 + (code >> 2 & 1)][i];
+        s16 *xy = (s16 *)(p + of);
+        q.x = eleven_bits(xy[0]);
+        q.y = eleven_bits(xy[1]);
+        if (sprite_) {
+            if (i & 1) q.x += ((const sprite *)p)->w;
+            if (i & 2) q.y += ((const sprite *)p)->h;
         }
-    } else {
-        const u8 *of = places[(code >> 4 & 1) * 2 + (code >> 2 & 1)];
-        for (int i = 0; i < 4; i++) c[i].xy = (s16 *)(p + of[i]);
-    }
-    for (point &q : c) {
-        const kept_corner *e = sprite_ ? nullptr : &corners[where + (u32)((u8 *)q.xy - p) / 4];
-        if (deep && e->when == k.when && e->at.z > 0) {
-            q.at = e->at;
+        const kept_corner &e = corners[where + of / 4];
+        if (deep && e.when == k.when && e.at.z > 0) {
+            q.at = e.at;
             if (in_between && at < 0x80000000u + GAME) {
                 go_back(q.at);
-                q.xy[0] = (s16)q.at.x;
-                q.xy[1] = (s16)q.at.y;
+                q.x = xy[0] = whole_dot(q.at.x);
+                q.y = xy[1] = whole_dot(q.at.y);
             }
-        } else { q.at = {q.xy[0] + k.x, q.xy[1] + k.y, 0}; deep = false; }
+        } else { q.at = {q.x + k.x, q.y + k.y, 0}; deep = false; }
         if (wide) q.at.x = across(q.at.x, k.where);
     }
+    if (!sprite_ && too_large(c)) return;                       // the console leaves it out, and so does the renderer
     add_triangle(c[0], c[1], c[2], deep, down);
     add_triangle(c[1], c[2], c[3], deep, down);
 }
@@ -309,15 +313,19 @@ static void edge_middle(const exact &a, const exact &b, float out[2]) {
     out[1] = (a.y * a.z + b.y * b.z) * 0.5f / z;
 }
 static void filter(psx_render_vertex *v, psx_render_edit *edits, u32 count) {
-    for (u32 n = 0; n < count && triangles_met < triangle_count; n++, v += 3) {
+    if (!triangle_count) return;
+    mkz_triangles.all += count;
+    for (u32 n = 0; n < count; n++, v += 3) {
         auto is = [&](const triangle &t) {
             for (int i = 0; i < 3; i++) if (v[i].x != t.x[i] || v[i].y != t.y[i]) return false;
             return true;
         };
         s32 t = triangles_met;
-        while (t < triangle_count && t < triangles_met + 16 && !is(triangles[t])) t++;           // some are too large to be drawn
-        if (t == triangle_count || t == triangles_met + 16) continue;
+        if (t && is(triangles[t - 1])) t--;                     // one that can be seen through comes twice, for its two kinds of dots
+        else while (t < triangle_count && t < triangles_met + 16 && !is(triangles[t])) t++;
+        if (t == triangle_count || t == triangles_met + 16) continue;                   // it is none of these
         triangles_met = t + 1;
+        mkz_triangles.exact++;
         const exact *to = triangles[t].to;
         // An edge that runs through the middles of the screen's dots would show what lies beside the picture in video memory.
         const float aside = 0.0137f;
@@ -374,6 +382,7 @@ static bool draw(s32 n, s32 of) {
 }
 void keep_state_for_picture(void) {
     if (!own) return;
+    psx_gte_set_widescreen(1, 1);                               // the window asks the geometry unit for a wide view. across() has that part here
     u8 *old = before;
     before = now_;
     now_ = old;
@@ -405,6 +414,9 @@ void begin_own_picture(void) {
     else if (a_second != 30) { psx_game_option_reject("pictures"); return; }
     own = true;
     mkz_own_picture = 1;
+    if (const char *view_ = psx_game_option("view")) {
+        if (!(mkz_view_is_wide = !strcmp(view_, "wide"))) psx_game_option_reject("view");
+    }
     psx_projection_hook = see_point;
     psx_render_filter = filter;
 }

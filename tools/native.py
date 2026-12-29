@@ -137,7 +137,7 @@ def play(work, options, env=None, **how):
 
 def check(work, routes=(), pictures=PICTURES[0]):
     """Plays through parts of every level without a window. The game's memory must be what it was in the original's run after every
-    turn of every process (port.py pin wrote that down). Drawing the pictures must not change it, so they are drawn, too."""
+    turn of every process (port.py pin wrote that down). Drawing the pictures must not change it, so they are drawn, too, and for a wide view."""
     player = names(work)[0]
     validate(work, [player])
     pins = json.loads(port.PINS.read_bytes())
@@ -150,7 +150,7 @@ def check(work, routes=(), pictures=PICTURES[0]):
         folder.mkdir(parents=True, exist_ok=True)
         trace = folder / "turns"
         trace.unlink(missing_ok=True)
-        p = port.start(work, player, route, folder, "pictures=" + pictures, "trace=" + str(trace))
+        p = port.start(work, player, route, folder, "pictures=" + pictures, "view=wide", "trace=" + str(trace))
         found = port.marks(trace) if trace.exists() else []
         same = sum(1 for _ in itertools.takewhile(lambda x: x[0] == x[1], zip(found, pins[route])))
         good = same == len(pins[route])

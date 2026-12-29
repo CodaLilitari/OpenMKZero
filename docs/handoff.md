@@ -12,6 +12,7 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 
 - A full playthrough. The replays start at a level or a stage, move Sub-Zero to places and mostly keep him alive.
 - A physical controller, sound by ear, screens with another rate than 120 Hz, and slower computers. One Windows PC was tried: [the results](verification.md#in-step-with-the-screen).
+- Why a few timed runs there had dozens of late pictures and the next one none. Other programs were open.
 - `tests/gui_smoke.py` on Windows. Its controls test passed here with Mono. The part that installs from two images did not run.
 - The launcher pictures in `docs/screenshots` were drawn with Mono on Linux, so the letters look a little different on Windows. Replace them with the ones the Windows test writes.
 - `check-gpu` compares with a picture from an RTX 5070 Ti. A software renderer gives another one, the same before and after this branch.

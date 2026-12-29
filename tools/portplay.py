@@ -239,6 +239,9 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures=nati
         drawn = re.search(r"^Drawn: ([\d.]+) ms after they were handed over, the longest ([\d.]+) ms$", text, re.M)
         if drawn:
             result["drawn"] = {"ms": float(drawn[1]), "longest_ms": float(drawn[2])}
+        corners = re.search(r"^Triangles: (\d+) of (\d+) with their exact corners$", text, re.M)
+        if corners:
+            result["triangles"] = {"exact": int(corners[1]), "of": int(corners[2])}
         # Where the system says when the screen refreshes: Windows
         stays = re.search(r"^Refreshes: (?:(\d+) of (\d+) pictures at the one they were made for, )?most stayed for (\d+)", text, re.M)
         if stays:

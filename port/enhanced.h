@@ -20,7 +20,7 @@ void note_packet(const void *packet, part_of_picture where);
 void note_corner(const void *xy, const exact &e);          // xy: the corner's place in the packet
 bool has_own_picture(void);                    // not the console's
 bool draws_own_picture(void);                  // just now, so without the console's limits
-bool view_is_wide(void);
+bool view_is_wide(void);                       // the one that is drawn just now. The game's own never is
 // Where the thing stands whose corners come next, once the camera's view of it is set: more exactly than in the console's whole numbers.
 // as_seen: what the console has made of the place, which it rounds, too. nullptr: the camera looks straight ahead, so it only moves things.
 void stands_at(const obj *o, const vec &place, const s32 *as_seen);

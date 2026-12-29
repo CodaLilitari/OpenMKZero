@@ -32,7 +32,7 @@ The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP st
 | `port_step` | `frames` from 1 through 3600, optional `buttons` list and `picture` | Where everybody is after that. An empty list releases all buttons. |
 | `port_look` | `around` | Where everybody is and a PNG, without stepping. `around` adds the floors, ropes, levers, deadly places and things to take near Sub-Zero. |
 | `port_save` | `name` | Keeps the buttons pressed so far as a route in the work folder |
-| `port_window` | `route`, `seconds` from 5 through 60, `driver`, `scale` from 1 through 9, `wide`, `pictures` | Plays a route in a real window at normal speed and with sound. Returns the renderer in use, how evenly the pictures came, how long they took to draw, how many were ready for the refresh of the screen they were made for (on Windows), how often the sound ran dry, and the last picture. |
+| `port_window` | `route`, `seconds` from 5 through 60, `driver`, `scale` from 1 through 9, `wide`, `pictures` | Plays a route in a real window at normal speed and with sound. Returns the renderer in use, how evenly the pictures came, how long they took to draw, how many were ready for the refresh of the screen they were made for (on Windows), how often the sound ran dry, how many of the triangles had their exact corners (all of them should), and the last picture. |
 | `port_stop` | None | Closes the paused run |
 
 Start the server with `OPENMKZERO_REFRESH=144` in its environment to see what the player does on a screen with 144 refreshes a second. Any other number works, too.

@@ -2,10 +2,9 @@
  * owns the archive, movie textures and statistics. No global display state. */
 #ifndef MKZ_GPU_BRIDGE_H
 #define MKZ_GPU_BRIDGE_H
+#include "../hooks.h"
 extern int mkz_inflate(const uint8_t *, size_t, uint8_t *, size_t, uint32_t);
 extern uint32_t mkz_disc_cursor(void);
-extern int mkz_own_picture, mkz_view_is_wide;             /* src/hooks.h */
-extern uint32_t mkz_film_sector;
 extern int mkz_screen_clock(double *period, double *refresh);        /* pace.h */
 extern double mkz_planned;
 
@@ -269,6 +268,8 @@ void mkz_presentation_report(psx_gpu_hw_ctx *ctx, FILE *out) {
             resident,errors,ctx->hud_frames,
             ctx->cfg.aspect==PSX_ASPECT_16_9_WIDE && !ctx->last_disp.rgb24 && ctx->frames_since_3d<6
             ? "wide" : "standard");
+    if (mkz_triangles.all) fprintf(out,"Triangles: %llu of %llu with their exact corners\n",
+                                   (unsigned long long)mkz_triangles.exact,(unsigned long long)mkz_triangles.all);
     if (SDL_getenv("OPENMKZERO_TRACE_TILES")) {
         for (uint32_t i=0; i<ctx->pack_count; ++i) {
             pack_entry *e=&ctx->pack_entries[i];

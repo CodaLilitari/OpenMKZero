@@ -11,13 +11,15 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Routines | 1,663 of 1,663 are native, for 675,340 bytes of the original's code. Another 533 on the disc are not needed: 445 have no caller, and the rest are parts of other routines or belong to the driver's and the system's own start. |
 | Recorded routes | All 130 routes in `checks/routes` agree to the end with the finished player: 6,267,460 turns. They lead through every level, against every opponent, and through menus, passwords, saving and films. |
 | From level to level | One of these routes, `whole`, goes through the end of every level in a single run: from the Temple's scroll past the gods of wind, water and fire, out of the Prison and over the Bridge to Quan Chi, Shinnok, the gate and the title. Changes to the memory move Sub-Zero from place to place and weaken his opponents, and nobody can kill him. 163,578 turns. With the films between the levels it was 185,569 turns and 19 minutes. |
-| `check-native` | Eleven of these routes, `whole` among them, with 120 pictures a second: 835,000 turns, all equal |
+| `check-native` | Eleven of these routes, `whole` among them, with 120 pictures a second in the wide view: 835,000 turns, all equal |
 | Random walks | 232 walks with random input through all 56 stages a game can begin at: 13,936,408 turns. Five earlier ones showed mistakes in the port. Those are mended, and the five walks agree now. The last 56 ran after that without a difference. On some walks the original stops by itself. |
 | Sound and video memory | `whole` with all films, ten more routes and the opening films: every sample of the mix is the same as the original's, 40 minutes in all, and so is the video memory at the end |
 | Saving | A route beats the god of wind, saves, quits, loads the game and goes on. Both versions leave byte-identical memory cards. |
 | Single routines | 25.5 million trials of 1,503 routines with numbers taken from the original's own comparisons. In 22.3 million of them both versions came to an end that could be compared. The last two rounds, 8.8 million trials, found nothing that can come about in play. Five routines never got through in a trial. |
 | Reach | 94.2% of the original's instructions have run in a comparison: 302,467 of 321,124 in the routines the port replaces. Much of the rest cannot run in play. |
-| The player's own picture | Looked at in all levels, in 4:3 and wide, with menus, pause and saving. It does not change the game: see `check-native`. |
+| The player's own picture | Looked at in all levels, in 4:3 and wide, with menus, pause and saving. It does not change the game: see `check-native`. In 24 scenes the middle of the wide picture was laid over the 4:3 one. Only the sky and the gauges differ, as they should. |
+| Exact corners | The first 1,000 vertical blanks of 127 routes, in the wide view: all 105.5 million triangles got the port's exact corners. `port_window` counts them, too. |
+| Pictures in between | 340 stretches of eight vertical blanks on 118 routes with 240 pictures a second, a third of them wide. A program looked for spots that differ from the picture before and the one after although those two are alike. Whatever stood out was looked at. What is left is natural: something turns back at that moment, moves fast, or changes to the next picture of its animation. |
 | Without a graphics card | The CPU renderer shows the port's own pictures, too, in the old 4:3 shape. Only looked at, and only on Linux |
 | Packs | Textures, films and sounds of the packs are found and used. Edge refinement works. |
 | Test MCP | Its smoke test passes for all three players on Linux and for the port with the Windows kit under Wine. There `port_window` also ran a route in a window and measured its pictures, on a software renderer. |
@@ -32,10 +34,10 @@ Measured on the same PC with `port_window`: real windows, normal speed, 3× to 9
 
 | Pictures [in step with the screen](port.md#in-step-with-the-screen) | Runs | Not in time |
 | --- | --- | ---: |
-| `--pictures screen`, so 120 a second | Twelve of 20 to 40 seconds: Direct3D 12 and Vulkan, in a window and full screen. One is of the films, which stay at 60. | 78 of 38,159 |
+| `--pictures screen`, so 120 a second | Eighteen of 20 to 40 seconds: Direct3D 12 and Vulkan, in a window and full screen. One is of the films, which stay at 60. | 286 of 52,873 |
 | `--pictures 60` and `30` | One of each, at 9× | 0 of 1,798 |
 
-Of the 78, 55 belong to one run in full screen that stood still for a second, and 19 to the run after it. That run had also taken 14 seconds longer than the others to start, so the PC was probably busy with something else. Played twice more, it had none among 9,014. The graphics card needed about a millisecond for a picture, at 9×, too. The sound's queue ran dry once or not at all in every run but that one.
+Thirteen of these runs had at most two late pictures. The other five had 11, 19, 55, 64 and 129. That differs from run to run and not with the driver: the fight with the god of fire had 129, 11 and 2 with Vulkan and 64 with Direct3D 12. In that last run the graphics card was done within 4 ms every time, so it was the game that came late, probably because other programs kept the PC busy. The 55 came with a standstill of a second. The graphics card needed about a millisecond for a picture, at 9×, too. The sound's queue ran dry once or not at all in every run but the one with the standstill.
 
 When pictures are handed over as soon as they are ready, as with `--pictures console`, 149 of 3,597 stayed for another number of refreshes than the two they should. Nobody has measured the time from a button to the screen.
 

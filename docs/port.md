@@ -32,7 +32,7 @@ Without `--classic` the options menu has two more lines.
 - **Levels** starts any level with the experience its password would give.
 - **Duels** is one fight against any of 17 opponents, in the last hall of Fire. It uses a list of opponents that the game's makers left on the disc, where nothing leads to it any more. After a win the list opens again. After a defeat the fight starts over, as long as there are lives. Shinnok cannot be hurt by blows. Freeze him while he casts and take his amulet with the use button. The god of wind is missing because part of him is in his own level's code.
 
-Everything after `--` goes to the player itself, as with the recompiled one: `-- --renderer gpu --res-scale 6 --widescreen`. In the wide view the port draws the rooms to both sides as well, keeps the gauges at the edges and leaves the menus in the middle. The makers never meant some places to be seen, so the scenery can end before the picture does.
+Everything after `--` goes to the player itself, as with the recompiled one: `-- --renderer gpu --res-scale 6 --widescreen`. In the wide view the port draws the rooms to both sides as well, keeps the gauges at the edges and leaves the menus in the middle. The sky is stretched over the whole picture. The makers never meant some places to be seen, so the scenery can end before the picture does.
 
 The memory card is `play/OpenMKZero.mcd`, the same file the recompiled player uses.
 
@@ -71,7 +71,7 @@ Graphics, sound, disc, pads and memory cards go through [src/services.c](../src/
 
 ### Additions stay out of the game
 
-The game itself runs exactly as before, thirty times a second. The player's own picture is drawn from a saved copy of the game's state, and the memory is put back afterwards. Before a film the screen stays dark until the first picture is there. The original can show that one coming in, as noise for five frames. The turning help presses the turn button for the player. The two extra menus only choose where a new game begins. So a run with the new picture can be compared with the original like any other, and it stays in step.
+The game itself runs exactly as before, thirty times a second. The player's own picture is drawn from a saved copy of the game's state, and the memory is put back afterwards. The wide view is a matter of this picture alone. Only `--pictures console` widens the projection itself, as the recompile does. Before a film the screen stays dark until the first picture is there. The original can show that one coming in, as noise for five frames. The turning help presses the turn button for the player. The two extra menus only choose where a new game begins. So a run with the new picture can be compared with the original like any other, and it stays in step.
 
 One addition can change what happens, and only where the original goes astray. The game has places for 60 processes, and in the levels of water up to 57 of them were taken in the comparisons. When none is left, nobody comes to form what an opponent is about to throw, and the original can stop with a bad memory access. The player has 60 more places, in memory the console does not have.
 
@@ -106,7 +106,7 @@ All comparisons need the owner's disc. Reports stay in the work folder.
 
 | Command | What it does | Needs the recompile |
 | --- | --- | --- |
-| `openmkzero.py check-native` | Plays eleven routes with the native player and compares the game's memory with what the original did. There is one in every level, and `whole` goes through the end of each of them to the last gate in a single run. [checks/native.json](../checks/native.json) holds the digests. | No |
+| `openmkzero.py check-native` | Plays eleven routes with the native player and compares the game's memory with what the original did. It draws its own pictures all the while, those in between included, and for the wide view. There is a route in every level, and `whole` goes through the end of each of them to the last gate in a single run. [checks/native.json](../checks/native.json) holds the digests. | No |
 | `openmkzero.py check-native --beside ROUTE` | The same with the original running at the same time | Yes |
 | `port.py compare ROUTE` | Both versions with the same input. The memory must agree after every turn of every process. `--alone` takes the finished player instead of the checker. | Yes |
 | `port.py soak LEVEL --seeds 1-9` | Compares random walks that turn up all over a level, with random difficulty, experience and things, and with every special move. It keeps those on which the versions part. | Yes |
