@@ -103,7 +103,11 @@ namespace OpenMKZero {
             File.Copy(ComparisonPath(),Path.Combine(output,name+".html"),true);
         }
         public void TestUI(string output,string temp,string[] media) {
-            if(!IsHandleCreated) CreateHandle();
+            if(IsHandleCreated) throw new Exception("The launcher's window is there before it has its size");
+            CreateHandle();
+            Rectangle area=Screen.FromHandle(Handle).WorkingArea;
+            if(Math.Abs(Left+Right-area.Left-area.Right)>4 || Math.Abs(Top+Bottom-area.Top-area.Bottom)>4)
+                throw new Exception("The launcher is not in the middle of the screen: "+Bounds+" of "+area);
             Library state=ReadLibrary();
             bool compare=media.Length==3 && media[2]=="--compare";
             if(media.Length==2 || compare) {

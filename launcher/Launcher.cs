@@ -78,7 +78,7 @@ namespace OpenMKZero {
         readonly Stopwatch sky=new Stopwatch();
         int page;
         bool busy, failed, keyboard;
-        string hover="", focus="", progress="", message="", action="", pressed="";
+        string hover="", focus="", progress="", message="", action="", pressed="", saved="";
         string FilePath { get { return Path.Combine(lib.work,"launcher","settings.json"); } }
         string LogPath { get { return Path.Combine(lib.work,"launcher","last-run.log"); } }
         bool Cart { get {return cfg.edition=="n64";} }
@@ -100,8 +100,9 @@ namespace OpenMKZero {
                      ControlStyles.OptimizedDoubleBuffer,true);
             Rectangle area=Screen.PrimaryScreen.WorkingArea;
             float dpi;
-            using(Graphics g=CreateGraphics()) dpi=g.DpiX/96;
-            float fit=Math.Min(dpi,Math.Min((area.Width-50f)/W,(area.Height-66f)/H));
+            // Not CreateGraphics(): it would make the window now, and center the size it has before it has its own.
+            using(Graphics g=Graphics.FromHwnd(IntPtr.Zero)) dpi=g.DpiX/96;
+            float fit=Math.Min(dpi,Math.Min((area.Width-50*dpi)/W,(area.Height-66*dpi)/H));       // the frame grows with it, too
             MinimumSize=new Size(Math.Min(822,area.Width-30),Math.Min(570,area.Height-48));
             ClientSize=new Size((int)(W*fit),(int)(H*fit));
             AllowDrop=true;
@@ -207,11 +208,13 @@ namespace OpenMKZero {
         }
         void SaveSettings() {
             if(String.IsNullOrEmpty(lib.work)) return;
-            string temp=FilePath+"."+Process.GetCurrentProcess().Id+".tmp";
+            string text=json.Serialize(cfg), temp=FilePath+"."+Process.GetCurrentProcess().Id+".tmp";
+            if(text==saved && File.Exists(FilePath)) return;      // replacing it can take seconds while a virus scanner has it
             try {
-                File.WriteAllText(temp,json.Serialize(cfg),new UTF8Encoding(false));
+                File.WriteAllText(temp,text,new UTF8Encoding(false));
                 if(File.Exists(FilePath)) File.Replace(temp,FilePath,null);
                 else File.Move(temp,FilePath);
+                saved=text;
             } catch(IOException) { Notice("Could not save launcher settings.",true); }
               catch(UnauthorizedAccessException) { Notice("No write access to launcher settings.",true); }
         }
@@ -257,13 +260,12 @@ namespace OpenMKZero {
                 return p.ExitCode;
             }
         }
-        async void Run(string label,string command,string success) {
+        async void Run(string label,string command,string success,bool changes=true) {
             if(busy || String.IsNullOrEmpty(lib.work)) return;
             SaveSettings(); StartTask(label);
             try {
                 int result=await System.Threading.Tasks.Task.Run<int>(()=>Execute(command));
-                Library next=await System.Threading.Tasks.Task.Run<Library>(()=>ReadLibrary());
-                Adopt(next,false);
+                if(changes) Adopt(await System.Threading.Tasks.Task.Run<Library>(()=>ReadLibrary()),false);
                 if(result==0) Notice(success);
                 else {
                     string reason=File.ReadLines(LogPath).LastOrDefault(s=>s.StartsWith("OpenMKZero: "));
@@ -333,7 +335,7 @@ namespace OpenMKZero {
             else if(key=="browse") Choose();
             else if(key=="rebuild") Rebuild();
             else if(key=="play") {
-                if(Selected=="ready") Run(Cart?"Nintendo 64 preview":"Playing OpenMKZero",PlayCommand(),"Player closed.");
+                if(Selected=="ready") Run(Cart?"Nintendo 64 preview":"Playing OpenMKZero",PlayCommand(),"Player closed.",false);
                 else if(Selected=="installed") Rebuild();
                 else Choose();
             }
