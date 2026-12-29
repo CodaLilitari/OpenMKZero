@@ -5,7 +5,7 @@ The aim is the best way to play *Mythologies: Sub-Zero* on a PC: a native port t
 ## Done
 
 1. **The console's services are native.** Graphics, sound, disc, films, pads, memory cards and timers go to native code. All eight device models can be switched off.
-2. **The port can be checked.** One tool compares single routines, single calls, whole runs and random walks with the original ([how](port.md#how-it-is-checked)).
+2. **The port can be checked.** One tool compares single routines, single calls, whole runs and random walks with the original ([how](port.md#how-it-is-checked)). An [MCP server](agent.md) lets an agent play it step by step and keep what it did as a test.
 3. **The whole game is native.** All 1,663 routines are written in C++. The player has no recompiled code in it.
 4. **The first improvements.** 60 pictures a second, exact geometry, a wide view that draws the neighboring rooms, short loading times, the turning help, the level list, the duels, and room for more to happen at once than the original can take.
 5. **The launcher has three editions**, with the native port first.
@@ -15,7 +15,7 @@ The aim is the best way to play *Mythologies: Sub-Zero* on a PC: a native port t
 These need a real Windows PC, a controller and a person.
 
 1. Play the port from the first Temple room to the end, and note the level and place of whatever looks, sounds or feels wrong. No replay does that yet.
-2. Try Direct3D 12, fullscreen pacing, a physical controller, and sound through speakers. So far the Windows build has run under Wine with Vulkan.
+2. Try Direct3D 12, fullscreen pacing, a physical controller, and sound through speakers. So far the Windows build has run under Wine with Vulkan. `port_window` of the [test MCP](agent.md#the-native-port) measures how evenly the pictures come.
 3. Review the `red/native-port` branch and merge it. Then make the next preview with the port in it and update the [front-end profile](../frontends/README.md) as [the release guide](release.md#the-next-preview) says.
 
 ## Later
@@ -23,7 +23,6 @@ These need a real Windows PC, a controller and a person.
 - **Textures without bends.** Every surface is split into four before it is drawn, which hides most of the console's texture bending. A depth value for each corner in psyq-recomp's renderer would remove it.
 - **An analog stick that does more than the D-pad.** Walking and running could follow how far it is pushed.
 - **The rest of the comparison.** About 94% of the originals' code has run beside the port. `port.py compared --list` names the rest. Much of it cannot run at all: a flyer who drops bombs but stands in no level, for instance, or messages for the makers.
-- **The test MCP for the port.** It drives the PS1 recompile today.
 - **Small blemishes of the original**, as options: the screen with Sub-Zero's things shows a few stray dots, and some rooms end before the wide view does.
 - **The god of wind as a duel.** He needs data from his own level beside Fire's.
 - **More names.** Fields that are still called by their offset (`f3ae`) get a name when somebody finds out what they are for.

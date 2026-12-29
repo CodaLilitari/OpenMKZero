@@ -184,7 +184,9 @@ class Protocol(unittest.TestCase):
         invalid=[("psx_step",{"frames":0}),("psx_step",{"frames":True}),("psx_step",{"frames":3601}),
                  ("psx_step",{"frames":1,"buttons":["right","right"]}),("psx_start",{"path":"file"}),
                  ("psx_render",{"scale":8}),("psx_render",{"driver":"unknown"}),
-                 ("n64_replay",{"scene":"../other"}),("n64_play",{"holds":[{"frames":10,"buttons":["poke"]}]})]
+                 ("n64_replay",{"scene":"../other"}),("n64_play",{"holds":[{"frames":10,"buttons":["poke"]}]}),
+                 ("port_start",{"place":"6/1"}),("port_step",{"frames":3601}),("port_save",{"name":"../other"}),
+                 ("port_window",{"route":"temple_2","scale":10}),("port_window",{"route":"temple_2","seconds":600})]
         for name, args in invalid:
             with self.assertRaises(ValueError):
                 self.session.call(name,args)
@@ -192,6 +194,8 @@ class Protocol(unittest.TestCase):
             mcp.n64_route("boot",[dict(frames=1000)]*2)
         with self.assertRaises(ValueError):
             self.session.call("psx_state",{})
+        with self.assertRaises(ValueError):
+            self.session.call("port_look",{})
 
     def test_pad_sequence(self):
         end,route=mcp.n64_route("boot",[{"frames":10},{"frames":5,"buttons":["a","right"]}])

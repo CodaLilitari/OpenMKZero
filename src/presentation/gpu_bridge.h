@@ -83,9 +83,36 @@ static int mkz_status_strip(hw_frame *f) {
     return changed;
 }
 
+/* How evenly new pictures reach the window. A picture that is shown again does not count. The guest thread
+ * counts what it hands over, the main thread notes the time when it draws into the window. */
+static SDL_AtomicInt mkz_handed_over;
+static struct { int count; Uint64 last; unsigned gaps; Uint32 gap[1<<16]; } mkz_pace;      /* microseconds */
+static void mkz_note_picture(void) {
+    int count=SDL_GetAtomicInt(&mkz_handed_over);
+    if (count==mkz_pace.count) return;
+    Uint64 now=SDL_GetTicksNS()/1000;
+    if (mkz_pace.last && mkz_pace.gaps<SDL_arraysize(mkz_pace.gap)) mkz_pace.gap[mkz_pace.gaps++]=(Uint32)(now-mkz_pace.last);
+    mkz_pace.last=now;
+    mkz_pace.count=count;
+}
+static int SDLCALL mkz_shorter(const void *a, const void *b) {
+    Uint32 x=*(const Uint32 *)a, y=*(const Uint32 *)b;
+    return (x>y)-(x<y);
+}
+static void mkz_pace_report(FILE *out) {
+    if (mkz_pace.gaps<2) return;
+    SDL_qsort(mkz_pace.gap,mkz_pace.gaps,sizeof *mkz_pace.gap,mkz_shorter);
+    Uint32 usual=mkz_pace.gap[mkz_pace.gaps/2];
+    unsigned even=0;
+    for (unsigned i=0; i<mkz_pace.gaps; i++) even+=mkz_pace.gap[i]+3000>=usual && mkz_pace.gap[i]<=usual+3000;
+    fprintf(out,"Pictures: %u shown, %.2f ms apart, %.1f%% within 3 ms of that, longest %.1f ms\n",mkz_pace.gaps+1,
+            usual/1000.0,100.0*even/mkz_pace.gaps,mkz_pace.gap[mkz_pace.gaps-1]/1000.0);
+}
+
 /* The guest owns submitted[rec_idx] until handoff. The main thread uses the
  * other slot and never reaches into guest RAM. */
 static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world) {
+    SDL_AddAtomicInt(&mkz_handed_over,1);
     mkz_view_is_wide = ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE;
     if (world && !d.rgb24 && psx_gte_widescreen_enabled() && !mkz_own_picture)
         ctx->hud_frames += mkz_status_strip(&ctx->frames[ctx->rec_idx]) != 0;
@@ -138,6 +165,7 @@ static void mkz_upload_movie(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd, int
 
 static int mkz_blit_movie(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd,
                           SDL_GPUTexture *target, unsigned w, unsigned h, int aspect) {
+    if (aspect) mkz_note_picture();                       /* it is the window's, not a readback */
     if (!ctx->movie_visible || !ctx->last_disp.rgb24 || ctx->last_disp.disabled) return 0;
     SDL_GPUBlitInfo b={0};
     b.load_op=SDL_GPU_LOADOP_CLEAR;
@@ -174,6 +202,7 @@ void mkz_presentation_report(psx_gpu_hw_ctx *ctx, FILE *out) {
                 fprintf(out,"atlas key: %016llx\n",(unsigned long long)e->hash);
         }
     }
+    mkz_pace_report(out);
     if (ctx->edges_rgba) fprintf(out,"Edge filter: %u game draws\n",ctx->edges_draws);
     if (ctx->cinema) {
         mkz_film *m=ctx->cinema;

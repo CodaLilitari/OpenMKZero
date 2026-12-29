@@ -16,15 +16,39 @@ python -B tools/openmkzero.py mcp --smoke
 python -B tools/openmkzero.py mcp
 ```
 
-The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP stdio](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports). It has no network listener, shell tool, arbitrary path parameter or guest memory editing tool. Each process holds at most one paused PS1 session. Closing stdin or calling `psx_stop` discards it. Local config files, screenshots and receipts are excluded from source control. An installed edition is needed to run its tests.
-
-The MCP drives the **PS1 recompile** and the N64 player. For the native port use `check-native` and [port.py](port.md#how-it-is-checked) from a terminal.
+The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP stdio](https://modelcontextprotocol.io/specification/2025-06-18/basic/transports). It has no network listener, shell tool, arbitrary path parameter or guest memory editing tool. Each process holds at most one paused session, of the native port or of the PS1 recompile. Closing stdin, `port_stop` or `psx_stop` discards it. Local config files, screenshots and receipts are excluded from source control. An installed edition is needed to run its tests.
 
 ## Tools
 
 | Name | Arguments | Result |
 | --- | --- | --- |
 | `status` | None | Installed builds, pack counts, cartridge sound count (`cart_sounds`), comparison availability and paused state |
+
+### The native port
+
+| Name | Arguments | Result |
+| --- | --- | --- |
+| `port_start` | `place` is `new` or a level and stage such as `3/2`. `safe` keeps Sub-Zero alive. | A new run that has gone through the menus, where everybody is, and a PNG |
+| `port_step` | `frames` from 1 through 3600, optional `buttons` list and `picture` | Where everybody is after that. An empty list releases all buttons. |
+| `port_look` | `around` | Where everybody is and a PNG, without stepping. `around` adds the floors, ropes, levers, deadly places and things to take near Sub-Zero. |
+| `port_save` | `name` | Keeps the buttons pressed so far as a route in the work folder |
+| `port_window` | `route`, `seconds` from 5 through 60, `driver`, `scale` from 1 through 9, `wide`, `pictures` | Plays a route in a real window at normal speed and with sound. Returns the renderer in use, how evenly the pictures came, and the last one. |
+| `port_stop` | None | Closes the paused run |
+
+`hero` and `opponents` give the place (x grows to the right, y downwards), the health (166 is full) and what each is doing. The same steps always lead to the same place.
+
+To report a mistake, `port_save` the run and play it beside the original. That needs the [recompile and the checker](handoff.md#how-to-go-on).
+
+```powershell
+python -B tools/port.py compare NAME
+```
+
+[portplay.py](../tools/portplay.py) does the same from Python, without the MCP.
+
+### The recompiled players
+
+| Name | Arguments | Result |
+| --- | --- | --- |
 | `psx_start` | `scene` can be `boot`, `title`, `mission`, `temple`, `encounter` or `damage`. `pad` is `reference` or `native`. | New session from boot, with input-only replay, a checked digest and a PNG for selected checkpoints |
 | `psx_step` | `frames` from 1 through 3600, optional `buttons` list | New frame, virtual cycles and held buttons. An empty list releases all buttons. |
 | `psx_state` | None | Current state without stepping |
@@ -37,7 +61,18 @@ The MCP drives the **PS1 recompile** and the N64 player. For the native port use
 
 Compare `n64_replay` at `title` and `start` for a sound check at the same video frame. The `audio` object gives task, buffer and pending counts, rate in Hz, stereo frames, nonzero frames (`active`), first nonzero video field, absolute peak and a 64-bit FNV-1a checksum of the big-endian bytes. `audio_submitted` counts transfers accepted by SDL and is zero in headless mode. The tools return no audio data. See the [verification notes](verification.md#cartridge-sound).
 
-After [initialization](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle), use `tools/list` for the full argument schemas and button names. For example, send these `tools/call` parameters in order to compare a PS1 frame before and after a short chord.
+### Examples
+
+After [initialization](https://modelcontextprotocol.io/specification/2025-06-18/basic/lifecycle), use `tools/list` for the full argument schemas and button names. These `tools/call` parameters lead Sub-Zero to the right for a second in the second stage of Earth and show what is there.
+
+```json
+{"name":"port_start","arguments":{"place":"3/2","safe":true}}
+{"name":"port_step","arguments":{"frames":60,"buttons":["right"]}}
+{"name":"port_look","arguments":{"around":true}}
+{"name":"port_stop","arguments":{}}
+```
+
+Send these in order to compare a frame of the PS1 recompile before and after a short chord.
 
 ```json
 {"name":"psx_start","arguments":{"scene":"temple"}}

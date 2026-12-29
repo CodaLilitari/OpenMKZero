@@ -7,6 +7,7 @@
 #include "trials.h"
 #include "way.h"
 extern "C" {
+#include "devices.h"
 #include "hooks.h"
 void mkz_services_setup(void);
 void mkz_services_answer(void);
@@ -70,6 +71,10 @@ void psx_game_init(psx_cpu *c) {
     psx_memory_set_ram_4mb(1);
     psx_quiet_allowed = 1;                                     // some waits are long, and nothing here can go astray in a loop of the CPU's
     follow_nothing();
+    if (const char *loading = psx_game_option("loading")) {    // short: as with --instant-cd, for who steps the game (tools/portplay.py)
+        if (strcmp(loading, "short")) psx_game_option_reject("loading");
+        psx_libcd_direct_set_instant(1);
+    }
     begin_own_picture();
     begin_helps();
     begin_extras();

@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import platform
 import re
+import struct
 import subprocess
 import sys
 import tempfile
@@ -16,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import native
 import package
 import port
+import portplay
 import work
 from work import ROOT
 
@@ -142,6 +144,83 @@ class Port(unittest.TestCase):
             self.assertTrue(package.runtime_source(name), name)
         files = set((ROOT / "launcher/llvm-mingw-files.txt").read_text().splitlines())
         self.assertLessEqual({"include/stdarg.h", "include/stddef.h", "lib/clang/23/include/__stddef_nullptr_t.h"}, files)
+
+
+class Memory:
+    """In place of the game: it only holds what a test writes there."""
+    frame, state = 500, {"frame": 500, "buttons": 1 << 5}
+
+    def __init__(self):
+        self.ram = bytearray(0x200000)
+
+    def write(self, address, kind, *values):
+        struct.pack_into("<" + kind, self.ram, address & 0x1fffff, *values)
+
+    def peek(self, address, count=1):
+        return list(struct.unpack_from(f"<{count}I", self.ram, address & 0x1fffff))
+
+    def script(self):
+        return "60 start 6\n120 up+cross 30\n# up to frame 500\n"
+
+
+class Stepping(unittest.TestCase):
+    def game(self):
+        game = portplay.Game.__new__(portplay.Game)
+        game.agent, game.place, game.safe = Memory(), "3/2", True
+        return game
+
+    def test_addresses(self):
+        """The port's headers say where things are. So does portplay.py."""
+        text = "".join(path.read_text(encoding="utf-8") for path in sorted(port.PORT.glob("*.h")))
+        there = {name: int(address, 16) for name, address in re.findall(r"^GLOBAL\(.+?, (\w+), (0x[0-9a-f]{8})\);", text, re.M)}
+        for name, address in (("level", portplay.LEVEL), ("stage", portplay.STAGE), ("game_mode", portplay.MODE), ("hero_waits", portplay.WAITS),
+                              ("hero", portplay.HERO), ("first_process", portplay.FIRST_PROCESS), ("lives", portplay.LIVES), ("points", portplay.POINTS),
+                              ("floors", portplay.FLOORS), ("floor_count", portplay.FLOOR_COUNT), ("ropes", portplay.ROPES),
+                              ("rope_count", portplay.ROPE_COUNT), ("places", portplay.SPOTS), ("place_count", portplay.SPOT_COUNT)):
+            self.assertEqual(there[name], address, name)
+            self.assertTrue(portplay.OWN <= address < portplay.OWN + portplay.OWN_SIZE, name)
+        number, numbers = -1, set()
+        for name in re.search(r"enum who \{(.*?)\}", text)[1].split(","):
+            number = int(name.partition("=")[2] or number + 1)
+            numbers.add(number)
+        self.assertEqual(numbers, set(portplay.WHO))
+
+    def test_look(self):
+        game = self.game()
+        memory = game.agent
+        memory.write(portplay.MODE, "H", 1)
+        self.assertEqual(game.look(), {"frame": 500, "buttons": ["right"], "at": "menu"})
+        memory.write(portplay.MODE, "H", portplay.PLAY)
+        memory.write(portplay.LEVEL, "i", 3)
+        memory.write(portplay.STAGE, "h", 2)
+        process, other, him, foe, floors = 0x80100000, 0x80100420, 0x80110000, 0x80110200, 0x80120000
+        memory.write(portplay.HERO, "I", process)
+        memory.write(portplay.FIRST_PROCESS, "I", process)
+        memory.write(process, "I", other)
+        for at, me, pid, x, who in ((process, him, 1, -300, 4), (other, foe, 2, 200, 18)):
+            memory.write(at + 0x354, "H", 166)
+            memory.write(at + 0x3d8, "H", pid)
+            memory.write(at + 0x3e0, "I", me)
+            memory.write(me + 0x2c, "2i", x * 256, -50 * 256)
+            memory.write(me + 0x78, "H", who)
+        memory.write(portplay.FLOORS, "I", floors)
+        memory.write(portplay.FLOOR_COUNT, "i", 3)
+        memory.write(portplay.FLOOR_THERE, "3B", 1, 0, 1)                                      # the second one is an open trapdoor
+        for n, x in enumerate((-400, -400, 9000)):                                              # the third one is far away
+            memory.write(floors + n * 0xb8, "4i4h4h", x, 0, 0, 2, -100, 0, 0, 0, 100, 5, 0, 0)
+        seen = game.look(around=True)
+        self.assertEqual((seen["at"], seen["level"], seen["stage"], seen["can_act"]), ("play", "Earth", 2, True))
+        self.assertEqual((seen["hero"]["x"], seen["hero"]["y"], seen["hero"]["health"]), (-300, -50, 166))
+        self.assertEqual([(one["who"], one["x"]) for one in seen["opponents"]], [("Scorpion", 200)])
+        self.assertEqual(seen["around"], {"floors": [[[-500, 0], [-300, 5]]], "ropes": [], "spots": [], "things": []})
+
+    def test_route(self):
+        text = self.game().route()
+        self.assertEqual(text.splitlines(), ["# US PlayStation: played step by step.", "# frames: 500", "# level: 3/2", "# movies: off", "# health: keep",
+                                             "60 start 6", "120 up+cross 30"])
+        for name in ("temple_2", "../elsewhere", "Upper", ""):
+            with self.assertRaises(ValueError):
+                self.game().save(name)
 
 
 if __name__ == "__main__":

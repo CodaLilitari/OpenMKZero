@@ -7,18 +7,21 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
-import threading
 
 import cartridge
 import cartcheck
 import enhanced
 import library
 import media
+import native
+import portplay
 import psx
-from psxagent import Agent, AgentError, BUTTONS, schedule
+from portplay import TimedAgent
+from psxagent import AgentError, BUTTONS, schedule
 from psxmcp import frame_png
 from work import ROOT, MEDIA, atomic, digest, save
 
@@ -43,6 +46,10 @@ def buttons(keys):
     return {"type":"array", "items":choice(keys), "uniqueItems":True, "maxItems":len(keys)}
 
 
+def yes_or_no():
+    return {"type":"boolean"}
+
+
 def schema(props=None, required=()):
     return {"type":"object", "properties":props or {}, "required":list(required), "additionalProperties":False}
 
@@ -53,6 +60,19 @@ def tool(name, description, inputs=None):
 
 TOOLS = [
     tool("status", "Inspect the installed US players, pack counts and paused session. Does not build or import media."),
+    tool("port_start", "Start the native port fresh, replacing any paused run, and go through its menus until Sub-Zero can act. "
+         "place is level/stage: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress. safe keeps him alive. Returns where everybody is and a PNG. No memory card.",
+         schema({"place":choice(["new",*portplay.PLACES]), "safe":yes_or_no()})),
+    tool("port_step", "Hold a button chord in the native port for 1 to 3600 frames, 60 to a second. Omit buttons to release everything. Returns where everybody is then, and a PNG if picture is true.",
+         schema({"frames":integer(1,3600), "buttons":buttons(BUTTONS), "picture":yes_or_no()}, ["frames"])),
+    tool("port_look", "Where everybody is in the native port, and a PNG. No frame advance. around adds the floors, ropes, levers, deadly places and things to take near Sub-Zero.",
+         schema({"around":yes_or_no()})),
+    tool("port_save", "Keep the buttons pressed so far as a route in the work folder. tools/port.py compare NAME plays it beside the original, and port_window shows it.",
+         schema({"name":{"type":"string", "pattern":"^"+portplay.NAME+"$"}}, ["name"])),
+    tool("port_window", "Play a route of checks/routes or of port_save in a real window for up to a minute, at normal speed and with sound. Returns the renderer, how evenly the pictures came and the last one.",
+         schema({"route":{"type":"string", "pattern":"^"+portplay.NAME+"$"}, "seconds":integer(5,60), "driver":choice(enhanced.DRIVERS),
+                 "scale":integer(1,9), "wide":yes_or_no(), "pictures":choice(native.PICTURES)}, ["route"])),
+    tool("port_stop", "Stop and discard the paused run of the native port."),
     tool("psx_start", "Start fresh, replacing the previous paused PS1 run. Optionally replay to a verified scene using only buttons. No memory card.",
          schema({"scene":choice(["boot",*SCENES]), "pad":choice(["reference","native"])})),
     tool("psx_step", "Hold a PS1 button chord for 1 to 3600 frames. Omit buttons to release everything.",
@@ -79,7 +99,7 @@ def validate(value, rule, key="arguments"):
     kind = rule["type"]
     if type(value) is not {"object":dict,"array":list,"integer":int,"string":str,"boolean":bool}[kind]:
         raise ValueError(f"Expected {kind} for {key}")
-    if "enum" in rule and value not in rule["enum"]:
+    if "enum" in rule and value not in rule["enum"] or "pattern" in rule and not re.search(rule["pattern"], value):
         raise ValueError(f"Unknown {key}")
     if kind=="object":
         if set(value)-rule["properties"].keys() or set(rule["required"])-value.keys():
@@ -95,20 +115,6 @@ def validate(value, rule, key="arguments"):
             raise ValueError(f"Repeated {key}")
     elif kind=="integer" and "minimum" in rule and not rule["minimum"]<=value<=rule["maximum"]:
         raise ValueError(f"Out of range {key}")
-
-
-class TimedAgent(Agent):
-    def ask(self, command):
-        def timeout():
-            if self.child.poll() is None:
-                self.child.kill()
-        timer = threading.Timer(120, timeout)
-        timer.daemon = True
-        timer.start()
-        try:
-            return super().ask(command)
-        finally:
-            timer.cancel()
 
 
 def checkpoint(game, scene, native):
@@ -182,13 +188,14 @@ def n64_run(work, args, fixed):
 
 class Session:
     def __init__(self, work):
-        self.work, self.game, self.pad = work, None, None
+        self.work, self.game, self.pad, self.port = work, None, None, None
         self.initialized = False
 
     def close(self):
-        game, self.game = self.game, None
-        if game is not None:
-            game.close()
+        runs, self.game, self.port = (self.game, self.port), None, None
+        for run in runs:
+            if run is not None:
+                run.close()
 
     def state(self):
         if self.game is None:
@@ -204,8 +211,10 @@ class Session:
         if name=="status":
             info = library.status(self.work)
             del info["work"]
-            info["session"] = self.state() if self.game else None
+            info["session"] = self.state() if self.game else self.port.look() if self.port else None
             return info,None
+        if name.startswith("port_"):
+            return self.play_port(name, args)
         if name=="psx_stop":
             self.close()
             return {"stopped":True},None
@@ -243,6 +252,32 @@ class Session:
             ppm = self.game.shot()
             return dict(state,sha256_ppm=digest(ppm)),frame_png(ppm)[0]
         return state,None
+
+
+    def play_port(self, name, args):
+        if name=="port_stop":
+            self.close()
+            return {"stopped":True},None
+        if name=="port_window":
+            return portplay.window(self.work, **args)
+        if name=="port_start":
+            self.close()
+            place = args.get("place","new")
+            self.port = portplay.Game(self.work, None if place=="new" else place, args.get("safe",False))
+            try:
+                return self.port.begin(),frame_png(self.port.shot())[0]
+            except Exception:
+                self.close()
+                raise
+        if self.port is None:
+            raise ValueError("Start the native port with port_start")
+        if name=="port_save":
+            self.port.save(args["name"])
+            return {"route":args["name"],"compare":"python -B tools/port.py compare "+args["name"]},None
+        if name=="port_step":
+            self.port.step(args["frames"], *args.get("buttons",[]))
+        look = name=="port_look" or args.get("picture")
+        return self.port.look(args.get("around",False)),frame_png(self.port.shot())[0] if look else None
 
 
 def failure(rid, code, text):
@@ -329,6 +364,9 @@ def smoke(work):
     """Use a real pipe, including one rejected control. No application settings are modified."""
     local = library.status(work)
     calls = [("status",{}), ("psx_step",{"frames":0})]
+    if local["native"]=="ready":
+        calls += [("port_start",{"place":"3/1","safe":True}), ("port_step",{"frames":30,"buttons":["right"]}),
+                  ("port_look",{"around":True}), ("port_stop",{})]
     if local["psx"]=="ready":
         calls += [("psx_start",{"scene":"temple"}), ("psx_state",{}),
                   ("psx_step",{"frames":8,"buttons":["right","triangle"]}), ("psx_capture",{}),
@@ -362,7 +400,7 @@ def smoke(work):
                 raise ValueError("Invalid hold was not rejected before input")
             continue
         state = json.loads(text)
-        if name in ("psx_start","psx_capture","n64_replay","n64_play"):
+        if name in ("psx_start","psx_capture","n64_replay","n64_play","port_start","port_look"):
             picture = response["content"][1]
             image = base64.b64decode(picture["data"],validate=True)
             if picture["mimeType"]!="image/png" or not image.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -370,6 +408,11 @@ def smoke(work):
             state["sha256_png"] = digest(image)
         if name in ("psx_step","psx_capture") and (state["frame"]!=3658 or state["buttons"]!=["right","triangle"]):
             raise ValueError("Expected an eight-frame button chord")
+        if name=="port_start":
+            began = state
+        if name in ("port_step","port_look") and (state["frame"]!=began["frame"]+30 or state["buttons"]!=["right"] or
+                                                  state["hero"]["x"]<=began["hero"]["x"]):
+            raise ValueError("Sub-Zero did not walk to the right")
         if name=="n64_play" and state["sha256_ppm"]!=CART["boot"]["sha256_ppm"]:
             raise ValueError("Unexpected cartridge input frame")
         receipts.append(dict(tool=name,state=state))
