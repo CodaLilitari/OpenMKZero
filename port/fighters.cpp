@@ -401,7 +401,7 @@ PORT(80044610) void jump(obj *o, s32 speed, s32 rise, s32 gravity, u16 rate, s32
         self->in_air++;
         sleep(1);
         if (o == hero_obj && hero_may.at != NOTHING) {
-            if (side != turns_asked) o->flags ^= MIRRORED;
+            if (side != turns_asked) { side = turns_asked; o->flags ^= MIRRORED; }
             if (*self->buttons & 0x8000) steer(o, -0x8000);
             if (*self->buttons & 0x2000) steer(o, 0x8000);
         }

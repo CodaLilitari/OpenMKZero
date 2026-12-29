@@ -135,7 +135,7 @@ static void go_along(void) {
     VectorNormal(&to_eye, &unit_to_eye);
     way.x = unit.x * unit_to_eye.x >> 12;
     way.z = unit.z * unit_to_eye.z >> 12;
-    guest<>(0x8009b44c, -1);
+    FntFlush(-1);
     s32 off = course - angle + 2048;
     if (off < 0) off += 4096;
     if (off > 1032) speed = (off - 1024) * 0xc0000 >> 7;
@@ -295,13 +295,11 @@ PORT(800313cc) void start_buttons_and_clock(void) {
     static const u16 usual[16] = {1, 4, 2, 8, 0x20, 0x40, 0x80, 0x10, 0x100, 0x200, 0x400, 0x800, 0x1000, 0x2000, 0x4000, 0x8000};
     static const u32 maps[] = {0x80108c08, 0x80108be8, 0x80128908};
     for (u32 map : maps) memcpy(table<u8>(map), usual, sizeof usual);
-    guest<>(0x8009fd34);
     guest<>(0x80094858, AT(vertical_blank));
     waiting_end = &waiting_buttons[0];
     S16(0x800d802c) = 0;
     guest<>(0x8009fd94, 0xf2000001, 0xffff, 0x2000);
     guest<>(0x8009fe68, 0xf2000001);
-    guest<>(0x8009fd44);
     s32 now = guest<s32>(0x8009fe30, 0xf2000001);
     seed_chance(now, guest<s32>(0x8009fe30, 0xf2000001));
     forget_shared_palettes();
@@ -373,7 +371,7 @@ PORT(8002fc84) void run_game(void) {
 
 NOT_TRIED(80020474, it is the game)
 PORT(80020474) s32 start_game(void) {
-    guest<>(0x80090e68);
+    before_main();
     U32(0x800d8078) = 0x800ecb98;
     start_picture();
     start_memory();

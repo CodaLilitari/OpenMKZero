@@ -1,4 +1,4 @@
-// OpenMKZero port: which routines are native, and what is done with them. See registry.cpp.
+// OpenMKZero port: the native routines and who runs them: routines.cpp, registry.cpp (the checker) and alone.cpp (the native player).
 #pragma once
 #include "guest.h"
 
@@ -13,11 +13,14 @@ struct routine {
 };
 extern const routine routines[];
 extern const unsigned routine_count;
+enum : u32 { LEVEL_CODE = 0x80130FF8 };       // where a level's own routines are loaded
+void list_routines(void);
+const routine *routine_at(unsigned module, u32 address);
+
+enum { FIRST_CODE_FILE = 0x87 };              // on the disc: the levels' own routines, in the order above
 
 bool port_native(void);                       // whether the native routines are in use
-bool port_leftover(u32 at);                   // a word where the original leaves something of its registers
 void port_waits(u32 where);                   // a routine is about to wait: a comparison cannot follow it there
-void port_trace(u32 process, u32 function);   // a process has had its turn
 
 // For the trials
 bool port_uses(unsigned n);                   // whether routines[n] is one of those asked for

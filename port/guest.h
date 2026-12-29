@@ -123,6 +123,8 @@ template <class R, class... A, R (*F)(A...)> struct bridge<R (*)(A...), F> {
 template <class T> inline u32 pass(T v) { return reg<T>::to(v); }
 inline u32 pass(decltype(nullptr)) { return 0; }
 void call_address(u32 address, const u32 *arguments, unsigned count);
+void go_to(u32 address);                       // the same with what the registers hold
+void code_is_loaded(s32 file);                 // a level's own routines are in memory now
 
 template <class R = void, class... A> inline R guest(u32 address, A... a) {
     const u32 v[sizeof...(A) + 1] = {pass(a)..., 0};
@@ -150,6 +152,10 @@ struct left_over { const char *level; u32 from, to; const left_over *next; left_
 #define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
 
+// What the trials are to know is only there in the checker. The player that is built without the originals has no trials.
+u32 any(u32 count);
+bool has_code_of(const char *level);                           // that level's own routines are in memory
+#ifndef MKZ_ALONE
 // TRY_WHEN(routine, condition): only then can the game get there; the trials leave the rest out. The
 // condition may put things right first, since it is asked before either of the two runs.
 struct trial_rule {
@@ -176,6 +182,9 @@ struct trial_gift {
     const trial_gift *next;
     trial_gift(const char *routine, u32 n, u32 (*made)(void));
 };
-u32 any(u32 count);
-bool has_code_of(const char *level);                           // that level's own routines are in memory
 #define TRY_WITH(routine, n, ...) static const trial_gift gift_##n##_for_##routine(#routine, n, [] { return (u32)(__VA_ARGS__); });
+#else
+#define TRY_WHEN(...)
+#define TRY_AS(...)
+#define TRY_WITH(...)
+#endif

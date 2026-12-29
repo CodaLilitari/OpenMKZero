@@ -8,6 +8,7 @@
     port.py compared [--list]     how much of the originals has run in a comparison
     port.py check ROUTE...        call by call during a run: original and native on the same memory
     port.py compare ROUTE...      whole runs: the game's memory after every process's turn
+    port.py soak [LEVEL...]       the same with walks at random all over the levels: --seeds 1-9 for more of them
     port.py find ROUTE            the routine that makes the first difference of a compare
 
 A ROUTE is NAME, a file in checks/routes, or NAME:FRAMES. Nothing here writes game code or data into the
@@ -33,6 +34,8 @@ import psx
 from media import prepare_psx
 
 PORT = ROOT / "port"
+CHECKER = {"registry.cpp", "trials.cpp", "trials_host.cpp"}     # only there,
+PLAYER = {"alone.cpp"}                                          # and only in the player without the originals (native.py)
 MAP = ROOT / "symbols/us.tsv"
 UNUSED = ROOT / "symbols/us-unused.tsv"          # what nothing on the disc calls or points to
 LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
@@ -342,7 +345,7 @@ def build(work, jobs=2, quiet=False):
         if not (made / name).exists() or (made / name).read_text(encoding="utf-8") != text:
             atomic(made / name, text)
     sources = [bios, made / "cpu.c", made / "memory.c", *(s for s in sorted(rt.glob("*.c")) if s.name not in skip), *sorted((ROOT / "src").glob("*.c")),
-               *sorted(gen.glob("*.c")), *sorted(PORT.glob("*.cpp"))]
+               *sorted(gen.glob("*.c")), *(s for s in sorted(PORT.glob("*.cpp")) if s.name not in PLAYER)]
     headers = {True: files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", made / "table.inc", *rt.glob("*.h")]), False: files_id([*rt.glob("*.h"), *(ROOT / "src").glob("*.h")])}
     info = subprocess.check_output([cc, "--version"], text=True, timeout=15).splitlines()[0]
 
@@ -355,7 +358,7 @@ def build(work, jobs=2, quiet=False):
             args += ["-O2", "-g1"]
         if native:
             args += ["-Wall", "-Wextra", "-Wno-unused-parameter", "-I", str(PORT), "-I", str(made)]
-        seen = headers[native] if not (native and source.name != "registry.cpp") else files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", *rt.glob("*.h")])
+        seen = headers[native] if not (native and source.name != "routines.cpp") else files_id([*PORT.glob("*.h"), *PORT.glob("*.inc"), made / "functions.h", *rt.glob("*.h")])
         key = digest(json.dumps([info, args, seen, sha(source)]).encode())
         obj = out / f"{source.stem}-{key[:18]}.o"
         if not obj.exists():
@@ -377,17 +380,27 @@ def build(work, jobs=2, quiet=False):
     return target
 
 
+def player_alone(work):
+    if os.getenv("OPENMKZERO_ALONE"):
+        return Path(os.environ["OPENMKZERO_ALONE"])
+    import native
+    return native.build(work, jobs=2, headless=True)[0]
+
+
 def start(work, binary, route, folder, *options, frames=None):
     name, _, count = route.partition(":")
     script = ROOT / "checks/routes" / (name + ".txt")
+    if not script.exists():
+        script = work / "checks/soak" / (name + ".txt")
     text = script.read_text(encoding="utf-8")
     header = dict(re.findall(r"^# (\w+): (.+)$", text, re.M))
+    header["change"] = " ".join(re.findall(r"^# change: (.+)$", text, re.M))
     boot, disc = prepare_psx(work)
     frames = frames or int(count or header["frames"])
     cmd = [*psx.player_args(work, binary, boot, disc), "--frames", str(frames), "--input", str(script), "--waits", "1000000",
            "--instant-cd", "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu", "--option", "services=native", "--option", "clock=still",
            "--report", str(folder / "report.txt"), "--frame", str(folder / "last.ppm")]
-    for item in [*options, *(f"{k}={v}" for k, v in header.items() if k in ("level", "movies", "health", "change"))]:
+    for item in [*options, *(f"{k}={v}" for k, v in header.items() if v and k in ("level", "movies", "health", "change"))]:
         cmd += ["--option", item]
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
 
@@ -447,13 +460,14 @@ def images(work, routes, first, step, count):
         print(route, len(list(folder.glob(name + "-*.ram"))), "images")
 
 
-def wander(name, level, frames, seed, change=None, first=700):
+def wander(name, level, frames, seed, change=None, first=700, roams=False, folder=None):
     """A route through a level: he goes on to the right most of the time, and does everything he can."""
     import random
     chance = random.Random(f"{name} {level} {seed}")
     pick = lambda choices: chance.choices(list(choices), weights=list(choices.values()))[0]
-    high, low, kick, high_kick, block, turn, run = "triangle", "square", "circle", "cross", "r1", "l1", "r2"
+    high, low, kick, high_kick, block, use, run, turn = "square", "cross", "circle", "triangle", "r1", "l1", "r2", "l2"
     lines, at = [f"{t} start 6" for t in range(60, 300, 60)], first
+    changes, next_change = change.split() if change else [], first + 200
 
     def press(buttons, length, wait=0):
         nonlocal at
@@ -461,16 +475,21 @@ def wander(name, level, frames, seed, change=None, first=700):
         at += length + wait
 
     while at < frames:
-        on, back = ("right", "left") if chance.random() < 0.8 else ("left", "right")
-        what = pick({"walk": 30, "run": 10, "leap": 9, "blows": 26, "kicks": 12, "crouch": 9, "block": 7, "special": 12, "wait": 4, "climb": 3})
+        if roams and at >= next_change:                         # somewhere else in the level, or his foe is as good as beaten
+            changes.append(f"{at}:floor={chance.randrange(1000)}" if chance.random() < 0.8 else f"{at}:foe={chance.randint(1, 40)}")
+            next_change = at + chance.randint(150, 700)
+        on, back = ("right", "left") if chance.random() < (0.6 if roams else 0.8) else ("left", "right")
+        what = pick({"walk": 30, "run": 10, "leap": 11, "blows": 26, "kicks": 12, "crouch": 9, "block": 7, "special": 12, "wait": 4, "climb": 3, "turn": 5, "use": 5})
         if what == "walk":
             press(on, chance.randint(20, 150), 2)
         elif what == "run":
             press(f"{on}+{run}", chance.randint(30, 120), 2)
         elif what == "leap":
             press(pick({f"up+{on}": 5, "up": 2, f"up+{back}": 1}), chance.randint(5, 14), chance.randint(4, 24))
+            if chance.random() < 0.3:
+                press(turn, 4, chance.randint(1, 8))
             if chance.random() < 0.6:
-                press(pick({high: 2, kick: 2, high_kick: 2, low: 1}), 5, 30)
+                press(pick({high_kick: 2, kick: 2, low: 2, high: 1}), 5, 30)
         elif what == "blows":
             for _ in range(chance.randint(1, 8)):
                 press(pick({high: 6, low: 5, f"down+{high}": 2, f"down+{low}": 1}), 5, chance.randint(3, 9))
@@ -479,11 +498,11 @@ def wander(name, level, frames, seed, change=None, first=700):
                 press(pick({kick: 4, high_kick: 4, f"{back}+{kick}": 2, f"{back}+{high_kick}": 2, f"down+{kick}": 2, f"down+{high_kick}": 2, f"{on}+{kick}": 1}), 6, chance.randint(14, 34))
         elif what == "crouch":
             press("down", chance.randint(10, 50))
-            press(pick({f"down+{high}": 3, f"down+{kick}": 2, f"down+{high_kick}": 2, f"down+{block}": 2, f"down+{turn}": 1}), 6, 12)
+            press(pick({f"down+{high}": 3, f"down+{kick}": 2, f"down+{high_kick}": 2, f"down+{block}": 2, f"down+{use}": 2, f"down+{turn}": 1}), 6, 12)
         elif what == "block":
             press(block, chance.randint(10, 70), 2)
             if chance.random() < 0.4:
-                press(turn, 6, 16)
+                press(f"{block}+{turn}", 6, 16)
         elif what == "special":                                 # two directions and a button
             a, b = pick({("down", on): 6, ("down", back): 2, (back, on): 2, (on, "down"): 1, ("up", "down"): 1}), pick({low: 5, high: 2, kick: 3, high_kick: 2, block: 1})
             press(a[0], 4, 2)
@@ -491,14 +510,17 @@ def wander(name, level, frames, seed, change=None, first=700):
             press(b, 5, 34)
         elif what == "climb":
             press(pick({"up": 2, "down": 1}), chance.randint(20, 90), 2)
+        elif what in ("turn", "use"):
+            press(turn if what == "turn" else use, 5, chance.randint(4, 20))
         else:
             at += chance.randint(10, 60)
-    path = ROOT / "checks/routes" / (name + ".txt")
+    path = (folder or ROOT / "checks/routes") / (name + ".txt")
     header = f"# US PlayStation, a walk at random through level {level} (tools/port.py wander, seed {seed}).\n# frames: {frames}\n# level: {level}\n# movies: off\n# health: keep\n"
-    if change:
-        header += f"# change: {change}\n"
+    for n in range(0, len(changes), 8):                         # the player reads lines of up to 255 letters
+        header += f"# change: {' '.join(changes[n:n + 8])}\n"
     path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")
-    print(path.name, len(lines), "lines")
+    if not folder:
+        print(path.name, len(lines), "lines")
 
 
 def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=2, folder=None):
@@ -604,23 +626,30 @@ def compared(work, listing=False):
                 print(f"  {native[key][0]:28} {key[0]:8} {key[1]:08x} {d:5} of {n:5}")
 
 
-def compare(work, routes, except_for=None, only=None, quiet=False):
-    """The same input to the original and to the port. The game's memory must agree after every turn."""
+def compare(work, routes, except_for=None, only=None, quiet=False, alone=None):
+    """The same input to the original and to the port. The game's memory must agree after every turn. The port is the checker
+    with its native routines, or the player that has nothing else (alone)."""
     binary = build(work, quiet=True)
     good = True
     for route in routes:
         folder = work / "checks/port" / route.replace(":", "-")
         folder.mkdir(parents=True, exist_ok=True)
-        traces = {}
-        for label, options in (("original", ["port=off"]), ("native", ["port=on", *([f"except={except_for}"] if except_for else []),
-                                                                       *([f"only={only}"] if only else [])])):
-            trace = folder / (label + ".turns")
-            sub = folder / label
-            sub.mkdir(exist_ok=True)
-            p = start(work, binary, route, sub, *options, f"trace={trace}", *([f"blocks={folder / 'blocks'}"] if label == "original" else []))
-            traces[label] = turns(trace)
+        traces = {label: folder / (label + ".turns") for label in ("original", "native")}
+
+        def run(label):
+            options = [f"blocks={folder / 'blocks'}", "port=off"] if label == "original" else [] if alone else ["port=on"]
+            options += [f"except={except_for}"] if except_for and label == "native" else []
+            options += [f"only={only}"] if only and label == "native" else []
+            (folder / label).mkdir(exist_ok=True)
+            return start(work, alone if alone and label == "native" else binary, route, folder / label, *options, f"trace={traces[label]}")
+
+        with concurrent.futures.ThreadPoolExecutor(2) as pool:
+            runs = dict(zip(traces, pool.map(run, traces)))
+        for label, p in runs.items():
+            traces[label] = turns(traces[label])
             if not quiet:
-                first = (sub / "report.txt").read_text(errors="replace").splitlines()[:2] if (sub / "report.txt").exists() else [p.stderr[-300:]]
+                report = folder / label / "report.txt"
+                first = report.read_text(errors="replace").splitlines()[:2] if report.exists() else [p.stderr[-300:]]
                 print(f"  {label}: {len(traces[label])} turns; {' '.join(x.strip() for x in first)}")
             if p.returncode < 0:
                 print(f"  {label}: it crashed (signal {-p.returncode})")
@@ -638,18 +667,45 @@ def compare(work, routes, except_for=None, only=None, quiet=False):
         for i in range(max(0, same - 1), min(len(a), len(b), same + 1)):
             print("    original", show(a[i])); print("    native  ", show(b[i]))
         if not quiet and same < min(len(a), len(b)):
-            difference(work, binary, route, folder, same, except_for, only)
+            difference(work, binary, route, folder, same, except_for, only, alone)
         return same
     return None if good else -1
 
 
-def difference(work, binary, route, folder, turn, except_for, only):
+# The stages a walk can begin at. The rest is reached from these.
+STAGES = {"temple": "0/1 0/2 0/3 0/4", "wind": "1/1 1/2 1/3 1/4 1/5 1/6 1/7 1/8", "water": "2/1 2/2 2/3 2/4 2/5 2/6", "earth": "3/1 3/2 3/3 3/4 3/5 3/6",
+          "prison": "4/1 4/2 4/3 4/4 4/5 4/6 4/7 4/8 4/9", "fire": "5/1 5/2 5/3 5/4 5/5", "arena": "7/0 7/1", "bridge": "8/1 8/2 8/3 8/4 8/5 8/6 8/7 8/8 8/9",
+          "fortress": "9/1 9/2 9/3 9/4 9/5 9/6 9/7"}
+
+
+def soak(work, levels, seeds, frames):
+    """Walks that roam all over the levels, one after the other. The ones on which the two versions part are kept."""
+    folder = work / "checks/soak"
+    folder.mkdir(parents=True, exist_ok=True)
+    bad = []
+    for seed in seeds:
+        for place in [p for level in levels for p in STAGES.get(level, level).split()]:
+            name = f"soak_{place.replace('/', '_')}_{seed}"
+            wander(name, place, frames, seed, roams=True, folder=folder)
+            if compare(work, [name], quiet=True) is None:
+                (folder / (name + ".txt")).unlink()
+                for made in (work / "checks/port" / name).rglob("*.turns"):
+                    made.unlink()
+            else:
+                bad.append(name)
+            sys.stdout.flush()
+    print("the two versions part in", len(bad), " ".join(bad))
+    return bool(bad)
+
+
+def difference(work, binary, route, folder, turn, except_for, only, alone=None):
     images = []
     for label, options in (("original", ["port=off"]), ("native", ["port=on", *([f"except={except_for}"] if except_for else []),
                                                                    *([f"only={only}"] if only else [])])):
         path = folder / (label + ".ram")
         path.unlink(missing_ok=True)
-        start(work, binary, route, folder / label, *options, f"dump={turn}:{path}")
+        native = alone and label == "native"
+        start(work, alone if native else binary, route, folder / label, *([] if native else options), f"dump={turn}:{path}")
         images.append(path.read_bytes())
     left_over = [tuple(int(v, 16) - 0x80000000 for v in found) for path in PORT.glob("*.cpp") for found in LEFT_OVER.findall(path.read_text(encoding="utf-8"))]
     shown = 0
@@ -702,7 +758,12 @@ def main():
     q.add_argument("--level", required=True, help="and the stage: 3/2")
     q.add_argument("--frames", type=int, default=9000)
     q.add_argument("--seed", type=int, default=1)
-    q.add_argument("--change", help="where the hero stands from some frame on, and other things: see port/registry.cpp")
+    q.add_argument("--change", help="where the hero stands from some frame on, and other things: see port/way.cpp")
+    q.add_argument("--roam", action="store_true", help="he turns up all over the level")
+    q = c.add_parser("soak")
+    q.add_argument("levels", nargs="*", default=list(STAGES), help="names, or places like 3/2")
+    q.add_argument("--seeds", default="1", help="one or a span: 1-20")
+    q.add_argument("--frames", type=int, default=6000)
     q = c.add_parser("try")
     q.add_argument("files", nargs="?", help="port/ files without .cpp, comma separated")
     q.add_argument("--only")
@@ -716,12 +777,14 @@ def main():
         q.add_argument("routes", nargs="+")
         q.add_argument("--only")
         q.add_argument("--except", dest="without")
+        if name == "compare":
+            q.add_argument("--alone", action="store_true", help="the native player, which has no originals in it")
     a = p.parse_args()
     if a.command == "coverage":
         coverage(a.list)
         return 0
     if a.command == "wander":
-        wander(a.name, a.level, a.frames, a.seed, a.change)
+        wander(a.name, a.level, a.frames, a.seed, a.change, roams=a.roam)
         return 0
     work = workspace(a.work)
     if a.command == "table":
@@ -739,7 +802,10 @@ def main():
     elif a.command == "check":
         return check(work, a.routes, a.only)
     elif a.command == "compare":
-        return compare(work, a.routes, a.without, a.only) is not None
+        return compare(work, a.routes, a.without, a.only, alone=player_alone(work) if a.alone else None) is not None
+    elif a.command == "soak":
+        low, _, high = a.seeds.partition("-")
+        return soak(work, a.levels, range(int(low), int(high or low) + 1), a.frames)
     elif a.command == "find":
         find(work, a.routes[0])
     return 0

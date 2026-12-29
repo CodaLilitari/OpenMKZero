@@ -100,7 +100,7 @@ PORT(80085578) void take_picture(decoder *d, const film *f) {
     u32 data = picture_from_disc(d, f);
     if (!data) { how_it_ended = 2; return; }
     d->now = !d->now;
-    guest<>(0x800993f0, data, d->codes[d->now]);
+    DecDCTvlc(at_address<packed>(data), at_address<u16>(d->codes[d->now]));
     guest<>(0x80097ed8, data);
 }
 NOT_TRIED(80085734, it plays a film)
@@ -109,7 +109,6 @@ PORT(80085734) void wait_for_slices(decoder *d) {
     d->done = 0;
 }
 
-struct shown_area { rect screen, display; u8 interlaced, deep, f12, f13; };
 static bool may_skip(s32 n, s32 pictures) {
     enum { A_SECOND = 31 };
     if (n == 1 || n == 3 || n == 5 || n == 17 || n == 20) return true;
@@ -145,8 +144,8 @@ PORT(80084f04) s32 play_film(s32 n, s32 deep) {
         shown = !d->area_now;
         {
             on_stack<shown_area> now_;
-            guest<>(0x8009b04c, (shown_area *)now_, 0, shown << 8, in_words(f->w, f->deep), f->h);
-            if (f->deep) { now_->deep = f->deep; now_->screen.w = now_->screen.w * 2 / 3; }
+            SetDefDispEnv(now_, 0, shown << 8, in_words(f->w, f->deep), f->h);
+            if (f->deep) { now_->deep = f->deep; now_->in_memory.w = now_->in_memory.w * 2 / 3; }
             guest<>(0x8009cfc4, (shown_area *)now_);
         }
         guest<>(0x8009c65c, 1);

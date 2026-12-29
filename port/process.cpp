@@ -4,6 +4,7 @@
 // host's instead, so a routine that sleeps is an ordinary C function that returns later.
 #include "mkz.h"
 #include "trials.h"
+#include "way.h"
 
 TABLE(proc, processes, 0x800f9428, 60);
 TABLE(addr, func_notes, 0x8012e7d0, 16);        // what a fighter went on in during this turn
@@ -40,7 +41,7 @@ static void body(void *) {
         if (turns > 100000) port_stop(start, "a process returns without ever sleeping");
         s16 before = self->sleep;
         cpu->r[31] = start;
-        psx_call(cpu, start, 0);
+        go_to(start);
         if (self->sleep != before) turns = 0;
     }
 }

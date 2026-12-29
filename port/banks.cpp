@@ -173,10 +173,8 @@ PORT(80082c7c) u32 clock_steps(s32 ticks_a_second) { return 100000000u / (u32)(t
 NOT_TRIED(80082cac, it starts a clock)
 PORT(80082cac) void start_sound_clock(s32 ticks_a_second) {
     enum : u32 { THIRD_CLOCK = 0xf2000002, INTERRUPT = 0x1000, AT_COUNT = 2, };
-    guest<>(0x8009fd34);
     u32 event = U32(0x800d7b30) = guest<u32>(0x8009fc94, THIRD_CLOCK, AT_COUNT, INTERRUPT, AT(player_call));
     guest<>(0x8009fcd4, event);
     guest<>(0x8009fd94, THIRD_CLOCK, clock_steps(ticks_a_second) & 0xffff, INTERRUPT);
     guest<>(0x8009fe68, THIRD_CLOCK);
-    guest<>(0x8009fd44);
 }

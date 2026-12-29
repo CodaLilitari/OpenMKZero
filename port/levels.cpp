@@ -77,10 +77,8 @@ static void load_code(s32 file) {                               // the level's o
     free_memory();
     u32 code = load_file(file), end;
     wait_for_picture();
-    guest<>(0x8009fd34);
-    guest<>(0x8009fc44);
-    guest<>(0x8009fd44);
     copy_bytes(at_address<u8>(U32(0x80015134)), at_address<u8>(code), file_size(file));
+    code_is_loaded(file);
     U32(0x800d7b64) = end = memory_end();
     keep_memory(end);
     free_memory();

@@ -326,11 +326,9 @@ static state do_held(obj *o) {                                   // somebody els
     self->action = 0x30c;
     while (held_how && (play(o) & 3) != 2) sleep(6);
     sleep(6);
-    for (;;) {
-        self->script += -2;
-        if ((play(o) & 3) == 2) return DONE;
-        sleep(6);
-    }
+    self->script += -2;                                          // and back again
+    while ((play(o) & 3) != 2) { self->script += -2; sleep(6); }
+    return DONE;
 }
 
 // ---- punches in a row: two kinds, and either may follow the other --------------------------------------------------------------

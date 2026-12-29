@@ -15,7 +15,7 @@ PORT(80026cf4) void start_picture(void) {
     start_cards();
     clear_image(0, 0, 1024, 512);
     guest<>(0x8009c4d0, 0);
-    guest<>(0x80099da0);                                        // the geometry unit
+    InitGeom();
     SetGeomOffset(WIDTH / 2, HEIGHT / 2);
     SetGeomScreen(256);
     for (frame &f : frames)
@@ -26,9 +26,8 @@ PORT(80026cf4) void start_picture(void) {
             memset(&q->r0, 128, 3);
         }
     for (int i = 0; i < 2; i++) {                               // one is shown while the other is drawn
-        frames[i].draw[0x16] = 1;                               // with dots between the colours
-        guest<>(0x8009af94, frames[i].draw, 0, i * 256, WIDTH, HEIGHT);
-        guest<>(0x8009b04c, frames[i].show, 0, 256 - i * 256, WIDTH, HEIGHT);
+        SetDefDrawEnv(&frames[i].draw, 0, i * 256, WIDTH, HEIGHT);
+        SetDefDispEnv(&frames[i].show, 0, 256 - i * 256, WIDTH, HEIGHT);
     }
     SetGeomOffset(WIDTH / 2, HEIGHT / 2);
     SetBackColor(0, 0, 0);
@@ -36,8 +35,8 @@ PORT(80026cf4) void start_picture(void) {
     SetFogNearFar(S32(0x800d7608), S32(0x800d760c), 64);
     SetFarColor(0, 0, 0);
     guest<>(0x8009c65c, 1);
-    guest<>(0x8009cd6c, frames[0].draw);
-    guest<>(0x8009cfc4, frames[0].show);
+    guest<>(0x8009cd6c, &frames[0].draw);
+    guest<>(0x8009cfc4, &frames[0].show);
 }
 
 PORT(80027668) void begin_picture(void) {
@@ -49,8 +48,8 @@ PORT(80027668) void begin_picture(void) {
     guest<>(0x8009cc00, f->order, 1024);
 }
 PORT(80026cb8) void show_picture(void) {
-    guest<>(0x8009cd6c, drawing->draw);
-    guest<>(0x8009cfc4, drawing->show);
+    guest<>(0x8009cd6c, &drawing->draw);
+    guest<>(0x8009cfc4, &drawing->show);
     guest<>(0x8009ccf8, &drawing->order[FARTHEST]);
 }
 

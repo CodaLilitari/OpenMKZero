@@ -169,3 +169,30 @@ void mkz_service(psx_cpu *c, psx_func reference, uint32_t entry) {
     if (native_families & services[low].family) services[low].native(c, entry);
     else reference(c);
 }
+
+#ifdef MKZ_ALONE
+/* ---- the native player (port/alone.cpp) ----------------------------------------------------------------
+ * There is no recompiled library behind it. What the recompiled player leaves to that is little: three calls
+ * that only pass on to the console's kernel, and the first and last things the sound driver does. */
+static void allocate(psx_cpu *c, uint32_t entry) { psx_bios_call(c, 'A', 0x33, entry); }
+static void open_event(psx_cpu *c, uint32_t entry) { psx_bios_call(c, 'B', 0x08, entry); }
+static void enable_event(psx_cpu *c, uint32_t entry) { psx_bios_call(c, 'B', 0x0C, entry); }
+static void nothing(psx_cpu *c, uint32_t entry) { (void)c; (void)entry; }
+
+static const struct { uint32_t entry; service native; } others[] = {
+    {0x8009210cu, psx_libpad_init_direct}, {0x8009212cu, psx_libpad_start_com},
+    {0x8009f33cu, allocate}, {0x8009fc94u, open_event}, {0x8009fcd4u, enable_event},
+    {0x800a81dcu, nothing}, {0x800a989cu, nothing}, {0x800a98f0u, psx_libspu_set_transfer_mode},
+};
+static void answer(psx_cpu *c, uint32_t entry, uint32_t pc) { (void)pc; mkz_service(c, NULL, entry); }
+static void answer_other(psx_cpu *c, uint32_t entry, uint32_t pc) {
+    (void)pc;
+    for (unsigned i = 0; i < sizeof others / sizeof *others; ++i)
+        if (others[i].entry == entry) { others[i].native(c, entry); return; }
+}
+void mkz_services_answer(void) {
+    native_families = ALL;
+    for (unsigned i = 0; i < sizeof services / sizeof *services; ++i) psx_register_native(services[i].entry, answer);
+    for (unsigned i = 0; i < sizeof others / sizeof *others; ++i) psx_register_native(others[i].entry, answer_other);
+}
+#endif

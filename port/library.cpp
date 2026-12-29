@@ -245,6 +245,19 @@ PORT(800998c0) void SetFogNearFar(s32 near_, s32 far_, s32 h) {
     gte_write_ctrl(cpu, 28, (u32)((far_ << 12) / range << 12));
 }
 
+NOT_TRIED(80099da0, it starts the geometry unit)
+PORT(80099da0) void InitGeom(void) {                            // the values it is documented to begin with
+    enum { OFFSET_X = 24, OFFSET_Y, DISTANCE, FOG_SLOPE, FOG_START, THIRD, FOURTH };
+    gte_write_ctrl(cpu, OFFSET_X, 0);
+    gte_write_ctrl(cpu, OFFSET_Y, 0);
+    gte_write_ctrl(cpu, DISTANCE, 1000);
+    gte_write_ctrl(cpu, FOG_SLOPE, 0xffffef9e);
+    gte_write_ctrl(cpu, FOG_START, 0x1400000);
+    gte_write_ctrl(cpu, THIRD, 0x155);
+    gte_write_ctrl(cpu, FOURTH, 0x100);
+}
+LEFT_OVER(main, 0x800d7cd0, 0x800d7cd4, where InitGeom was called from)
+
 // ---- packets for the picture ------------------------------------------------------------------------------
 PORT(8009bdc4) void SetPolyF4(packet *p) { p->length = 5; p->code = 0x28; }
 PORT(8009bdd8) void SetPolyFT4(packet *p) { p->length = 9; p->code = 0x2c; }
@@ -266,6 +279,22 @@ PORT(8009bb44) u16 GetTPage(s32 colours, s32 blend, s32 x, s32 y) {
     return (colours & 3) << 7 | (blend & 3) << 5 | (y & 0x100) >> 4 | (x & 0x3ff) >> 6 | (y & 0x200) << 2;
 }
 PORT(8009bb80) u16 GetClut(s32 x, s32 y) { return y << 6 | (x >> 4 & 0x3f); }
+
+// ---- where to draw, and what is shown -----------------------------------------------------------------------
+LIMITS(8009af94, 1: 0..1023, 2: 0..511, 3: 0..1024, 4: 0..512)
+PORT(8009af94) drawn_area *SetDefDrawEnv(drawn_area *a, s32 x, s32 y, s32 w, s32 h) {
+    *a = {{(s16)x, (s16)y, (s16)w, (s16)h}, (s16)x, (s16)y, {0, 0, 0, 0}, GetTPage(0, 0, 640, 0), 1, h <= 256, 0, 0, 0, 0};
+    return a;
+}
+LIMITS(8009b04c, 1: 0..1023, 2: 0..511, 3: 0..1024, 4: 0..512)
+PORT(8009b04c) shown_area *SetDefDispEnv(shown_area *a, s32 x, s32 y, s32 w, s32 h) {
+    *a = {{(s16)x, (s16)y, (s16)w, (s16)h}, {0, 0, 0, 0}, 0, 0, {0, 0}};
+    return a;
+}
+
+NOT_TRIED(8009b44c, the original draws an empty list)
+PORT(8009b44c) void FntFlush(s32 stream) {}                     // the makers' own notes on the screen: nothing prints any
+LEFT_OVER(main, 0x800d673c, 0x800d6740, the end of that empty list)
 
 // ---- the C library ------------------------------------------------------------------------------------------
 LIMITS(8009f31c, 2: -5..0x800)

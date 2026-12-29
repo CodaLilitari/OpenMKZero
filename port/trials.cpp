@@ -20,6 +20,7 @@
 #include <stdarg.h>
 #include <stdlib.h>
 #include "trials.h"
+#include "way.h"
 #include "mkz.h"
 extern "C" {
 #include "hooks.h"

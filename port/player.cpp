@@ -17,6 +17,8 @@ GLOBAL(u32, part_of_millisecond, 0x800d73f4);
 GLOBAL(s32, a_call, 0x800e7768);                                // in ms and 65536ths
 GLOBAL(s32, was_begun, 0x800d7588);
 LEFT_OVER(main, 0x800e7790, 0x800e7978, what the original does its sums in)
+LEFT_OVER(main, 0x800bf054, 0x800bf060, where a list of free sound memory is: the driver keeps its own)
+LEFT_OVER(main, 0x80130308, 0x80130310, the first entry of that list)
 NOT_NEEDED(800a3d34 800a3d74, they keep the clock from interrupting. Here nothing is interrupted)
 NOT_NEEDED(800a4548 800a4550 800a4558 800a4560 800a4714 800a471c 800a4738 800a4740 800a4768 800a4770 800a4778 800a4794 800a47b0 800a47b8 800a47c0 800a47c8 800a47d0, the commands of a part without voices. There is none)
 NOT_NEEDED(800a4510 800a47d8 800a48f4 800a49e0 800a4ad4 800a4bc8 800a4cbc 800a4d00 800a4e7c 800a5054 800a51f4 800a5338 800a55d0 800a562c 800a56c8 800a5738 800a5790 800a588c, the commands of all parts: see obey)

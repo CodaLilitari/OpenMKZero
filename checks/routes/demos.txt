@@ -1,0 +1,4 @@
+# US PlayStation: nothing is pressed, so the recorded demos play one after the other.
+# frames: 40000
+# movies: off
+60 start 6

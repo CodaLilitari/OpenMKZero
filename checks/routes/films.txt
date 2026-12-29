@@ -1,0 +1,3 @@
+# US PlayStation: the films before the menu, to their ends.
+# frames: 5000
+5000 start 6

@@ -138,4 +138,4 @@ PORT(80090bcc) void new_card_file(card_file *f) {
 PORT(800644e4) void empty_1(void) {}
 PORT(800644ec) void empty_2(void) {}
 PORT(800644f4) void empty_3(void) {}
-PORT(80090e68) void empty_4(void) {}
+PORT(80090e68) void before_main(void) {}

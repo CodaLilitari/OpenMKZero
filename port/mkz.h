@@ -150,11 +150,18 @@ struct packet {
 };
 static_assert(sizeof(packet) == 0x34, "packet");
 
+// Where to draw, and what is shown
+struct drawn_area { rect clip; s16 x, y; rect window; u16 page; u8 dither, on_screen, clears, r, g, b; };
+struct shown_area { rect in_memory, on_screen; u8 interlaced, deep, unused[2]; };
+static_assert(sizeof(drawn_area) == 0x1c && sizeof(shown_area) == 0x14, "areas");
+
 // One of the two pictures that are drawn in turn: its settings, its ordering table and its packets. What
 // stands at the end of the table is drawn first.
 enum { FARTHEST = 1023, BACKDROP = 1000 };
 struct frame {
-    u8 draw[0x5c], show[0x14];
+    drawn_area draw;
+    u8 draw_packet[0x40];       // the library's
+    shown_area show;            // 005c
     u32 order[1024];            // 0070
     u8 packets[0xfa70 - 0x1070];
     ptr<packet> next;           // fa70: where the next packet goes
