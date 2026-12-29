@@ -18,6 +18,7 @@ from work import (EXE, MEDIA, PORTABLE, PSY, ROOT, WINDOWS, atomic, compiler, di
                   files_id, run, save, sha, verified)
 
 SPEC = MEDIA["psx"]
+CARD = "OpenMKZero.mcd"                                         # beside the players, for all of them
 SDK = "SDL3-3.4.2"
 SDK_FILE = "SDL3-devel-3.4.2-VC.zip"
 SDK_HASH = "fd4c60400634df13a86b69432b22b32f23bccd6a2f4c6a34b42b471c65eb4fd2"
@@ -171,22 +172,10 @@ def build(work, jobs=3, sdl=None, headless=False):
     if not headless:
         binaries[player.name] = finish(player, window, sdl_link)
         if dll:
-            target = player.parent / dll.name
-            if not target.exists() or sha(target) != sha(dll):
-                atomic(target, dll.read_bytes())
-            binaries[dll.name] = sha(dll)
-            license_file = dll.parents[2] / "LICENSE.txt"
-            if license_file.exists():
-                shutil.copyfile(license_file, player.parent / "SDL3-license.txt")
+            binaries[dll.name] = bring_sdl(dll, player.parent)
         if WINDOWS:
-            # Relative to this file, never the shell's previous working directory.
-            for suffix, extra in (("", " --card OpenMKZero.mcd"),
-                                  (" (native pad)", " --option pad=native --disable-device sio0")):
-                atomic(work / f"Play OpenMKZero{suffix}.cmd", (
-                    '@echo off\r\nsetlocal DisableDelayedExpansion\r\npushd "%~dp0play" || exit /b 1\r\n'
-                    f'OpenMKZero.exe "..\\inputs\\psx\\{SPEC["boot"]}" --disc "..\\inputs\\{SPEC["filename"]}" '
-                    f'--stack {SPEC["stack"]} --title "OpenMKZero" --stick-dpad{extra}\r\n'
-                    'set "rc=%errorlevel%"\r\npopd\r\nif not "%rc%"=="0" pause\r\nexit /b %rc%\r\n'))
+            shortcut(work, "Play OpenMKZero (PS1 recompile)", player, ["--card", CARD])
+            shortcut(work, "Play OpenMKZero (PS1 recompile, native pad)", player, ["--option", "pad=native", "--disable-device", "sio0"])
     save(work / "play/build.json", {
         "compiler": info, "binaries": binaries, "boot": SPEC["boot_sha256"],
         "bios": sha(bios), "inputs": inputs_id(),
@@ -194,6 +183,26 @@ def build(work, jobs=3, sdl=None, headless=False):
         "runtime": files_id(rt.glob("*.[ch]")), "host": files_id((ROOT / "src").glob("*.[ch]")),
         "report": (gen / "recomp-report.txt").read_text().splitlines()[:3]})
     return check, player
+
+
+def bring_sdl(dll, play):
+    """Puts SDL beside the players, with its license."""
+    target = play / dll.name
+    if not target.exists() or sha(target) != sha(dll):
+        atomic(target, dll.read_bytes())
+    license_file = dll.parents[2] / "LICENSE.txt"
+    if license_file.exists():
+        shutil.copyfile(license_file, play / "SDL3-license.txt")
+    return sha(dll)
+
+
+def shortcut(work, name, player, options):
+    """Starts a player from the work folder, wherever that is and whatever the shell's folder was."""
+    atomic(work / (name + ".cmd"), (
+        '@echo off\r\nsetlocal DisableDelayedExpansion\r\npushd "%~dp0play" || exit /b 1\r\n'
+        f'{player.name} "..\\inputs\\psx\\{SPEC["boot"]}" --disc "..\\inputs\\{SPEC["filename"]}" '
+        f'--stack {SPEC["stack"]} --title "OpenMKZero" --stick-dpad {" ".join(options)}\r\n'
+        'set "rc=%errorlevel%"\r\npopd\r\nif not "%rc%"=="0" pause\r\nexit /b %rc%\r\n'))
 
 
 def player_args(work, binary, boot, disc):
@@ -206,7 +215,7 @@ def play(work, options, env=None):
     if not player.exists():
         raise ValueError("Run build --recomp without --headless to create the player")
     validate_build(work, [player], True)
-    card = [] if "pad=native" in options or "--card" in options else ["--card", "OpenMKZero.mcd"]
+    card = [] if "pad=native" in options or "--card" in options else ["--card", CARD]
     return subprocess.call(player_args(work, player, boot, disc) +
                            ["--title", "OpenMKZero", "--stick-dpad", *card,
                             *options], cwd=player.parent, env=env)

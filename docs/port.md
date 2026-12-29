@@ -1,0 +1,106 @@
+# The native port
+
+`port/` holds the PlayStation game rewritten in C++: all 1,663 of its routines, for the main program, the sound driver and the eight levels. The native player is built from that folder, a few files in `src/` and the runtime of [psyq-recomp](../psyq-recomp). It has no recompiled code in it. The pictures, models, levels, music and text come from the player's own US disc each time it runs.
+
+The [recompiled player](../README.md#the-recompiled-players) stays. It is the reference for every comparison below, and a second way to play.
+
+## Play it
+
+The launcher starts with the native port. From a terminal:
+
+```powershell
+python -B tools/openmkzero.py setup --psx 'D:\media\disc.cue' --build
+python -B tools/openmkzero.py play
+```
+
+A build takes about half a minute, because there is no translation step.
+
+| `play` option | What it does |
+| --- | --- |
+| `--pictures 60` (default) | The player draws the scene itself: once for every picture of the game, and once more halfway to the next one |
+| `--pictures 30` | The same without the pictures in between |
+| `--pictures console` | The game's own picture, with corners cut to whole dots, a moment later than the other two |
+| `--turning helped` (default) | Sub-Zero turns by himself when the way behind him is held for eight frames, or two while running. He still backs away from an opponent in front of him. |
+| `--turning button` | Only the turn button turns him |
+| `--level 3` or `--level 3/2` | A new game begins at this level, or at a stage of it: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress |
+| `--no-films` | Skips the films |
+| `--classic` | As on the console: its own picture, only the turn button, its loading times and its menus |
+
+Without `--classic` the options menu has two more lines.
+
+- **Levels** starts any level with the experience its password would give.
+- **Duels** is one fight against any of 17 opponents, in the last hall of Fire. It uses a list of opponents that the game's makers left on the disc, where nothing leads to it any more. After a win the list opens again. After a defeat the fight starts over, as long as there are lives. Shinnok cannot be hurt by blows. Freeze him while he casts and take his amulet with the use button. The god of wind is missing because part of him is in his own level's code.
+
+Everything after `--` goes to the player itself, as with the recompiled one: `-- --renderer gpu --res-scale 6 --widescreen`. In the wide view the port draws the rooms to both sides as well, keeps the gauges at the edges and leaves the menus in the middle. The makers never meant some places to be seen, so the scenery can end before the picture does.
+
+The memory card is `play/OpenMKZero.mcd`, the same file the recompiled player uses.
+
+## How it is put together
+
+The port keeps the game's own data layout. Its structures lie in a copy of the console's memory at the addresses the original uses, and pointers between them are 32-bit addresses (`ptr<T>` in [guest.h](../port/guest.h)). That costs a little beauty and buys two things: the disc's files work as they are, and the memory of both versions can be compared byte by byte.
+
+Every routine starts with a line that says where the original is.
+
+```cpp
+PORT(80041d78) s32 *set_script(s32 list, s16 n) {
+PORT(earth, 80133334) void work_ceiling(void) {
+```
+
+[tools/port.py](../tools/port.py) reads these lines and writes the table of routines into the work folder. Routines call each other by name. Where the game stores the address of a routine, `AT(name)` gives it.
+
+The game is a set of small processes that take turns: a fighter, a falling stone, the pause menu. Each has a stack of its own and calls `sleep(n)` to let the others go on ([process.cpp](../port/process.cpp)). In the port each process is a fiber.
+
+| Files | Contents |
+| --- | --- |
+| `process`, `game`, `screen`, `buttons`, `chance` | The kernel, one turn of the game, camera, picture, buttons, random numbers |
+| `files`, `unpacking`, `level_files`, `textures`, `objects`, `scripts`, `text` | Files and memory, packed pictures, video memory, objects and their animations, letters |
+| `drawing`, `scenery`, `skies`, `ropes`, `effects`, `dust` | The level and what moves in it |
+| `ground`, `falls`, `blows`, `reactions`, `throws`, `fighters`, `foes`, `choices` | Where one can stand, what a blow does, and what opponents decide |
+| `hero`, `hero_specials`, `ice`, `things`, `finds`, `gauges`, `lives` | Sub-Zero, his ice, what he carries |
+| `scorpion`, `assassins`, `sareena`, `guards`, `big_guards`, `machine`, `giants`, `stone_giant`, `stone_spirits`, `wind_god`, `water_god`, `fire_god`, `quan_chi`, `shinnok`, `shinnok_giant`, `finishing` | Opponents with moves of their own |
+| `temple`, `wind`, `water`, `earth`, `prison`, `fire`, `bridge`, `fortress` | What each level adds |
+| `levels`, `casting`, `menus`, `saves`, `card`, `films`, `film_codes` | Beginnings of levels, menus, saving, films |
+| `sounds`, `banks`, `player`, `voices` | Sounds, tunes and the driver that plays them |
+| `library` | The parts of Sony's libraries that only compute, from their documentation and measured answers |
+| `picture`, `helps`, `extras`, `enhanced.h` | What the port adds to the game |
+| `alone`, `routines`, `way` | The program without the original, and options that lead a run |
+| `registry`, `trials`, `trials_host` | The checker, which is never part of the player |
+
+Graphics, sound, disc, pads and memory cards go through [src/services.c](../src/services.c) to the runtime's native versions of Sony's functions. No model of a console device runs.
+
+### Additions stay out of the game
+
+The game itself runs exactly as before, thirty times a second. The player's own picture is drawn from a saved copy of the game's state, and the memory is put back afterwards. The turning help presses the turn button for the player. The two extra menus only choose where a new game begins. So a run with the new picture can be compared with the original like any other, and it stays in step.
+
+## How it is checked
+
+All comparisons need the owner's disc. Reports stay in the work folder.
+
+| Command | What it does | Needs the recompile |
+| --- | --- | --- |
+| `openmkzero.py check-native` | Plays ten routes with the native player, at least one in every level, and compares the game's memory with what the original did. [checks/native.json](../checks/native.json) holds the digests. | No |
+| `openmkzero.py check-native --beside ROUTE` | The same with the original running at the same time | Yes |
+| `port.py compare ROUTE` | Both versions with the same input. The memory must agree after every turn of every process. `--alone` takes the finished player instead of the checker. | Yes |
+| `port.py soak LEVEL --seeds 1-9` | Compares random walks that turn up all over a level. It keeps those on which the versions part. | Yes |
+| `port.py check ROUTE` | Runs each routine twice during a route, original and native, on the same memory | Yes |
+| `port.py try FILE` | Starts single routines in saved memory images, with arguments the game uses and some of the state changed | Yes |
+| `port.py find ROUTE` | Halves the set of native routines until the one that makes the first difference is left | Yes |
+| `port.py coverage`, `port.py compared --list` | Counts what is native, and which parts of the originals have run in a comparison | No, yes |
+
+A comparison leaves out what the port does not have: each sleeping process's saved registers and stack, the main program's stack, and a few leftover words that nothing reads. Those are named in the source with `LEFT_OVER` and a reason.
+
+Two things to know when a comparison differs:
+
+- In a comparison new processes start with empty registers and stacks in both versions, so a variable the original forgot to set reads as zero. The exception is a variable the compiler kept in `$fp`: it reads as true.
+- `port.py compare` names the first differing turn and lists the memory words that differ there, with the process they belong to.
+
+The [verification notes](verification.md#the-native-port) have the results and what is still untested.
+
+## Rules for working on it
+
+- Write a routine by what it does, not line by line. Use the structures and give things names. Name what is still unknown by its offset (`f3ae`) until its use is clear.
+- Listings from decompilers and recompilers are private reading material. They stay out of the repository.
+- Sony's library functions come from documentation and from measured answers, never from their code.
+- Do not copy from other projects unless their license allows it here, and then credit them.
+- The game's behavior changes only behind an option, and `--classic` turns every such option off.
+- After a change run `port.py try` for the file, `port.py compare` for a route that reaches it, and `openmkzero.py check-native`.

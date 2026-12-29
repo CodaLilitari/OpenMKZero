@@ -126,7 +126,8 @@ def main():
         flags += args.options[1:] if args.options[:1] == ["--"] else args.options
         if args.recomp:
             return psx.play(work, flags, env)
-        return native.play(work, flags, env, args.pictures, args.turning, args.level, not args.no_films, args.classic)
+        return native.play(work, flags, env, pictures=args.pictures, turning=args.turning, begin=args.level, films=not args.no_films,
+                           classic=args.classic)
     elif args.command == "check-native":
         if args.beside:
             import port

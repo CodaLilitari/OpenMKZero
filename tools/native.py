@@ -98,34 +98,38 @@ def build(work, jobs=3, sdl=None, headless=False):
     if not headless:
         binaries[player.name] = finish(player, window, sdl_link)
         if dll:
-            target = player.parent / dll.name
-            if not target.exists() or sha(target) != sha(dll):
-                atomic(target, dll.read_bytes())
-            binaries[dll.name] = sha(dll)
+            binaries[dll.name] = psx.bring_sdl(dll, player.parent)
+        if WINDOWS:
+            psx.shortcut(work, "Play OpenMKZero", player, [*settings(), "--card", psx.CARD])
     save(work / "play/native.json", {"compiler": info, "binaries": binaries, "sources": identity()})
     return check, player
 
 
-def play(work, options, env=None, pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, classic=False):
-    """The memory card is the recompiled player's, too. classic: as it was on the console. Otherwise the disc answers at once, apart from
-    films, and the options have two more lines: any level, and duels with any opponent."""
+def settings(pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, classic=False):
+    """What the player is told. classic: as it was on the console. Otherwise the disc answers at once, apart from films, and the options
+    have two more lines: any level, and duels."""
     if classic:
         pictures, turning = PICTURES[-1], TURNING[-1]
-    boot, disc = prepare_psx(work)
-    player = names(work)[1]
-    if not player.exists():
-        raise ValueError("Run build to create the native player")
-    validate(work, [player])
-    args = [*psx.player_args(work, player, boot, disc), "--title", "OpenMKZero", "--stick-dpad",
-            "--option", "pictures=" + pictures, "--option", "turning=" + turning]
+    args = ["--option", "pictures=" + pictures, "--option", "turning=" + turning]
     if not classic:
         args += ["--instant-cd", "--option", "extras=on"]
     if begin:
         args += ["--option", "level=" + begin]
     if not films:
         args += ["--option", "movies=off"]
+    return args
+
+
+def play(work, options, env=None, **how):
+    """how: see settings. The memory card is the recompiled player's, too."""
+    boot, disc = prepare_psx(work)
+    player = names(work)[1]
+    if not player.exists():
+        raise ValueError("Run build to create the native player")
+    validate(work, [player])
+    args = [*psx.player_args(work, player, boot, disc), "--title", "OpenMKZero", "--stick-dpad", *settings(**how)]
     if "--card" not in options:
-        args += ["--card", "OpenMKZero.mcd"]
+        args += ["--card", psx.CARD]
     return subprocess.call([*args, *options], cwd=player.parent, env=env)
 
 
