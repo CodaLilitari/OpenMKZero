@@ -18,10 +18,11 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 
 ## How to go on
 
-1. Get a disc into a work folder and build: `setup --psx DISC --build`. Then `check-native` takes a few minutes and needs nothing else.
+1. Get a disc into a work folder and build: `setup --psx DISC --build`. Then `check-native` needs nothing else. It takes about ten minutes on two cores and less on more.
 2. For work on the port also run `build --recomp` once, and `python -B tools/port.py build` for the checker. It needs Clang. The trials (`port.py try`) use Linux signals, so run them on Linux or in WSL.
 3. `python -B tools/port.py compare temple_2` shows a normal comparison. [port.md](port.md#how-it-is-checked) explains the other commands.
 4. When something looks wrong in the game, first play the same place with `--classic` and with `play --recomp`. If the recompile does it too, it is the original's own behavior.
+5. An agent can play the port through the [test MCP](agent.md#the-native-port) or [portplay.py](../tools/portplay.py), and keep a run that shows a mistake as a route. On a Windows PC with the port built, `port_window` tells which renderer is in use and how evenly the pictures come. That is the quickest way to the open points above.
 
 ## Things that took time to find out
 
@@ -29,6 +30,7 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 - Changing `tools/psx.py`, `src/` or the runtime makes the recompile's receipt invalid. Rebuild it before `check`.
 - A route's header can hold several `# change:` lines. The player reads lines of up to 255 letters.
 - `# card: new` in a route gives each version an empty memory card of its own. `blank` is a card that nobody has formatted, `full` one without room.
+- A line `F poke ADDRESS=WORD` in a route writes into the memory at frame F. The route `whole` moves Sub-Zero from place to place that way. It goes through the end of every level in one run, which no other route does.
 - The changes in a route's header are taken in order. One that stands behind a later frame waits for it, so keep them sorted.
 - `F:0x800d823c=0` empties the list of free processes at frame F. The `crowded` routes do that to see what happens when nobody more can come. Where the original stops for good, they end just before.
 - On some random walks that put Sub-Zero outside his stage the original itself stops with a bad memory access. The comparison counts as passed up to there, and says so.

@@ -21,7 +21,7 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Packs | Textures, films and sounds of the packs are found and used. Edge refinement works. |
 | Test MCP | Its smoke test passes for all three players on Linux and for the port with the Windows kit under Wine. There `port_window` also ran a route in a window and measured its pictures, on a software renderer. |
 | Extra menus | All 17 duels were won once by script and returned to the list. A level was started from the list. |
-| Windows | The kit's own Python and compiler (Clang 23.1.8) built the port in 33 seconds under Wine 9. That build passed `check-native` on all ten routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
+| Windows | The kit's own Python and compiler (Clang 23.1.8) built the port in 34 seconds under Wine 9. That build passed `check-native` on all eleven routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
 
 What this does not show:
 
