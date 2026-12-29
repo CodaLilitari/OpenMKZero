@@ -96,7 +96,7 @@ static void duel_menu(proc *dragons) {
     }
 }
 
-enum { SEE_HIM_LIE = 150 };                    // pictures
+enum { CERTAINLY = 10, SEE_HIM_LIE = 150 };    // pictures
 static void back_to_duels(void) {
     duel_is_won = true;
     game_mode = BETWEEN;                       // the same way out as the pause menu's
@@ -109,7 +109,8 @@ static void back_to_duels(void) {
 }
 static void watch_duel(void) {
     while (game_mode != IN_PLAY || !foe) sleep(1);
-    for (s32 over = 0; over < SEE_HIM_LIE; sleep(1)) over = (!foe || !foe->health) && !last_scene ? over + 1 : 0;
+    for (s32 beaten = 0; beaten < CERTAINLY; sleep(1)) beaten = !foe || !foe->health ? beaten + 1 : 0;
+    for (s32 quiet = 0; quiet < SEE_HIM_LIE; sleep(1)) quiet = last_scene ? 0 : quiet + 1;       // some end in a scene of their own
     back_to_duels();
 }
 bool added_routine(u32 address) {
