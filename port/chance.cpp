@@ -1,4 +1,4 @@
-// Chance. The seed comes from the clock when the game starts (start.cpp).
+// Chance. The seed comes from the clock when the game starts (game.cpp).
 #include "mkz.h"
 
 GLOBAL(s16, last, 0x800d80dc);

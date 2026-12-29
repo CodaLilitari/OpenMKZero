@@ -27,6 +27,7 @@ const s16 *extra_place(void);                  // for the dragons beside such a 
 bool goes_to_duels(void);                      // the menus open at the list of opponents
 bool added_routine(u32 address);               // whether there is one of our own, which has run then
 bool goes_without(void);                       // when a routine of a level that is not there is called
+void film_plays(const u8 *place);              // for the pack that cleans the films up: which one it is. nullptr: it is over
 #else
 static part_of_picture new_packets_are;
 static const exact last_points[3] = {};
@@ -43,6 +44,7 @@ inline void show_extra_lines(s32) {}
 inline void take_extra_line(s32, proc *) {}
 inline const s16 *extra_place(void) { return nullptr; }
 inline bool goes_to_duels(void) { return false; }
+inline void film_plays(const u8 *) {}
 #endif
 struct belongs {                               // what is written while this is there belongs elsewhere
     part_of_picture was;

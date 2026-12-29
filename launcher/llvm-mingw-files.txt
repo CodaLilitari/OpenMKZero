@@ -102,6 +102,8 @@ include/securityappcontainer.h
 include/securitybaseapi.h
 include/setjmp.h
 include/specstrings.h
+include/stdarg.h
+include/stddef.h
 include/stdint.h
 include/stdio.h
 include/stdlib.h
@@ -151,6 +153,7 @@ lib/clang/23/include/__stdarg_va_list.h
 lib/clang/23/include/__stddef_header_macro.h
 lib/clang/23/include/__stddef_max_align_t.h
 lib/clang/23/include/__stddef_null.h
+lib/clang/23/include/__stddef_nullptr_t.h
 lib/clang/23/include/__stddef_offsetof.h
 lib/clang/23/include/__stddef_ptrdiff_t.h
 lib/clang/23/include/__stddef_size_t.h

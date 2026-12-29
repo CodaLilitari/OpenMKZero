@@ -28,6 +28,9 @@ static inline void mkz_strayed(uint32_t address) {
  * gauges to it. */
 extern int mkz_own_picture, mkz_view_is_wide;
 
+/* Where on the disc the film starts that is playing, or 0. The native player reads films without the disc drive's model, which knows it otherwise. */
+extern uint32_t mkz_film_sector;
+
 /* Which parts of the originals have run, block by block, for the checker's coverage. */
 enum { MKZ_BLOCKS = 65536 };
 extern uint8_t mkz_blocks[MKZ_BLOCKS];

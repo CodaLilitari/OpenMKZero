@@ -1,4 +1,4 @@
-// Sounds by number, with how loud, which side and how high. The driver that plays them is in driver.cpp.
+// Sounds by number, with how loud, which side and how high. The driver that plays them is in player.cpp and voices.cpp.
 #include "player.h"
 
 struct sound {                  // as the game lists them

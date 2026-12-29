@@ -159,7 +159,7 @@ def coverage(listing=False):
 
 
 # ---- the checker -----------------------------------------------------------------------------------
-CXX = ["-x", "c++", "-std=c++17", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]
+CXX = ["-x", "c++", "-std=c++17", "-nostdinc++", "-fno-exceptions", "-fno-rtti", "-fno-threadsafe-statics"]      # no C++ library is needed
 
 
 def wrapped_config(work):

@@ -108,6 +108,7 @@ static const struct { uint32_t entry; unsigned family; service native; } service
 static unsigned native_families;
 int mkz_in_step;
 int mkz_own_picture, mkz_view_is_wide;
+uint32_t mkz_film_sector;
 
 int mkz_services_native(void) { return native_families == ALL; }
 

@@ -145,7 +145,7 @@ static void place_everybody(bool halfway) {
 struct triangle { s16 x[3], y[3]; exact to[3]; bool moves, deep; };
 enum { MOST_TRIANGLES = 40000 };
 static triangle triangles[MOST_TRIANGLES];
-static s32 triangle_count, triangles_met, not_met;
+static s32 triangle_count, triangles_met;
 static s32 frames_flat;                                         // the renderer shows a picture without depth in the old shape
 
 static float across(float x, u8 where) {                        // a wide view has the old picture's width for four thirds of it
@@ -242,7 +242,7 @@ static void filter(psx_render_vertex *v, psx_render_edit *edits, u32 count) {
         };
         s32 t = triangles_met;
         while (t < triangle_count && t < triangles_met + 16 && !is(triangles[t])) t++;           // some are too large to be drawn
-        if (t == triangle_count || t == triangles_met + 16) { not_met++; continue; }
+        if (t == triangle_count || t == triangles_met + 16) continue;
         triangles_met = t + 1;
         const exact *to = triangles[t].to;
         // An edge that runs through the middles of the screen's dots would show what lies beside the picture in video memory.

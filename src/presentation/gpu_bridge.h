@@ -5,6 +5,7 @@
 extern int mkz_inflate(const uint8_t *, size_t, uint8_t *, size_t, uint32_t);
 extern uint32_t mkz_disc_cursor(void);
 extern int mkz_own_picture, mkz_view_is_wide;             /* src/hooks.h */
+extern uint32_t mkz_film_sector;
 
 static void mkz_open_tiles(psx_gpu_hw_ctx *ctx, const char *dir) {
     char *path=NULL;
@@ -92,7 +93,7 @@ static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world
     mkz_frame *p=&ctx->cinema->submitted[ctx->rec_idx];
     p->width=p->height=0;
     if (d.rgb24 && !d.disabled && (d.w==256 || d.w==320) && d.h==240) {
-        p->sector=mkz_disc_cursor();
+        p->sector=mkz_film_sector ? mkz_film_sector : mkz_disc_cursor();
         psx_gpu_read_display(p->rgba,&p->width,&p->height);
     }
 }

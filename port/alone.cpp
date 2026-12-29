@@ -38,6 +38,12 @@ u32 any(u32) { return 0; }
 bool port_native(void) { return true; }
 void port_waits(u32) {}
 
+void film_plays(const u8 *place) {                             // minute, second and seventy-fifth, two decimal digits each
+    auto number = [](u8 digits) { return (digits >> 4) * 10u + (digits & 15); };
+    enum { LEAD_IN = 150 };
+    mkz_film_sector = place ? (number(place[0]) * 60 + number(place[1])) * 75 + number(place[2]) - LEAD_IN : 0;
+}
+
 // ---- what the runtime starts -----------------------------------------------------------------------------
 extern "C" {
 void (*mkz_on_init)(psx_cpu *c);

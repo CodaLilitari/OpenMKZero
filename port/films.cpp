@@ -132,6 +132,7 @@ PORT(80084f04) s32 play_film(s32 n, s32 deep) {
     *place.there = U32(0x80012f28 + n * 4);
     f->deep = d->deep = deep;
     set_up_decoder(d, f->x, f->y, f->x, f->y + 256, f);
+    film_plays((const u8 *)place.there);
     start_film((const u8 *)place.there, AT(slice_is_ready), f);
     take_picture(d, f);
     was_last = 0;
@@ -163,6 +164,7 @@ PORT(80084f04) s32 play_film(s32 n, s32 deep) {
     guest<>(0x80098f00, 0);
     guest<>(0x80097cdc);
     guest<>(0x80095808, PAUSE, 0, 0);
+    film_plays(nullptr);
     set_disc_volume();
     free_from(film_memory);
     return shown;
