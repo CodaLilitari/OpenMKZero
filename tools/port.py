@@ -400,6 +400,10 @@ def start(work, binary, route, folder, *options, frames=None):
     cmd = [*psx.player_args(work, binary, boot, disc), "--frames", str(frames), "--input", str(script), "--waits", "1000000",
            "--instant-cd", "--disable-device", "sio0,irq,dma,timers,cdrom,gpu,mdec,spu", "--option", "services=native", "--option", "clock=still",
            "--report", str(folder / "report.txt"), "--frame", str(folder / "last.ppm")]
+    if header.get("card") == "new":                             # each run has a memory card of its own
+        card = folder / "card.mcd"
+        card.unlink(missing_ok=True)
+        cmd += ["--card", str(card)]
     for item in [*options, *(f"{k}={v}" for k, v in header.items() if v and k in ("level", "movies", "health", "change"))]:
         cmd += ["--option", item]
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
