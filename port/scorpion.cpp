@@ -141,7 +141,7 @@ PORT(80069b54) void throw_spear(void) {
     go_in_front();
     set_script(1, 2);
     play_on(3);
-    proc *spear = spawn(SHOT, fly_as_spear);
+    ptr<proc> spear = spawn(SHOT, fly_as_spear);
     spear->f380 = WAITS;
     spear->f384 = self.at;
     do sleep(1); while (spear->f380 == WAITS);

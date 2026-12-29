@@ -28,6 +28,7 @@ import operator
 import os
 from pathlib import Path
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -319,6 +320,223 @@ def choices(work):
     return path
 
 
+def compares(work):
+    """What each routine holds against a number or against something else, for the hunt: where that stands, as a way over pointers from a
+    fixed address or from an argument, and the number. Those of the routines it calls come after its own. First the variables: fixed
+    addresses that somebody writes to."""
+    path = work / "checks/images/compares.txt"
+    if path.exists():
+        return path
+    size = {"lb": 1, "lbu": 1, "lh": 2, "lhu": 2, "lw": 4}
+    order = ("main", *LEVELS)
+    own, calls, written = collections.defaultdict(set), collections.defaultdict(list), set()
+
+    def study(module, program, entry, func):
+        insn, body, me = program.image.insn, set(func.body), (module, entry)
+        most = max([len(t.targets) for t in func.jump_tables.values()], default=0)
+        tables = {t for table in func.jump_tables.values() for t in table.targets}
+
+        def note(o, value, against=None):
+            """o is compared with value, or with value more than what stands in against."""
+            if o is None:
+                return
+            if o[0] == "plus":
+                note(o[1], value - o[2], against)
+            elif o[0] == "minus" and against is None:
+                note(o[1], value, o[2])
+                note(o[2], -value, o[1])
+            elif o[0] == "and" and against is None:
+                own[me] |= {(~o[2] & 0xffffffff, value & o[2], o[1], None), (~o[2] & 0xffffffff, o[2], o[1], None)}
+            elif o[0] in ("at", "of", "arg"):
+                if against is not None and against[0] == "plus":
+                    value, against = value + against[2], against[1]
+                if against is None or against[0] in ("at", "of", "arg"):
+                    own[me].add((0, value & 0xffffffff, o, against))
+
+        def both(x, y, values):
+            if y is None or x is None:
+                return
+            if y[0] == "is":
+                for v in values:
+                    note(x, y[1] + v)
+            elif x[0] == "is":
+                for v in values:
+                    note(y, x[1] - v)
+            else:
+                for v in values:
+                    note(x, v, y)
+                    note(y, -v, x)
+
+        def step(i, now):
+            """What an instruction leaves behind in now: register -> what is known of it."""
+            get = lambda r: ("is", 0) if r == 0 else now.get(r)
+            op, x, y, to, value = i.op, get(i.rs), get(i.rt), i.rt, None
+            if op == "lui":
+                value = ("is", i.uimm << 16)
+            elif op in ("addiu", "addi") and x:
+                value = ("is", x[1] + i.imm & 0xffffffff) if x[0] == "is" else ("plus", x[1], x[2] + i.imm) if x[0] == "plus" else ("plus", x, i.imm)
+            elif op == "ori" and x and x[0] == "is":
+                value = ("is", x[1] | i.uimm)
+            elif op == "andi" and x and x[0] in ("at", "of", "arg"):
+                value = x if i.uimm in (0xff, 0xffff) else ("and", x, i.uimm)
+            elif op == "xori" and x:
+                note(x, i.uimm)
+            elif op in ("addu", "or", "add"):
+                to = i.rd
+                value = x if y == ("is", 0) else y if x == ("is", 0) else None
+                if op == "addu" and x and y and value is None:
+                    if x[0] == y[0] == "is":
+                        value = ("is", x[1] + y[1] & 0xffffffff)
+            elif op == "subu" and x and y:
+                to = i.rd
+                value = ("plus", x, -y[1]) if y[0] == "is" and x[0] in ("at", "of", "arg") else ("minus", x, y) if x[0] != "is" else None
+            elif op == "sll" and y and i.shamt in (16, 24):
+                to, value = i.rd, ("high", y)
+            elif op in ("sra", "srl") and y and y[0] == "high" and i.shamt in (16, 24):
+                to, value = i.rd, y[1]
+            elif op in ("slti", "sltiu"):
+                note(x, i.imm)
+                note(x, i.imm - 1)
+                if most and x and i.imm <= 80:
+                    for v in range(i.imm):
+                        note(x, v)
+            elif op in ("slt", "sltu"):
+                both(x, y, (-1, 0, 1))
+                if x == ("is", 0) and y:
+                    note(y, 0)
+                    note(y, 1)
+            elif op in size:
+                if x and x[0] == "is":
+                    value = ("at", x[1] + i.imm & 0xffffffff, size[op])
+                elif x and x[0] == "plus" and x[1][0] in ("at", "of", "arg"):
+                    value = ("of", x[1], x[2] + i.imm, size[op])
+                elif x and x[0] in ("at", "of", "arg"):
+                    value = ("of", x, i.imm, size[op])
+                if i.rs == 29:
+                    value = now.get(("slot", i.imm))
+            elif op == "sw" and i.rs == 29:
+                now[("slot", i.imm)] = get(i.rt)
+            elif op in ("sw", "sh", "sb") and x and x[0] == "is":
+                written.add((order.index(module), x[1] + i.imm & 0xffffffff))
+            for r in i.writes:
+                now.pop(r, None)
+            if value is not None and to:
+                now[to] = value
+
+        first = {28: ("is", 0x800d75ac), **{r: ("arg", r - 4) for r in range(4, 8)}}
+        states, open_ = {entry: first}, [entry]
+
+        def go(a, now):
+            if a not in body:
+                return
+            if a not in states:
+                states[a] = dict(now)
+                open_.append(a)
+            else:
+                both_ = {r: v for r, v in states[a].items() if now.get(r) == v}
+                if both_ != states[a]:
+                    states[a] = both_
+                    open_.append(a)
+
+        while open_:
+            a = open_.pop()
+            now = dict(states[a])
+            while a in body:
+                i = insn(a)
+                if not i.has_delay_slot:
+                    step(i, now)
+                    a += 4
+                else:
+                    if i.op in ("beq", "bne") and (i.rs or i.rt):
+                        x, y = (("is", 0) if r == 0 else now.get(r) for r in (i.rs, i.rt))
+                        both(x, y, (0, 1))
+                    elif i.op in ("blez", "bgtz"):
+                        for v in (-1, 0, 1):
+                            note(now.get(i.rs), v)
+                    elif i.op in ("bltz", "bgez", "bltzal", "bgezal"):
+                        for v in (-1, 0):
+                            note(now.get(i.rs), v)
+                    step(insn(a + 4), now)
+                    if i.links:
+                        if i.target is not None:
+                            calls[me].append(((module if i.target >= 0x80130ff8 else "main", i.target), {r - 4: now[r] for r in range(4, 8) if now.get(r)}))
+                        now = {r: v for r, v in now.items() if isinstance(r, tuple) or 16 <= r < 24 or r >= 28}
+                    elif i.kind == "jr" or i.op == "jr":
+                        for t in tables:
+                            go(t, now)
+                        break
+                    else:
+                        go(i.target, now)
+                        if i.ends_block:
+                            break
+                    a += 8
+                if a in func.labels or a in tables:
+                    go(a, now)
+                    break
+
+    for module, program in programs(work):
+        for entry, func in program.functions.items():
+            study(module, program, entry, func)
+
+    def put(o, given):
+        """The same place as the caller sees it. None if he does not know."""
+        if o is None or o[0] == "at":
+            return o
+        if o[0] == "arg":
+            return given.get(o[1]) if given is not None else o
+        base = put(o[1], given)
+        if base is None:
+            return None
+        if base[0] == "is":
+            return ("at", base[1] + o[2] & 0xffffffff, o[3])
+        if base[0] == "plus":
+            return ("of", base[1], base[2] + o[2], o[3]) if base[1][0] in ("at", "of", "arg") else None
+        return ("of", base, o[2], o[3]) if base[0] in ("at", "of", "arg") else None
+
+    def way(o):
+        """A fixed address or an argument, and the steps from there."""
+        steps = []
+        size_ = o[-1] if o[0] != "arg" else 4
+        while o[0] == "of":
+            steps.append(o[2])
+            o = o[1]
+        return (0 if o[0] == "at" else 1), o[1], size_, steps[::-1]
+
+    def all_of(me, deep):
+        found = set(own.get(me, ()))
+        if deep:
+            for callee, given in calls.get(me, ()):
+                for keep, value, x, y in all_of(callee, deep - 1):
+                    a, b = put(x, given), put(y, given) if y else None
+                    if a and a[0] in ("at", "of", "arg") and (y is None or b and b[0] in ("at", "of", "arg")):
+                        found.add((keep, value, a, b))
+        return found
+
+    lines = []
+    for me in sorted(set(own) | set(calls), key=lambda m: (order.index(m[0]), m[1])):
+        mine = own.get(me, set())
+        rows = [(0, c) for c in mine] + [(1, c) for c in all_of(me, 2) - mine]
+        good = []
+        for later, (keep, value, a, b) in rows:
+            text = []
+            for o in (a, b):
+                if o is None:
+                    text.append("-")
+                    continue
+                kind, base, n, steps = way(o)
+                if kind == 0 and not 0x80010000 <= base < 0x80200000 or len(steps) > 4 or not all(-0x8000 <= x < 0x10000 for x in steps):
+                    break
+                if set(steps[:-1]) & {0x3e4, 0x98}:             # in a script or a picture's file: nobody changes those
+                    break
+                text.append(f"{kind} {base:x} {n} {len(steps)}" + "".join(f" {x}" for x in steps))
+            if len(text) == 2:
+                good.append(f"W {later} {keep:x} {value:x} {text[0]} {text[1]}")
+        if good:
+            lines += [f"R {order.index(me[0]):x} {me[1]:x}", *sorted(good)]
+    path.write_text("\n".join([*(f"S {m:x} {a:x}" for m, a in sorted(written) if 0x80010000 <= a < 0x80200000), *lines]) + "\n")
+    return path
+
+
 def build(work, jobs=2, quiet=False):
     if quiet and os.getenv("OPENMKZERO_PLAYER"):                # one that was built before, while the sources go on
         return Path(os.environ["OPENMKZERO_PLAYER"])
@@ -572,13 +790,13 @@ def wander(name, level, frames, seed, change=None, first=700, roams=False, folde
         print(path.name, len(lines), "lines")
 
 
-def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=2, folder=None):
+def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=2, folder=None, hunt=None):
     """Start routines on purpose, original and native, in copies of the game's memory (port/trials.cpp)."""
     binary = build(work, quiet=True)
     folder = Path(folder) if folder else work / "checks/images"
-    choices(work)
-    if folder != work / "checks/images":
-        (folder / "arguments.txt").write_bytes((work / "checks/images/arguments.txt").read_bytes())
+    for known in (choices(work), compares(work)):
+        if folder != work / "checks/images":
+            (folder / known.name).write_bytes(known.read_bytes())
     limits(folder)
     if files:
         only = ",".join(name for name, _, f in definitions().values() if f.rpartition(".")[0] in files.split(","))
@@ -591,24 +809,32 @@ def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=
         options.append(f"seed={seed}")
     if loud:
         options.append("loud=1")
-    results = work / "checks/port"
+    if hunt:
+        options.append(f"hunt={hunt}")
+    results = work / "checks/trials"
     results.mkdir(parents=True, exist_ok=True)
+    name = f"{os.getpid()}-"                                    # several can run at a time
 
     def one(part):
         cmd = [*base]
-        for o in [*options, f"part={part}/{jobs}", f"try-report={results / f'trials-{part}.tsv'}"]:
+        for o in [*options, f"part={part}/{jobs}", f"try-report={results / f'{name}{part}.tsv'}"]:
             cmd += ["--option", o]
-        return subprocess.run(cmd, cwd=results, capture_output=True, text=True, errors="replace")
+        with (results / f"{name}{part}.txt").open("w") as out:           # to look at while it runs
+            return subprocess.run(cmd, cwd=results, stdout=out, stderr=subprocess.PIPE, text=True, errors="replace")
 
     with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
         done = list(pool.map(one, range(jobs)))
-    for p in done:
-        print(p.stdout, end="")
+    for part, p in enumerate(done):
+        text = (results / f"{name}{part}.txt").read_text(errors="replace")
+        for place in sorted(set(re.findall(r"crashes at ([0-9a-f]+)", text))):
+            line = subprocess.run(["addr2line", "-C", "-e", binary, "0x" + place], capture_output=True, text=True).stdout if shutil.which("addr2line") else ""
+            text = text.replace(f"crashes at {place}", "crashes at " + (Path(line.partition(" ")[0].strip()).name or place))
+        print(text, end="")
         if p.returncode not in (0, 1):
             print("the checker stopped:", p.returncode, p.stderr[-800:])
     rows = []
     for part in range(jobs):
-        rows += [line.split("\t") for line in (results / f"trials-{part}.tsv").read_text().splitlines()]
+        rows += [line.split("\t") for line in (results / f"{name}{part}.tsv").read_text().splitlines()]
     order = ("main", *LEVELS)
     size = {(m, a): n for m, a, n, _ in routes_known()}
     never = [r for r in rows if r[4] == "0"]
@@ -616,14 +842,21 @@ def try_out(work, only=None, trials=20, seed=None, files=None, loud=False, jobs=
           f"{sum(1 for r in rows if r[5] != '0')} differ, {len(never)} never got through")
     if never:
         print("  never:", " ".join(r[2] for r in never[:40]))
-    remember(work, [results / f"trials-{part}.tsv.blocks" for part in range(jobs)])
+    remember(work, [results / f"{name}{part}.tsv.blocks" for part in range(jobs)])
+    for path in results.glob(name + "*"):
+        path.unlink()
     return any(r[5] != "0" for r in rows)
+
+
+# Reasons to leave a routine out of the trials that are none for a hunt, which starts it as the process that runs it in play
+ENDLESS = "never ends|waits for the hero|waits for the lift|goes on as|goes on in|end of the hero|as long as|can end|takes a while|another process|it is a scene|end of a fight"
 
 
 def limits(folder):
     """What the sources say about arguments (LIMITS), for the trials."""
     found = definitions()
     level = {address: module for module, address in found}
+    size = {(module, address): size for module, address, size, _ in routes_known()}
     lines = []
     for path in sorted(PORT.glob("*.cpp")):
         for m in re.finditer(r"^LIMITS\((?:(\w+), )?([0-9a-f]{8}), (.*)\)$", path.read_text(encoding="utf-8"), re.M):
@@ -632,9 +865,16 @@ def limits(folder):
                 low, _, high = span.partition("..")
                 module = ("main", *LEVELS).index(m.group(1) or level[int(m.group(2), 16)])
                 lines.append(f"L {module:x} {int(m.group(2), 16):x} {int(n)} {int(low, 0) & 0xffffffff:x} {int(high, 0) & 0xffffffff:x}")
-        for m in re.finditer(r"^NOT_TRIED\((?:(\w+), )?([0-9a-f]{8}), ", path.read_text(encoding="utf-8"), re.M):
-            module = ("main", *LEVELS).index(m.group(1) or level[int(m.group(2), 16)])
-            lines.append(f"L {module:x} {int(m.group(2), 16):x} 99 0 0")
+        for m in re.finditer(r"^NOT_TRIED\((?:(\w+), )?([0-9a-f]{8}), (.*)\)$", path.read_text(encoding="utf-8"), re.M):
+            name, address = m.group(1) or level[int(m.group(2), 16)], int(m.group(2), 16)
+            module = ("main", *LEVELS).index(name)
+            lines.append(f"L {module:x} {address:x} 99 {2 if re.search(ENDLESS, m.group(3)) else 1} {size.get((name, address), 4):x}")
+    for path in sorted([*PORT.glob("*.h"), *PORT.glob("*.cpp")]):
+        for m in re.finditer(r"GLOBAL\((ptr<.*?>|\w+), (\w+), (0x8[0-9a-f]{7})\)", path.read_text(encoding="utf-8")):
+            if m.group(1).startswith("ptr<") or m.group(1) == "addr":
+                lines.append(f"P {m.group(3)}")
+            elif m.group(2) in ("mesh_count", "wall_count", "floor_count", "rope_count", "place_count", "marker_count", "path_count", "process_count", "level"):
+                lines.append(f"K {m.group(3)}")
     (folder / "limits.txt").write_text("\n".join(lines) + "\n")
 
 
@@ -873,6 +1113,7 @@ def main():
     q.add_argument("--seed", type=int)
     q.add_argument("--loud", action="store_true")
     q.add_argument("--folder")
+    q.add_argument("--hunt", type=int, metavar="IMAGES", help="in so many images for each routine, go after what no trial has reached")
     c.add_parser("compared").add_argument("--list", action="store_true")
     c.add_parser("pin").add_argument("routes", nargs="+")
     for name in ("check", "compare", "find"):
@@ -900,7 +1141,7 @@ def main():
     elif a.command == "images":
         images(work, a.routes, a.first, a.step, a.count)
     elif a.command == "try":
-        return try_out(work, a.only, a.trials, a.seed, a.files, a.loud, folder=a.folder)
+        return try_out(work, a.only, a.trials, a.seed, a.files, a.loud, folder=a.folder, hunt=a.hunt)
     elif a.command == "compared":
         compared(work, a.list)
     elif a.command == "check":

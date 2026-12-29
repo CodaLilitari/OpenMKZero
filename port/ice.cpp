@@ -35,7 +35,7 @@ static void burst_of_ice(s32 x, s32 y, s32 z, s32 picture, s32 rate, bool fades,
     self->f388 = 240;
     spawn(EFFECT, burst_open);
     self->script = script;
-    proc *p = spawn_at(EFFECT, rings);
+    ptr<proc> p = spawn_at(EFFECT, rings);
     p->a0 = x;
     p->a1 = y - 0xd600;
     p->a2 = z;
@@ -57,6 +57,7 @@ static void ice_breaks_at(const obj *o) {
 PORT(80075b10) void end_shot(obj *o) { kill(o->owner); take_out(o, &scene); leave(); }
 PORT(80075918) void send_ahead(obj *o, s32 speed, u16 rate) { o->speed = ahead(o, speed); set_rate(rate); }
 PORT(80075b84) void show_blow(u16 blow) { self->buttons.at = blow_of(self->me, blow); }       // the computer looks at it
+LIMITS(80075958, 1: 0..27)
 PORT(80075958) u16 fly_until_it_hits(obj *o, u16 blow) {
     s32 left = 64;
     self->f380 = self->a6;
@@ -122,7 +123,7 @@ PORT(800743cc) void fly_as_ice(void) {
 static bool has_formed_ice(void) { self->a8 = self->me.at; return true; }
 TRY_WHEN(let_ice_fly, has_formed_ice())
 PORT(800758bc) void let_ice_fly(addr func) {
-    proc *p = spawn_at(ICE, func);
+    ptr<proc> p = spawn_at(ICE, func);
     p->foe_obj = self->foe_obj;
     p->foe = self->foe;
     obj *ice = at_address<obj>(self->a8);
@@ -189,14 +190,15 @@ PORT(80073650) void throw_ice_standing(void) {
     begin_own(1, THROWS_ICE, 0, o);
     busy = 1;
     if (aim != UPWARDS && aim != AT_FLOOR) aim = AHEAD;
-    const auto &way = ways[aim];
-    play_script(3, way.script);
+    const auto &first = ways[aim];
+    play_script(3, first.script);
     restart_hum();
     s32 ice = self->a8;
-    burst_of_ice(self->me->x + ahead(o, way.x), self->me->y + way.y, self->me->z, 6, 2, false, AT(rings_before_ice));
+    burst_of_ice(self->me->x + ahead(o, first.x), self->me->y + first.y, self->me->z, 6, 2, false, AT(rings_before_ice));
     self->a8 = ice;
     sleep(2);
     play(self->me);
+    const auto &way = ways[aim];                                // it is everybody's: another one may throw by now
     tilt_ice(way.tilt);
     step(self->part, way.side, way.down);
     if (aim == AHEAD) throw_at_once(); else play_the_ice();
@@ -269,7 +271,7 @@ PORT(80076740) u16 statue_touches(void) {
         }
         if (p->me->chr == FIRE_GOD) {                           // it only melts
             sound(0x145);
-            proc *flames = spawn(0x28, burn_where_he_was);
+            ptr<proc> flames = spawn(0x28, burn_where_he_was);
             flames->f380 = 8;
             flames->f388 = -0xa00;
             flames->f384 = self.at;
@@ -343,7 +345,7 @@ PORT(800760c4) void leave_statue(void) {
     set_may(self->me, NOTHING);
     self->action = 0x202;
     last_statue = now;
-    proc *p = spawn(0x204, stand_as_statue);
+    ptr<proc> p = spawn(0x204, stand_as_statue);
     p->foe_obj = self->foe_obj;
     p->foe = self->foe;
     set_script(0, 27);

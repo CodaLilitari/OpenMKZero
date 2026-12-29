@@ -299,7 +299,7 @@ static void throw_ball(int first, bool low, int wait, int frames, s32 blow, s32 
     set_script(1, low ? 9 : 10);
     for (int n = 0; n < first; n++) { play(o); sleep(wait); }
     play(o);
-    proc *p = spawn(SHOT, form_ball);
+    ptr<proc> p = spawn(SHOT, form_ball);
     p->f384 = low;
     p->f380 = self.at;
     sleep(2);

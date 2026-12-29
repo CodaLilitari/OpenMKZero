@@ -516,6 +516,7 @@ static void be_in_heat(void) {                                  // it takes his 
 NOT_NEEDED(fire, 801329b8, it does nothing)
 NOT_NEEDED(fire, 80133048, the end of cameras_of_fire)
 NOT_TRIED(fire, 801329c0, a place can end the stage)
+TRY_WITH(something_happens_in_fire, 0, guest_of(&places[any(place_count)]))
 PORT(fire, 801329c0) void something_happens_in_fire(spot *s) {
     switch (number_of(*s)) {
     case 0: S32(0x800d7a9c) = 1; break;

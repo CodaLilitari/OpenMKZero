@@ -377,7 +377,7 @@ static void throw_fire(s16 script, s32 before, s32 spark_x, s32 spark_up, s32 fi
     for (int n = 0; n < 3; n++) { play(self->me); sleep(3); }
     play(self->me);
     sound(0x1c3);
-    proc *p = spawn(SHOT, form_fire);
+    ptr<proc> p = spawn(SHOT, form_fire);
     p->f384 = before;
     p->f380 = self.at;
     sleep(2);

@@ -73,7 +73,7 @@ PORT(80040b64) void put_hero(void) {
     self->pid = 1;
     make_hero_object();
     self->pid = pid;
-    proc *p = spawn(1, begin_hero);
+    ptr<proc> p = spawn(1, begin_hero);
     hero = p;
     p->me = hero_obj;
     p->f3e8 = 36;

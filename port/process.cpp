@@ -78,9 +78,10 @@ PORT(800383ec) void init_processes(void) {
 }
 
 // A new process goes behind the one that starts it, and gets its turn in this same tick.
-PORT(8003846c) proc *spawn_at(s16 pid, addr func) {
-    proc *p = free_processes;
-    if (!p) return nullptr;
+// There are 60. When all are taken nobody comes, and what the starter tells him goes nowhere: hence no plain pointer.
+PORT(8003846c) ptr<proc> spawn_at(s16 pid, addr func) {
+    ptr<proc> p = free_processes;
+    if (!p) return p;
     proc *by = self;
     free_processes = p->next;
     p->next = by->next;

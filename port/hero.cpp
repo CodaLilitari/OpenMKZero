@@ -529,6 +529,7 @@ static state grip(obj *o) {
 }
 
 // ---- all of it -------------------------------------------------------------------------------------------------------------------------
+TRY_WHEN(hero_control, self.at == hero.at && !self->on_rope == !self->held)
 PORT(8003a674) void hero_control(void) {
     obj *o = self->me;
     bool turn_held = false;

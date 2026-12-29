@@ -222,7 +222,7 @@ PORT(80077e9c) void throw_burning(void) {
     one_sound(0x14b, 2);
     reach_out(3);
     sleep(3);
-    proc *flames = spawn(EFFECT, burn_him);
+    ptr<proc> flames = spawn(EFFECT, burn_him);
     flames->f380 = 8;
     flames->f384 = hero.at;
     play_both();

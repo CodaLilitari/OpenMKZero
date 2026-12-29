@@ -20,7 +20,7 @@ static bool as_giant(void) {                                    // for the trial
     if (!he_is_there()) return false;
     self = giant;
     self->me = giant_obj;
-    self->script.at = his_motions + table<u32>(his_motions)[any(22)];
+    self->script.at = his_motions + table<u32>(his_motions)[any(14)];             // the next one is for the 124 pieces he falls into
     if (any(2)) hero_obj->x = giant_obj->x + give_or_take(250) * 256;
     return true;
 }

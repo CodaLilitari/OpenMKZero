@@ -231,6 +231,7 @@ PORT(800a94b0) void slide_on(void) {
     if (goes_on(disc_loudness)) send_disc_loudness(disc_loudness.now);
     if (goes_on(master)) send_master(master.now);
 }
+TRY_WHEN(player_call, has_player())
 PORT(800a3ef8) s32 player_call(void) {                          // 120 times a second
     calls++;
     part_of_millisecond += a_call;

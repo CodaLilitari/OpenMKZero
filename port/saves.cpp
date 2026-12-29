@@ -306,7 +306,7 @@ PORT(80050548) void between_levels(void) {
     prepare_menu();
     show_objects = 1;
     spawn(0x101, go_light);
-    proc *dragons = spawn(0x100, turn_dragons);
+    ptr<proc> dragons = spawn(0x100, turn_dragons);
     for (s32 what = ASK; what != DONE_;)
         switch (what) {
         case ASK: what = ask_to_save(dragons) ? SAVE_IT : SHOW_WORD; break;

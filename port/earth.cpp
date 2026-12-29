@@ -337,7 +337,7 @@ PORT(earth, 80132f84) void work_gate(void) {                    // it opens when
             if (at == UP) { w.x -= OPENS_ASIDE * 18; w.y -= 287; }
             sleep(4);
         }
-        do sleep(2); while (hero_obj->x <= GATE_AT || !stands_or_walks());
+        while (hero_obj->x <= GATE_AT || !stands_or_walks()) sleep(2);
         stop_hero();
         sound_from_piece(0xca, GATE);
         while (at >= 2) { at = move_piece_back_like(GATE, FIRST_GATE); sleep(2); }
@@ -408,7 +408,7 @@ PORT(earth, 8013366c) void work_stone(void) {                   // a lever on th
     lever_from_start();
     insert(self->me, &scene);
     play(self->me);
-    proc *bobbing = spawn(ANYBODY, bob_up_and_down);
+    ptr<proc> bobbing = spawn(ANYBODY, bob_up_and_down);
     for (;;) {
         lever_from_start();
         play(self->me);
@@ -959,9 +959,10 @@ PORT(earth, 801388b8) void fall_on_spikes(void) {
     fall_through();
     hero_obj->look &= ~HAS_SHADOW;
     set_speed(hero_obj, 0);
-    bool mirrored = hero_obj->flags & MIRRORED;
+    auto one_way = [](s32 by) { return hero_obj->flags & MIRRORED ? -by : by; };            // and he may still turn
+    s32 x = SPIKED_SPOT + one_way(OFF_MIDDLE);
     appear_in_cellar(SPIKED_SPOT);
-    hero_obj->x = hero_obj->was_x = SPIKED_SPOT + (mirrored ? -OFF_MIDDLE : OFF_MIDDLE);
+    hero_obj->x = hero_obj->was_x = x;
     set_script(0, 30);
     self->script += 2;
     set_rate(2);
@@ -972,7 +973,7 @@ PORT(earth, 801388b8) void fall_on_spikes(void) {
     hero_obj->depth = fighters_depth + 1;
     self->script.at = 18;
     s32 left = left_edge(hero_obj), right = right_edge(hero_obj), half = absolute(left - right) >> 2;
-    s32 middle = ((left + right) >> 1) + (mirrored ? ASIDE : -ASIDE);
+    s32 middle = ((left + right) >> 1) - one_way(ASIDE);
     self->a0 = middle - half;
     self->a1 = middle + half;
     sound(0xb1);

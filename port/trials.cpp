@@ -10,6 +10,8 @@
 //     --option trials=N          per routine and image
 //     --option seed=N            the first trial's number, to repeat one
 //     --option part=I/N          every Nth routine
+//     --option hunt=N            in N images, go after what no trial has reached. FOLDER/compares.txt says what each routine
+//                                compares: those places get just such numbers, and what led to something new is built upon
 //     --option loud=1            say more about each difference
 //     --option probe=FILE        ask one of the disc's own routines instead: "w address word", "c address
 //                                arguments..." and "r address count", and it prints the answers
@@ -31,6 +33,9 @@ void host_catch(void (*fault)(int));                   // trials_host.cpp
 void host_alarm(unsigned seconds);
 bool host_was_alarm(int number);
 void host_die(int number);
+extern unsigned long host_fault_at;
+void *host_shared(unsigned long size);
+int host_apart(void (*what)(unsigned), unsigned n);
 unsigned host_files(const char *folder, const char *ending, char **names, unsigned room);
 
 bool trying;
@@ -86,16 +91,80 @@ static void read_choices(const char *path) {
 
 static struct limit { u32 module, address, argument; s32 low, high; } *limits;
 static u32 limit_count;
+static u16 variable[0x200000 / 4];                             // words that change in play, seen or written: a bit for each level where they do
+enum : u16 { POINTS = 0x4000, STAYS = 0x8000 };                 // and some that hold an address or nothing, or that a trial leaves alone
 static void read_limits(const char *path) {
     FILE *f = fopen(path, "r");
     limit l;
-    while (f && fscanf(f, " L %x %x %u %x %x", &l.module, &l.address, &l.argument, (u32 *)&l.low, (u32 *)&l.high) == 5) add(limits, limit_count, l);
+    char kind;
+    u32 at;
+    while (f && fscanf(f, " %c", &kind) == 1) {
+        if (kind == 'L') {
+            if (fscanf(f, "%x %x %u %x %x", &l.module, &l.address, &l.argument, (u32 *)&l.low, (u32 *)&l.high) != 5) break;
+            add(limits, limit_count, l);
+        } else if (fscanf(f, "%x", &at) == 1) variable[(at & 0x1fffff) >> 2] |= kind == 'P' ? POINTS : STAYS;
+        else break;
+    }
     if (f) fclose(f);
 }
 
-static bool left_out(const routine &r) {                        // NOT_TRIED in the source
+// What a routine compares: a place, and a number or what stands in another place and more (tools/port.py: compares)
+struct way { u8 kind, size, steps; u32 from; s32 step[4]; };    // 0 from an address, 1 from an argument
+struct compare { bool later, relative; u32 keep, value; way a, b; };       // later: in a routine it calls
+struct compares { u32 module, address; compare *list; u32 count, own; };
+static compares *compared_with;
+static u32 compared_count;
+
+static bool read_way(FILE *f, way &w) {
+    char first[12];
+    u32 size, steps;
+    if (fscanf(f, " %11s", first) != 1 || first[0] == '-') return false;
+    if (fscanf(f, "%x %u %u", &w.from, &size, &steps) != 3 || steps > 4) return false;
+    w.kind = first[0] - '0';
+    w.size = size;
+    w.steps = steps;
+    for (u32 i = 0; i < steps; i++) if (fscanf(f, "%d", &w.step[i]) != 1) return false;
+    return true;
+}
+static int level_here;
+static void read_compares(const char *path) {
+    FILE *f = fopen(path, "r");
+    char kind;
+    u32 at, module;
+    while (f && fscanf(f, " %c", &kind) == 1) {
+        if (kind == 'S') { if (fscanf(f, "%x %x", &module, &at) == 2) variable[(at & 0x1fffff) >> 2] |= 1u << module; continue; }
+        if (kind == 'R') {
+            compares c = {};
+            if (fscanf(f, "%x %x", &c.module, &c.address) != 2) break;
+            add(compared_with, compared_count, c);
+            continue;
+        }
+        compare c = {};
+        u32 later;
+        if (fscanf(f, "%u %x %x", &later, &c.keep, &c.value) != 3 || !read_way(f, c.a)) break;
+        c.later = later;
+        c.relative = read_way(f, c.b);
+        compares &of = compared_with[compared_count - 1];
+        add(of.list, of.count, c);
+        of.own += !later;
+    }
+    if (f) fclose(f);
+}
+
+static bool hunting, anyone_will_do, as_it_is;                 // who acts is the process that runs the routine in the image
+static s32 left_out(const routine &r) {                         // NOT_TRIED in the source. 2: a process that a hunt can start as whoever runs it
     for (u32 i = 0; i < limit_count; i++)
-        if (limits[i].argument == 99 && limits[i].module == r.module && limits[i].address == r.address) return true;
+        if (limits[i].argument == 99 && limits[i].module == r.module && limits[i].address == r.address) return hunting ? limits[i].low : 1;
+    return 0;
+}
+static bool is_running(const proc *p, const routine &r) {           // as the original left it when it went to sleep: its stack has the way back
+    enum { TOP = 0x32c };
+    u32 size = 4;
+    for (u32 i = 0; i < limit_count; i++)
+        if (limits[i].argument == 99 && limits[i].module == r.module && limits[i].address == r.address) size = limits[i].high;
+    if (p->func == r.address || p->pc - r.address < size) return true;
+    u32 top = guest_of(p) + TOP;
+    for (u32 at = p->sp & ~3u; at < top && at > guest_of(p); at += 4) if (U32(at) - r.address < size) return true;
     return false;
 }
 
@@ -122,6 +191,12 @@ static u32 some_process(void) {
 
 // The one whose turn it is: anybody, or as the routine's file wants it (TRY_AS). 0 if there is none here.
 static u32 who_acts(const routine &r) {
+    if (hunting) {
+        u32 runs_it[60], count = 0;
+        for (proc *p = first_process; p && count < 60; p = p->next) if (is_running(p, r)) runs_it[count++] = guest_of(p);
+        if ((as_it_is = count && (roll(8) || left_out(r)))) return runs_it[roll(count)];
+        if (left_out(r) == 2 && !anyone_will_do) return 0;
+    }
     const trial_cast *cast = casts;
     for (size_t n = strlen(r.file); cast; cast = cast->next) {
         size_t length = strlen(cast->file);
@@ -177,9 +252,9 @@ static u32 spare[0x400 / 4];
 static struct trial {
     const routine *r;
     psx_func original;
-    u64 seed;
+    u64 seed, lying;            // what makes up the memory that arguments point to
     u32 process, arguments[ARGUMENTS], argument_count, sleeps_allowed;
-    struct { u32 at, value; u8 size; } changes[CHANGES];
+    struct { u32 at, value; u8 size, after; } changes[CHANGES];      // after so many sleeps
     u32 change_count;
 } now;
 
@@ -203,6 +278,10 @@ static void note(u64 what) {
 }
 
 static void put(u32 at, u32 value, u8 size) { memcpy(host_of(at), &value, size); }
+
+static void change_after(u32 sleeps) {
+    for (u32 i = 0; i < now.change_count; i++) if (now.changes[i].after == sleeps) put(now.changes[i].at, now.changes[i].value, now.changes[i].size);
+}
 
 static void move(obj *o) {
     o->x += (o->flags & MIRRORED ? -o->speed : o->speed) >> 6;
@@ -267,11 +346,12 @@ static void waits(uint32_t entry) { if (trying) trial_over(WAITED, entry); }
 // ---- running both ------------------------------------------------------------------------------------
 static void begin(void) {
     memcpy(psx_ram + (SPARE & 0x1fffff), spare, sizeof spare);
-    for (u32 i = 0; i < now.change_count; i++) put(now.changes[i].at, now.changes[i].value, now.changes[i].size);
+    change_after(0);
     memset(scratchpad, 0, 0x400);                               // some routines read there before they write
     static psx_cpu fresh;
     fresh.r[28] = 0x800d75ac;
     fresh.r[29] = STACK - 0x40;
+    fresh.r[30] = STACK;                                        // some routines read it before they write. In play it is never 0 there
     fresh.r[31] = 0x80000080;
     fresh.cop0[COP0_SR] = 0x40000401;
     *cpu = fresh;
@@ -297,10 +377,10 @@ static bool one(bool native) {
     running->sleeps = running->note_count = running->call_count = 0;
     running->text[0] = 0;
     begin();
-    if (!can_happen()) { running->how = STOPPED; return false; }
     if (!setjmp(out)) {
         host_alarm(4);
         trying = true;
+        if (!can_happen()) trial_over(STOPPED, 0);
         port_side(native);
         if (native) now.r->call(cpu);
         else now.original(cpu);
@@ -331,7 +411,7 @@ static bool agrees(bool loud) {
             for (u32 i = 0; i < now.argument_count; i++) printf(" %08x", now.arguments[i]);
             printf("\n");
             for (u32 i = 0; loud && i < now.change_count; i++)
-                printf("    changed first: %08x to %x (%u bytes)\n", now.changes[i].at, now.changes[i].value, now.changes[i].size);
+                printf("    changed after %u sleeps: %08x to %x (%u bytes)\n", now.changes[i].after, now.changes[i].at, now.changes[i].value, now.changes[i].size);
         }
         good = false;
         if (shown++ < (loud ? 40u : 6u)) { printf("    "); printf(format, values...); printf("\n"); }
@@ -369,10 +449,10 @@ static bool agrees(bool loud) {
         if (!memcmp(want, got, PAGE)) continue;
         for (unsigned o = 0; o < PAGE; o += 4) {
             u32 at = 0x80000000u + p * PAGE + o, x, y, w;
-            if ((at >= STACK - 0x2000 && at < STACK) || port_leftover(at)) continue;
+            if ((at >= STACK - (hunting ? 0x10000 : 0x2000) && at < STACK) || port_leftover(at)) continue;
             memcpy(&x, want + o, 4); memcpy(&y, got + o, 4); memcpy(&w, base + p * PAGE + o, 4);
             // One place has several addresses. The original makes others than ours out of a file that is not there.
-            if (x == y || ((x & 0x7fffffff) < 0x800000u && y - 0x80000000u < 0x800000u && !((x ^ y) & 0x1fffff))) continue;
+            if (x == y || ((x & 0x1fffffff) < 0x800000u && y - 0x80000000u < 0x800000u && !((x ^ y) & 0x1fffff))) continue;
             char where[60] = "";
             if (at - 0x800f9428u < 60 * 0x420) {
                 u32 n = (at - 0x800f9428u) / 0x420;
@@ -386,6 +466,48 @@ static bool agrees(bool loud) {
     return good;
 }
 
+static void keep_within_limits(const routine &r) {
+    for (u32 i = 0; i < limit_count; i++) {
+        const limit &l = limits[i];
+        if (l.module != r.module || l.address != r.address || l.argument >= now.argument_count) continue;
+        u32 &a = now.arguments[l.argument];
+        if ((s32)a < l.low || (s32)a > l.high) a = l.low + (s32)roll(l.high - l.low + 1);
+    }
+}
+static void lay_out(u64 seed) {                                 // what a pointer to data leads to: numbers of every size, in halves or words
+    u64 kept = dice;
+    dice = seed;
+    for (u32 i = 0, style = 0, range = 1; i < sizeof spare / 4; i++) {
+        if (i % 64 == 0) { style = roll(5); range = 1u << (1 + roll(24)); }
+        auto half = [&](u32 r) { return (roll(2 * r) - r) & 0xffff; };
+        spare[i] = style == 0 ? half(0x8000) << 16 | half(0x8000) : style <= 2 ? half(0x1000) << 16 | half(0x1000)
+                 : style == 3 ? roll(2 * range) - range : roll(4) ? 0 : roll(16);
+    }
+    dice = kept;
+}
+static u8 change_when;                                          // later ones: does it look again after a pause?
+static void change(u32 at, u32 value, u8 size) {
+    u32 old = 0;
+    if (now.change_count == CHANGES || !in_ram(at, size) || at % size) return;
+    memcpy(&old, host_of(at), size);
+    bool nobody_comes = hunting && at == 0x800d823c && !value;                              // no process is free any more
+    if (size == 4 && in_ram(old) && !nobody_comes) return;      // a pointer stays what it is
+    u16 what = variable[(at & 0x1fffff) >> 2];
+    if (hunting) {
+        if (as_it_is && at - now.process - offsetof(proc, a0) < 11 * 4) return;              // what it was started with
+        enum { PROCESSES = 0x800f9428, MOST = 60, OBJECTS = 0x800e7e98, MOST_OBJECTS = 240 };
+        if (at - OBJECTS < MOST_OBJECTS * sizeof(obj) && (at - OBJECTS) % sizeof(obj) == offsetof(obj, chr)) return;      // nobody becomes another one
+        u32 field = at - PROCESSES < MOST * sizeof(proc) ? (at - PROCESSES) % sizeof(proc) : 0;
+        if (field == offsetof(proc, me) || field == offsetof(proc, script) || field == offsetof(proc, pid)) return;       // its own affair
+        if (field == offsetof(proc, on_rope) && !value != !at_address<proc>(at - field)->held) return;                    // it holds what is there
+        if (what & STAYS || !(at >= 0x80130ff8u ? what >> level_here & 1 : what & 0x1ff)) return;
+        if (what & POINTS && size == 4 && (!in_ram(value) || value & 3) && !nobody_comes) return;
+    }
+    for (u32 i = 0; i < now.change_count; i++)
+        if (now.changes[i].at == at && now.changes[i].after == change_when) { now.changes[i].value = value; now.changes[i].size = size; return; }
+    now.changes[now.change_count++] = {at, value, size, change_when};
+}
+
 static void choose(const routine &r, const choices &c, u64 seed) {
     dice = seed * 0x2545F4914F6CDD1Dull + r.address;
     now.r = &r;
@@ -393,30 +515,12 @@ static void choose(const routine &r, const choices &c, u64 seed) {
     now.process = who_acts(r);
     now.argument_count = r.argument_count < ARGUMENTS ? r.argument_count : ARGUMENTS;
     for (u32 i = 0; i < now.argument_count; i++) now.arguments[i] = some_argument(c, r.arguments[i], i);
-    for (u32 i = 0; i < limit_count; i++) {
-        const limit &l = limits[i];
-        if (l.module != r.module || l.address != r.address) continue;
-        u32 &a = now.arguments[l.argument];
-        if ((s32)a < l.low || (s32)a > l.high) a = l.low + (s32)roll(l.high - l.low + 1);
-    }
+    keep_within_limits(r);
     for (const trial_gift *gift = gifts; gift; gift = gift->next)
         if (!strcmp(gift->name, r.name)) now.arguments[gift->which] = gift->value();
     now.sleeps_allowed = roll(4) == 0 ? 0 : 1 + roll(40);
-    // What a pointer to data leads to: numbers of every size, in halves or words.
-    for (u32 i = 0, style = 0, range = 1; i < sizeof spare / 4; i++) {
-        if (i % 64 == 0) { style = roll(5); range = 1u << (1 + roll(24)); }
-        auto half = [&](u32 r) { return (roll(2 * r) - r) & 0xffff; };
-        spare[i] = style == 0 ? half(0x8000) << 16 | half(0x8000) : style <= 2 ? half(0x1000) << 16 | half(0x1000)
-                 : style == 3 ? roll(2 * range) - range : roll(4) ? 0 : roll(16);
-    }
+    lay_out(now.lying = seed * 0x9E3779B97F4A7C15ull ^ r.address);
     now.change_count = 0;
-    auto change = [&](u32 at, u32 value, u8 size) {
-        u32 old = 0;
-        if (now.change_count == CHANGES || !in_ram(at, size)) return;
-        memcpy(&old, host_of(at), size);
-        if (size == 4 && in_ram(old)) return;                   // a pointer stays what it is
-        now.changes[now.change_count++] = {at, value, size};
-    };
     for (u32 n = c.global_count ? roll(5) : 0; n; n--) {
         const look &g = c.globals[roll(c.global_count)];
         change(g.at, g.at == 0x800d76a8 ? roll(12) : some_number(c), g.size);      // there are 12 kinds of level
@@ -450,6 +554,72 @@ static void choose(const routine &r, const choices &c, u64 seed) {
     }
 }
 
+// ---- the hunt: the numbers that decide something, where they decide it ---------------------------------
+static u32 word_now(u32 at) {                                   // as the trial will find it
+    if (at == guest_of(&self)) return now.process;
+    for (u32 i = 0; i < now.change_count; i++) if (now.changes[i].at == at && now.changes[i].size == 4 && !now.changes[i].after) return now.changes[i].value;
+    return in_ram(at) && !(at & 3) ? U32(at) : 0;
+}
+static u32 end_of(const way &w) {                               // 0: it leads nowhere here
+    u32 at = w.kind ? (w.from < now.argument_count ? now.arguments[w.from] : 0) : w.from;
+    for (u32 i = 0; i < w.steps; i++) {
+        if (i || !w.kind) at = word_now(at);
+        if (!in_ram(at)) return 0;
+        at += w.step[i];
+    }
+    return at;
+}
+static bool stands_at(const way &w, s32 *value) {
+    if (w.kind && !w.steps) { *value = w.from < now.argument_count ? (s32)now.arguments[w.from] : 0; return true; }
+    u32 at = end_of(w), v = 0;
+    if (!in_ram(at, w.size) || at % w.size) return false;
+    memcpy(&v, host_of(at), w.size);
+    for (u32 i = 0; i < now.change_count; i++) if (now.changes[i].at == at && now.changes[i].after <= change_when) v = now.changes[i].value;
+    *value = w.size == 2 ? (s16)v : (s32)v;
+    return true;
+}
+static void bring_about(const compare &c) {
+    s32 value = (s32)c.value, other, old = 0;
+    if (c.relative) {
+        if (!stands_at(c.b, &other)) return;
+        value += other;
+    }
+    if (c.keep && stands_at(c.a, &old)) value |= old & (s32)c.keep;
+    if (c.a.kind && !c.a.steps) {
+        for (const trial_gift *gift = gifts; gift; gift = gift->next) if (gift->which == c.a.from && !strcmp(gift->name, now.r->name)) return;
+        if (c.a.from < now.argument_count && now.r->arguments[c.a.from] == ARG_NUMBER) now.arguments[c.a.from] = (u32)value;
+        return;
+    }
+    change(end_of(c.a), (u32)value, c.a.size);
+}
+static void bring_together(void) {                              // two who are there: how far apart they are decides most
+    enum { GIANT = 0x800d8088 };
+    u32 all[] = {guest_of(hero_obj), some_object(), U32(GIANT)};
+    u32 one = all[roll(3)], other = all[roll(3)];
+    if (one == other || !in_ram(one) || !in_ram(other)) return;
+    s32 x, span = 16 << roll(6);
+    way place = {0, 4, 0, other + 0x2c, {}};
+    if (stands_at(place, &x)) change(one + 0x2c, x + ((s32)roll(2 * span) - span) * 256, 4);
+    place.from = other + 0x30;
+    if (roll(2) && stands_at(place, &x)) change(one + 0x30, x + (roll(2) ? 0 : ((s32)roll(2 * span) - span) * 256), 4);
+}
+static void bring_about_some(const compares *of, u32 how_many) {
+    auto some_time = [] { change_when = roll(3) || !now.sleeps_allowed ? 0 : 1 + roll(now.sleeps_allowed); };
+    some_time();
+    if (!roll(5)) bring_together();
+    if (!roll(30)) change(0x800d823c, 0, 4);                    // all processes are taken
+    while (of && of->count && how_many--) {
+        some_time();
+        const compare &c = of->list[roll(of->count)];
+        bring_about(c.later && of->own && roll(3) ? of->list[roll(of->count)] : c);
+    }
+    change_when = 0;
+}
+static const compares *compares_of(const routine &r) {
+    for (u32 i = 0; i < compared_count; i++)
+        if (compared_with[i].module == r.module && compared_with[i].address == r.address) return &compared_with[i];
+    return nullptr;
+}
 // ---- all of them -------------------------------------------------------------------------------------
 static struct tally { u32 trials, compared, differences, ends[8], nulls; } *tallies;
 static u8 *verified;
@@ -490,6 +660,7 @@ void trial_sleep(s16 frames) {
     trials::dice = trials::now.seed * 977 + trials::running->sleeps;
     if (trials::in_ram(self->me.at)) trials::move(self->me);
     if (hero_obj && self->me != hero_obj) trials::move(hero_obj);
+    trials::change_after(trials::running->sleeps);
     if (trials::roll(4) == 0 && hero && trials::in_ram(hero->buttons.at)) *hero->buttons ^= 1u << trials::roll(16);
     trials::dice = kept;
 }
@@ -509,73 +680,208 @@ extern "C" PSX_NORETURN void mkz_stop(psx_stop_kind kind, uint32_t pc, const cha
 }
 
 namespace trials {
+static u8 touched[sizeof mkz_blocks];                           // what the original went through
+static u32 wrong;
+static const char *loud;
+static bool load_image(const char *folder, const char *name) {
+    char path[1000];
+    snprintf(path, sizeof path, "%s/%s", folder, name);
+    FILE *f = fopen(path, "rb");
+    if (!f || fread(psx_ram, 1, sizeof base, f) != sizeof base) { printf("cannot read %s\n", path); exit(2); }
+    fclose(f);
+    memcpy(base, psx_ram, sizeof base);
+    return true;
+}
+// The trial that was chosen: the original, then the native one. False if it says nothing about them.
+static bool carry_out(tally &t, const char *image) {
+    const routine &r = *now.r;
+    memset(mkz_blocks, 0, sizeof mkz_blocks);
+    t.trials++;
+    mkz_low = mkz_nowhere = 0;
+    bool good = one(false) && !mkz_nowhere;
+    bool null_read = mkz_low != 0;
+    t.ends[runs[0].how]++;
+    for (unsigned p = 0; p < PAGES; p++)
+        if ((changed[p] = memcmp(psx_ram + p * PAGE, base + p * PAGE, PAGE) != 0)) {
+            memcpy(after + p * PAGE, psx_ram + p * PAGE, PAGE);
+            memcpy(psx_ram + p * PAGE, base + p * PAGE, PAGE);
+        }
+    if (!good || (changed[0] && !hunting)) {                    // it wrote where only the kernel may
+        if (loud) printf("%s: the original %s (%08x) %s\n", r.name, endings[runs[0].how], runs[0].detail, runs[0].text);
+        return false;
+    }
+    memcpy(touched, mkz_blocks, sizeof touched);
+    one(true);
+    // The original read on through a null pointer. That is no crash on the console, and mostly it says no more here
+    // than that the situation cannot happen. A hunt tells where it was all the same.
+    if (null_read && runs[1].how >= STOPPED) {
+        static unsigned long places[8];
+        u32 told = 0;
+        while (told < 8 && places[told] && places[told] != host_fault_at) told++;
+        if (hunting && runs[1].how == CRASHED && told < 8 && !places[told]) {
+            places[told] = host_fault_at;
+            printf("%s (%08x) reads on from nothing, and the native one crashes at %lx. The original %s\n", r.name, r.address, host_fault_at, endings[runs[0].how]);
+            for (u32 i = 0; i < now.change_count; i++)
+                printf("    after %u sleeps: %08x is %x (%u bytes)\n", now.changes[i].after, now.changes[i].at, now.changes[i].value, now.changes[i].size);
+        }
+        t.nulls++;
+        put_base_back();
+        return false;
+    }
+    if (anyone_will_do && runs[1].how >= STOPPED) { put_base_back(); return false; }         // it was started with numbers that say nothing
+    t.compared++;
+    if (agrees(loud != nullptr)) for (unsigned i = 0; i < sizeof touched; i++) verified[i] |= touched[i];
+    else { t.differences++; wrong++; printf("    image %s\n", image); }
+    put_base_back();
+    return true;
+}
+static bool can_be_tried(unsigned n) {
+    const routine &r = routines[n];
+    return port_uses(n) && !belongs_to_kernel(r.address) && left_out(r) != 1;
+}
+static bool find_original(const routine &r) {                   // a level's are there when an image of it is
+    now.original = port_original(r);
+    if (!now.original) printf("%s (%08x): no original\n", r.name, r.address);
+    return now.original != nullptr;
+}
+
+// In every image each routine gets as many trials
+static void try_evenly(const char *folder, char **images, u32 image_count, u32 per_image, u64 first, bool only_one, u32 mine, u32 parts) {
+    for (u32 image = 0; image < image_count; image++) {
+        load_image(folder, images[image]);
+        int level = level_in();
+        for (unsigned n = 0; n < routine_count; n++) {
+            const routine &r = routines[n];
+            if (n % parts != mine || (r.module != MAIN && r.module != level) || !can_be_tried(n) || !find_original(r)) continue;
+            const choices &c = *choices_of(r);
+            for (u32 k = 0; k < per_image && tallies[n].differences < 3; k++) {
+                choose(r, c, only_one ? first : (first + k) * image_count + image);
+                if (!now.process) break;
+                carry_out(tallies[n], images[image]);
+            }
+        }
+    }
+}
+
+// Each routine in some images. A trial in which the original goes where it has not been is kept, and changed further.
+// What cannot happen in play can do harm here, so every routine has a process of its own.
+static struct { const char *folder; char **images; u32 image_count, some, per_image; u64 first; int levels[1000]; } plan;
+static void hunt(unsigned n) {
+    enum { KEPT = 48 };
+    static trial kept[KEPT];
+    static u8 seen[sizeof mkz_blocks];
+    const routine &r = routines[n];
+    const choices &c = *choices_of(r);
+    const compares *of = compares_of(r);
+    tally &t = tallies[n];
+    u64 chance = plan.first * 0x9E3779B97F4A7C15ull + r.address * 31ull + r.module;
+    auto pick = [&](u32 sides) { dice = chance; u32 v = roll(sides); chance = dice; return v; };
+    u32 fits = 0;
+    for (u32 i = 0; i < plan.image_count; i++) fits += r.module == MAIN || r.module == plan.levels[i];
+    bool used[1000] = {};
+    enum { LOOKED_AT = 150 };                                   // images, for each routine
+    for (u32 good = 0, all = fits, looked = 0; good < plan.some && t.differences < 3 && (looked < LOOKED_AT || !good); fits--, looked++) {
+        if (!fits) {                                            // no image has a process that runs it
+            if (anyone_will_do || good || !all) break;
+            anyone_will_do = true;
+            fits = all;
+            memset(used, 0, sizeof used);
+        }
+        u32 which = pick(fits), image = 0;
+        for (;; image++) if (!used[image] && (r.module == MAIN || r.module == plan.levels[image]) && !which--) break;
+        used[image] = true;
+        load_image(plan.folder, plan.images[image]);
+        level_here = plan.levels[image] < 0 ? 0 : plan.levels[image];
+        if (!find_original(r)) break;
+        psx_func original = now.original;
+        u32 count = 0, before = t.compared, k = 0;
+        bool news_here = !good;
+        for (; k < plan.per_image && t.differences < 3; k++) {
+            if (k == 24 && (t.compared == before || !news_here)) break;                     // it is not for this moment of the game, or like others
+            u64 seed = (u64)pick(0x7fffffff) << 20 | k;
+            if (!count || !pick(3)) {
+                choose(r, c, seed);
+                if (!now.process) { if (k > 20) break; continue; }
+                dice = seed;
+                now.change_count = 0;                           // nothing at random
+                bring_about_some(of, 1 + roll(4));
+            } else {
+                now = kept[pick(count)];
+                as_it_is = is_running(at_address<proc>(now.process), r);
+                dice = seed;
+                u32 what = roll(8);
+                if (what == 0 && now.change_count) { u32 gone = roll(now.change_count--); now.changes[gone] = now.changes[now.change_count]; }
+                else if (what == 1) now.sleeps_allowed = roll(roll(3) ? 60 : 400);
+                else if (what == 2) now.seed = seed;
+                else if (what == 3) now.lying = seed;
+                bring_about_some(of, 1 + roll(3));
+            }
+            lay_out(now.lying);
+            keep_within_limits(r);
+            now.r = &r;
+            now.original = original;
+            trial tried = now;
+            if (!carry_out(t, plan.images[image])) continue;
+            bool news = false;
+            for (unsigned i = 0; i < sizeof touched; i++) if (touched[i] && !seen[i]) { seen[i] = 1; news = true; }
+            news_here |= news;
+            if (news) { kept[count < KEPT ? count : pick(KEPT)] = tried; if (count < KEPT) count++; }
+        }
+        good += t.compared != before && k > 24;
+    }
+}
+static void find_variables(void) {
+    static u8 first_of[MODULES][sizeof base];
+    bool has[MODULES] = {};
+    for (u32 i = 0; i < plan.image_count; i++) {
+        load_image(plan.folder, plan.images[i]);
+        int here = plan.levels[i] = level_in();
+        if (here < 0) here = 0;
+        const u32 *word = (u32 *)base, *first = (u32 *)first_of[here];
+        for (u32 w = 0; has[here] && w < sizeof base / 4; w++) variable[w] |= (word[w] != first[w]) << here;
+        for (u32 w = 0; w < sizeof base / 4; w++) if (in_ram(word[w]) && !(word[w] & 3)) variable[w] |= POINTS;
+        if (!has[here]) { has[here] = true; memcpy(first_of[here], base, sizeof base); }
+    }
+}
+
 static void run_all(const char *folder) {
     const char *option = psx_game_option("trials"), *seed = psx_game_option("seed"), *part = psx_game_option("part"),
-               *loud = psx_game_option("loud"), *result = psx_game_option("try-report");
+               *result = psx_game_option("try-report"), *some = psx_game_option("hunt");
     u32 per_image = option ? (u32)atoi(option) : 20, mine = 0, parts = 1;
     u64 first = seed ? strtoull(seed, nullptr, 0) : 0;
+    loud = psx_game_option("loud");
     if (part) sscanf(part, "%u/%u", &mine, &parts);
     setvbuf(stdout, nullptr, _IOLBF, 0);
     host_catch(fault);
     mkz_on_wait = waits;
     mkz_on_service = service;
-    tallies = (tally *)calloc(routine_count, sizeof *tallies);
-    verified = (u8 *)calloc(1, sizeof mkz_blocks);
+    if ((hunting = some)) {
+        tallies = (tally *)host_shared(routine_count * sizeof *tallies);
+        verified = (u8 *)host_shared(sizeof mkz_blocks);
+    }
+    if (!tallies || !verified) {
+        tallies = (tally *)calloc(routine_count, sizeof *tallies);
+        verified = (u8 *)calloc(1, sizeof mkz_blocks);
+    }
 
     char path[1000];
     snprintf(path, sizeof path, "%s/arguments.txt", folder);
     read_choices(path);
     snprintf(path, sizeof path, "%s/limits.txt", folder);
     read_limits(path);
-    char *images[400];
-    u32 image_count = host_files(folder, ".ram", images, 400);
-    u32 wrong = 0;
-    for (u32 image = 0; image < image_count; image++) {
-        snprintf(path, sizeof path, "%s/%s", folder, images[image]);
-        FILE *f = fopen(path, "rb");
-        if (!f || fread(psx_ram, 1, sizeof base, f) != sizeof base) { printf("cannot read %s\n", path); exit(2); }
-        fclose(f);
-        int level = level_in();
-        memcpy(base, psx_ram, sizeof base);
+    char *images[1000];
+    u32 image_count = host_files(folder, ".ram", images, 1000);
+    if (hunting) {
+        snprintf(path, sizeof path, "%s/compares.txt", folder);
+        read_compares(path);
+        plan = {folder, images, image_count, (u32)atoi(some), per_image, first, {}};
+        find_variables();
         for (unsigned n = 0; n < routine_count; n++) {
-            const routine &r = routines[n];
-            if (!port_uses(n) || n % parts != mine || belongs_to_kernel(r.address) || left_out(r)) continue;
-            if (r.module != MAIN && r.module != level) continue;
-            const choices &c = *choices_of(r);
-            now.original = port_original(r);
-            if (!now.original) { printf("%s (%08x): no original\n", r.name, r.address); continue; }
-            tally &t = tallies[n];
-            for (u32 k = 0; k < per_image && t.differences < 3; k++) {
-                choose(r, c, seed && per_image == 1 ? first : (first + k) * image_count + image);
-                if (!now.process) break;
-                memset(mkz_blocks, 0, sizeof mkz_blocks);
-                t.trials++;
-                mkz_low = mkz_nowhere = 0;
-                bool good = one(false) && !mkz_nowhere;
-                bool null_read = mkz_low != 0;
-                t.ends[runs[0].how]++;
-                for (unsigned p = 0; p < PAGES; p++)
-                    if ((changed[p] = memcmp(psx_ram + p * PAGE, base + p * PAGE, PAGE) != 0)) {
-                        memcpy(after + p * PAGE, psx_ram + p * PAGE, PAGE);
-                        memcpy(psx_ram + p * PAGE, base + p * PAGE, PAGE);
-                    }
-                if (!good || changed[0]) {                      // it wrote where only the kernel may
-                    if (loud) printf("%s: the original %s (%08x) %s\n", r.name, endings[runs[0].how], runs[0].detail, runs[0].text);
-                    continue;
-                }
-                static u8 touched[sizeof mkz_blocks];
-                memcpy(touched, mkz_blocks, sizeof touched);
-                one(true);
-                // The original read on through a null pointer. That is no crash on the console, but here
-                // it says no more than that the situation cannot happen.
-                if (null_read && runs[1].how >= STOPPED) { t.nulls++; put_base_back(); continue; }
-                t.compared++;
-                if (agrees(loud != nullptr)) for (unsigned i = 0; i < sizeof touched; i++) verified[i] |= touched[i];
-                else { t.differences++; wrong++; printf("    image %s\n", images[image]); }
-                put_base_back();
-            }
+            if (n % parts != mine || !can_be_tried(n)) continue;
+            if (int signal = host_apart(hunt, n)) printf("%s (%08x) ended the trials with signal %d\n", routines[n].name, routines[n].address, signal);
+            wrong += tallies[n].differences;
         }
-    }
+    } else try_evenly(folder, images, image_count, per_image, first, seed && per_image == 1, mine, parts);
     if (result) {
         FILE *f = fopen(result, "w");
         for (unsigned n = 0; f && n < routine_count; n++)

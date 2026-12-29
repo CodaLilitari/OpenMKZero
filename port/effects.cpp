@@ -500,7 +500,8 @@ static void show_water(void) {                                  // picture a4 at
     take_out(self->me, &scene);
     leave();
 }
-TRY_WHEN(splash_at_hero, has_file(WATER_FILE))
+static bool with_water(void) { self->a6 = any(40); return has_file(WATER_FILE); }             // a6 a slot
+TRY_WHEN(splash_at_hero, with_water())
 PORT(80080618) void splash_at_hero(void) {
     s16 palette = share_palette(U32(WATER_FILE) + WATER_COLOURS, 256, 0);
     place_here(self->me);
@@ -510,7 +511,7 @@ PORT(80080618) void splash_at_hero(void) {
     o->z = hero->me->z - 0x100;
     show_water();
 }
-TRY_WHEN(splash_there, has_file(WATER_FILE))
+TRY_WHEN(splash_there, with_water())
 PORT(80080800) void splash_there(void) {
     s16 palette = share_palette(U32(WATER_FILE) + WATER_COLOURS, 256, 0);
     obj *o = some_water(self->a4, 0, palette);
@@ -956,7 +957,7 @@ PORT(8007cf1c) void ice_on_floor(void) {                          // before self
                 make_do(AT(slip), p);
             } else {
                 sound(0x145);
-                proc *flames = spawn(0x28, burn_where_he_was);
+                ptr<proc> flames = spawn(0x28, burn_where_he_was);
                 flames->f380 = 8;
                 flames->f388 = -0x3c00;
                 flames->f384 = self.at;

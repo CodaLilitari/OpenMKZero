@@ -44,7 +44,7 @@ void become_another(obj *o, u32 file, s32 chr, s32 what, u32 from, s32 how, s32 
     o->shown = self->script;
     self->a8 = self->me->x;
     self->a9 = self->me->y;
-    proc *p = spawn(ANYBODY, fly_off_him);
+    ptr<proc> p = spawn(ANYBODY, fly_off_him);
     p->f388 = what;
     p->f384 = U32(from);
     p->each_frame = how;
@@ -373,7 +373,7 @@ PORT(8005e0e0) void block_e0e0(void) {
 PORT(80062b80) void block_fire(void) {
     take_hit(BLOCKED, 0, 0, 0);
     sound_of_block();
-    proc *p = spawn(0x100, burn_him);
+    ptr<proc> p = spawn(0x100, burn_him);
     p->f380 = 5;
     p->f384 = guest_of((proc *)hero);
     set_speed_from(self, self->me, 0x64ccc);
@@ -906,7 +906,7 @@ PORT(80062a30) void be_shot_forward(void) { be_hit_by_shot(-0x39999); }
 // ---- by the specials of the others ---------------------------------------------------------------------------------------------------------------------
 enum { PRISONER_ = 15, GUARD = 14 };
 static void fire_on_him(s32 what) {
-    proc *p = spawn(0x100, burn_him);
+    ptr<proc> p = spawn(0x100, burn_him);
     p->f380 = what;
     p->f384 = guest_of((proc *)hero);
 }

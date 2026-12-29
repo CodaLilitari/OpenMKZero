@@ -197,7 +197,7 @@ PORT(800454bc) void clear_move(void) {
         kill_all(0x4e, 0xffff);
         give_points(self, self->hits * 2 & 0xfffe);
         if (S32(0x800d7dc4) < table<s16>(0x800ad200)[level]) {
-            proc *p = spawn(0x4e, show_two_counts);
+            ptr<proc> p = spawn(0x4e, show_two_counts);
             p->a9 = self->hits;
             p->a8 = self->f3c6;
         }
@@ -606,7 +606,7 @@ PORT(80046950) u16 strike_in_air(u16 blow, s32 frames, s32 rate, s32 gravity, s3
     self->f384 = self->a4;
     set_rate(rate & 1 ? rate - 1 : rate);
     set_script(0, script);
-    while (o->y < self->ground) {
+    if (o->y < self->ground) do {
         sleep(1);
         animate();
         if (!*self->script) {
@@ -619,8 +619,7 @@ PORT(80046950) u16 strike_in_air(u16 blow, s32 frames, s32 rate, s32 gravity, s3
             fall_down(o);
             return NO;
         }
-        if (o->fall >= 0 && o->y >= self->ground) break;
-    }
+    } while (o->fall < 0 || o->y < self->ground);               // on his way up it does not matter where the ground is
     self->in_air = 0;
     stop(o);
     settle(o);

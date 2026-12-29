@@ -97,13 +97,16 @@ PORT(8001cba8) proc *hero_shot(void) {
 }
 PORT(8001c9a8) u16 no_shot(void) { return hero_shot() ? NO : YES; }
 struct shape { u16 reach, pad, speed; };                       // of what is thrown
+static shape shape_of(const proc *shot) {                       // while it is being made it has none yet: neither reach nor speed
+    return shot->buttons ? *(const shape *)(u16 *)shot->buttons : shape{};
+}
 PORT(8001cee8) s32 shot_soon_at(void) {
     proc *p = hero_shot();
     if (!p) return 10000;
-    const shape *s = (const shape *)(u16 *)p->buttons;
+    const shape s = shape_of(p);
     self->a3 = p->me->x;
-    self->a2 = s->reach << 8;
-    self->a4 = s->speed << 8;
+    self->a2 = s.reach << 8;
+    self->a4 = s.speed << 8;
     if (p->me->flags & MIRRORED) { self->a2 = -self->a2; self->a4 = -self->a4; }
     self->a3 += self->a2;
     return self->a3 += self->a4;
@@ -531,7 +534,7 @@ PORT(80019630) void three_punches(void) {
     done();
 }
 
-LIMITS(80019a68, 0: 1..6, 3: 0..40)
+LIMITS(80019a68, 0: 1..6, 2: 0..27, 3: 0..40)
 PORT(80019a68) void blows_while_they_hit(s32 n, u16 rate, s32 blow, s16 script) {
     begin_blows(rate, script);
     u16 left = n;
@@ -549,28 +552,28 @@ PORT(80019a68) void blows_while_they_hit(s32 n, u16 rate, s32 blow, s16 script) 
     next_part();
     play_on(3);
 }
-LIMITS(80019c0c, 3: 0..40)
+LIMITS(80019c0c, 1: 0..27, 3: 0..40)
 PORT(80019c0c) void two_blows(u16 rate, u16 blow, s32, s16 script) {
     begin_blows(rate, script);
     sleep(swing_at(rate, blow) ? 8 : 4);
     sleep(swing_at(rate, blow) ? 8 : 4);
     play_on(rate);
 }
-LIMITS(80019f64, 2: 0..40)
+LIMITS(80019f64, 1: 0..27, 2: 0..40)
 PORT(80019f64) void two_slow_blows(u16 rate, u16 blow, s16 script) {
     begin_blows(rate, script);
     sleep(swing_at(rate, blow) ? 10 : 6);
     sleep(swing_at(rate, blow) ? 10 : 6);
     play_on(rate);
 }
-LIMITS(8001a0f8, 3: 0..40)
+LIMITS(8001a0f8, 1: 0..27, 2: 0..27, 3: 0..40)
 PORT(8001a0f8) void blow_and_turn(u16 rate, u16 first, u16 second, s16 script) {
     begin_blows(rate, script);
     sleep(swing_at(rate, first) ? 10 : 6);
     go_behind();
     sleep(swing_at(rate, second) ? 14 : rate);
 }
-LIMITS(8001a294, 2: 0..40)
+LIMITS(8001a294, 1: 0..27, 2: 0..40)
 PORT(8001a294) void one_blow(u16 rate, u16 blow, s16 script) {
     begin_blows(rate, script);
     sleep(swing_at(3, blow) ? 8 : 12);
@@ -780,7 +783,7 @@ PORT(8001b730) void take_abilities(void) {
     self->state |= U32(0x800abe7c + self->me->chr * 4);
 }
 static void two_in_view(s32 least, s32 most) {                  // a camera that keeps both of them in the picture
-    proc *p = spawn(0x51, show_both);
+    ptr<proc> p = spawn(0x51, show_both);
     p->f380 = least;
     p->f384 = most;
 }
@@ -1002,11 +1005,11 @@ PORT(8001ca78) void let_shot_pass(void) {                       // it goes over 
         sleep(1);
         proc *p = hero_shot();
         if (!p) return;
-        const shape *s = (const shape *)(u16 *)p->buttons;
+        const shape s = shape_of(p);
         bool left = p->me->flags & MIRRORED;
         self->a0 = p->buttons.at;
-        self->a2 = left ? -s->reach : s->reach;
-        self->a4 = left ? -(s->speed * 3) : s->speed * 3;
+        self->a2 = left ? -s.reach : s.reach;
+        self->a4 = left ? -(s.speed * 3) : s.speed * 3;
         self->a3 = (p->me->x >> 8) + self->a2 - self->a4;
         self->a2 = self->me->x >> 8;
         if (left) {

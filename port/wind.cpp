@@ -570,6 +570,7 @@ enum what {
     SECOND_LOCK, THIRD_LOCK, LAST_CHECKPOINT, RIGHT_OF_POST = 64, LEFT_OF_POST, IN_PILLAR, PULLED_RIGHT, PULLED_LEFT
 };
 NOT_TRIED(wind, 80132eb4, a place can end the stage)
+TRY_WITH(what_happens_in_wind, 0, guest_of(&places[any(place_count)]))
 PORT(wind, 80132eb4) void what_happens_in_wind(spot *here) {
     enum { BESIDE_POST = 196 };
     spot &s = *here;

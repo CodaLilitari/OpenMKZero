@@ -21,7 +21,7 @@ inline void spark_at(s32 x, s32 y, s32 z, addr rings) {
     S32(0x800d8218) = x;
     S32(0x800d8224) = y;
     S32(0x800d8228) = z;
-    proc *p = spawn_at(EFFECT, rings);
+    ptr<proc> p = spawn_at(EFFECT, rings);
     p->a0 = x;
     p->a1 = y;
     p->a2 = z;

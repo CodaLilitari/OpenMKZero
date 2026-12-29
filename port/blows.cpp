@@ -99,7 +99,7 @@ static s32 blow_box(const obj *o, const blow *b, solid_box *box) {
 enum { ONLY_ASK = 1, NOBODY = 0x100, UNSEEN = 10 };
 static void burns_there(proc *p, s32 longer) {                  // the ice melts on the god of fire
     S16(0x800d82b0) = 0x145;
-    proc *flames = spawn(0x28, burn_where_he_was);
+    ptr<proc> flames = spawn(0x28, burn_where_he_was);
     flames->f380 = longer;
     flames->f384 = guest_of(p);
     flames->f388 = -0x3c00;

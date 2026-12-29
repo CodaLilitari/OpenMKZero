@@ -170,7 +170,7 @@ PORT(800706a0) void throw_two_beams(void) {
         else {
             const auto &b = beams[n];
             sound(0x1e7);
-            proc *p = spawn(SHOT, form_beam);
+            ptr<proc> p = spawn(SHOT, form_beam);
             p->f384 = b.before;
             p->f388 = b.lower;
             p->f380 = self.at;

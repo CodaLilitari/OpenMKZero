@@ -27,7 +27,7 @@ TRY_WHEN(burn_him, on_somebody())
 PORT(80067d94) void burn_him(void) {                            // f380 flames on f384
     proc *he = at_address<proc>(self->f384);
     for (u32 n = 0; n < (u32)self->f380; n++) {
-        proc *p = spawn(0x28, rise_as_flame);
+        ptr<proc> p = spawn(0x28, rise_as_flame);
         p->a0 = he->me->x;
         p->a1 = he->me->y;
         p->a2 = he->me->z;
@@ -40,7 +40,7 @@ PORT(80067e4c) void burn_where_he_was(void) {
     const obj *o = at_address<proc>(self->f384)->me;
     s32 x = o->x, z = o->z, y = o->y + self->f388;
     for (u32 n = 0; n < (u32)self->f380; n++) {
-        if (proc *p = spawn(0x28, rise_as_flame)) {
+        if (ptr<proc> p = spawn(0x28, rise_as_flame)) {
             p->a0 = x;
             p->a1 = y;
             p->a2 = z;
@@ -145,7 +145,7 @@ PORT(800686a4) void hold_and_burn(void) {
     play_both_on(7);
     self->a9 = script_for_thrown(0, 32) + 0x1c;
     sound(0x15e);
-    proc *flames = spawn(EFFECT, burn_him);
+    ptr<proc> flames = spawn(EFFECT, burn_him);
     flames->f380 = 20;
     flames->f384 = hero.at;
     for (int n = 0; n < 3; n++) {
@@ -229,7 +229,7 @@ PORT(80068b48) void fly_as_ember(void) {                        // f380: 1 to th
 PORT(80068ce0) void throw_embers(void) {
     for (int n = 0; n < 10; n++)
         for (s32 way = -1; way <= 1; way += 2) {
-            proc *p = spawn(ANYBODY, fly_as_ember);
+            ptr<proc> p = spawn(ANYBODY, fly_as_ember);
             p->f380 = way;
             p->me = self->me;
             sleep(2);
@@ -269,7 +269,7 @@ PORT(80068e24) void burn_out(void) {
     for (int n = 0; n < 5; n++) { set_script(1, 4); play_on(4); }
     sound(0x16d);
     spawn(ANYBODY, throw_embers)->me = self->me;
-    proc *flames = spawn(0x28, burn_where_he_was);
+    ptr<proc> flames = spawn(0x28, burn_where_he_was);
     flames->f380 = 14;
     flames->f388 = -0xa00;
     flames->f384 = self.at;

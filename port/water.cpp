@@ -51,7 +51,7 @@ PORT(water, 80131144) void begin_before_god(void) {
     self->script = nullptr;
     self->a8 = RIGHT;
     self->a9 = FLOOR_Y;
-    proc *god = spawn(0x71, begin_foe);
+    ptr<proc> god = spawn(0x71, begin_foe);
     last_foe = god;
     god->f3d0 = 1;
     everything_there();
@@ -158,6 +158,7 @@ static void set_bands(const spot &s, const u8 (&bands)[8]) {
 }
 NOT_NEEDED(water, 80131f7c, it does nothing)
 NOT_TRIED(water, 80131f84, a place can end the stage)
+TRY_WITH(something_happens_in_water, 0, guest_of(&places[any(place_count)]))
 PORT(water, 80131f84) void something_happens_in_water(spot *s) {
     enum { HIDDEN_WAY = 96 };
     switch (number_of(*s)) {

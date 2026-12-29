@@ -338,17 +338,18 @@ PORT(fortress, 80131070) void wait_for_end_of_sorcerer(void) {
 }
 NOT_TRIED(fortress, 80132dbc, it never ends)
 PORT(fortress, 80132dbc) void wait_in_gate(void) { for (;;) sleep(2); }
-static void show_gate(s32 x) {
-    enum { IN_SCENE = 0x4ed18, IN_LEVEL = 0x15784, GATE_Y = -0xf358 };
-    u32 own = U32(OWN), file = stage == 8 ? U32(SCENE_FILE) : own;
-    U32(OWN) = file;
+struct gate_picture { u32 file, at; };
+static void show_gate(gate_picture picture, s32 x) {
+    enum { GATE_Y = -0xf358 };
+    u32 own = U32(OWN);
+    U32(OWN) = picture.file;
     self->me = nullptr;
-    show_burst(2, file + (stage == 8 ? IN_SCENE : IN_LEVEL), x, GATE_Y, 0, 0);
+    show_burst(2, picture.file + picture.at, x, GATE_Y, 0, 0);
     self->me->flags &= ~0x1000;
     U32(OWN) = own;
     sound(0x1e9);
 }
-static void go_through(s32 x) {                                 // in here, and out on the other side
+static void go_through(s32 x, gate_picture picture) {           // in here, and out on the other side
     bool it_is_he = !gate_wanted;
     hero_obj->look |= 0x100;
     set_may(hero_obj, NOTHING);
@@ -356,12 +357,12 @@ static void go_through(s32 x) {                                 // in here, and 
     send(hero, AT(wait_in_gate));
     set_speed(hero_obj, 0);
     if (it_is_he) hero_obj->x = x;
-    show_gate(x);
+    show_gate(picture, x);
     sleep(20);
     hero_obj->look |= HIDDEN;
     sleep(20);
     if (!gate_wanted) hero_obj->x = -x;
-    show_gate(-x);
+    show_gate(picture, -x);
     sleep(20);
     hero_obj->look &= ~HIDDEN;
     sleep(20);
@@ -374,6 +375,8 @@ static void go_through(s32 x) {                                 // in here, and 
 NOT_TRIED(fortress, 80132de4, it waits for the hero)
 PORT(fortress, 80132de4) void work_gates_of_hall(void) {
     enum { FOR_EVER = 0x7ff0ffff, OFTEN = 6, GATES_AT = 0x47e00, FROM = 0x45d01, WIDE = 0x41ff, SHUT_FOR = 240 };
+    enum { IN_SCENE = 0x4ed18, IN_LEVEL = 0x15784 };
+    const gate_picture picture = stage == 8 ? gate_picture{U32(SCENE_FILE), IN_SCENE} : gate_picture{U32(OWN), IN_LEVEL};
     gates_closed = 0;
     for (cloud &m : mists) {
         m.time = FOR_EVER;
@@ -389,7 +392,7 @@ PORT(fortress, 80132de4) void work_gates_of_hall(void) {
         else if ((u32)(x - FROM) < WIDE) x = GATES_AT;
         else if ((u32)(x + FROM + WIDE - 1) < WIDE) x = -GATES_AT;
         else continue;
-        go_through(x);
+        go_through(x, picture);
         for (cloud &m : mists) m.chance = 0;
         gate_wanted = 0;
         sleep(SHUT_FOR);

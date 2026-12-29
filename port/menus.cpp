@@ -339,7 +339,7 @@ PORT(8004fe14) void title_menu(void) {
     if (S16(0x800d8094) == 1) settings_from_card();
     S16(0x800d8094) = 0;
     difficulty = kept_difficulty;
-    proc *dragons = spawn(0x100, turn_dragons);
+    ptr<proc> dragons = spawn(0x100, turn_dragons);
     points = 0;
     memcpy(table<u8>(0x800d7858), "    0", 5);
     set_music_and_effects();

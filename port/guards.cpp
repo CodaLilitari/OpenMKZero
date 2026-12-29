@@ -132,7 +132,7 @@ PORT(8006bf1c) void cast_at_hero(s16 script, const cast *all, s32 blow) {
     self->a0 = c.flash_x;
     self->a1 = c.flash_y;
     self->a2 = self->me->chr;
-    proc *shot = spawn(SHOT + 6, fly_as_spell);
+    ptr<proc> shot = spawn(SHOT + 6, fly_as_spell);
     shot->f380 = c.x;
     shot->f384 = c.y;
     shot->f388 = c.speed;

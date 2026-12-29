@@ -224,12 +224,12 @@ PORT(80056e3c) void camera_at_floor(s32 n) {
 // Other levels have a routine for every bit of a place's kind, from the fifth on. A process for them that never ends:
 // every other tick the camera is free again, and then all places he is in have their say.
 static void call_for_places(u32 functions) {
-    enum { FIRST_BIT = 4, FIRST_ONE = 0x8000 };
+    enum { FIRST_BIT = 4, NONE = 0x8000 };
     for (s32 n = 0; n < place_count; n++) {
         const spot &s = places[n];
-        if (!s.there || !s.kind || !is_in(s, hero_obj)) continue;
+        if (!s.there || !s.kind || s.kind & NONE || !is_in(s, hero_obj)) continue;
         s32 which = 0;
-        if (!(s.kind & FIRST_ONE)) while (!(s.kind >> (FIRST_BIT + which) & 1)) which++;
+        while (!(s.kind >> (FIRST_BIT + which) & 1)) which++;
         guest<>(table<u32>(functions)[which], n);
     }
 }
