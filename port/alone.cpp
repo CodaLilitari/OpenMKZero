@@ -17,11 +17,19 @@ void begin_helps(void);                        // helps.cpp
 void begin_extras(void);                       // extras.cpp
 
 // ---- which routines there are ------------------------------------------------------------------------
-static unsigned module;                        // the level whose code is loaded
-void code_is_loaded(s32 file) { module = (unsigned)(file - FIRST_CODE_FILE) + BRIDGE; }
+static unsigned module;                        // the level whose code was loaded last
+static u32 first_words[256];                   // of its routines. In the menus the game uses this memory for other things
+void code_is_loaded(s32 file) {
+    module = (unsigned)(file - FIRST_CODE_FILE) + BRIDGE;
+    unsigned n = 0;
+    for (unsigned i = 0; i < routine_count; i++) if (routines[i].module == module) first_words[n++] = U32(routines[i].address);
+}
 bool has_code_of(const char *level) {
     static const char *const names[] = {"", "bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind"};
-    return !strcmp(names[module], level);
+    if (!module || strcmp(names[module], level)) return false;
+    unsigned n = 0;
+    for (unsigned i = 0; i < routine_count; i++) if (routines[i].module == module && first_words[n++] != U32(routines[i].address)) return false;
+    return true;
 }
 void go_to(u32 address) {
     if (led(cpu, address) || added_routine(address)) return;
