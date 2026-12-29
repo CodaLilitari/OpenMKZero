@@ -1,0 +1,23 @@
+# US PlayStation: lifts of the Fortress, up and down, and what they do when he gets off.
+# frames: 5200
+# level: 9/1
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=5376/-25 2100:hero=14592/-25 3100:hero=2688/-1370 4000:hero=8064/-1370
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 l1 10
+710 l1+triangle 20
+1400 l1 10
+1410 l1+cross 20
+2160 l1 10
+2170 l1+triangle 20
+2330 up+right 12
+3160 l1 10
+3170 l1+triangle 20
+3300 up+left 12
+4060 l1 10
+4070 l1+triangle 20
+4400 l1+cross 10

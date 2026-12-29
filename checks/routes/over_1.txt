@@ -1,0 +1,10 @@
+# US PlayStation: the game set too easy for the Prison: it ends there, and says so.
+# frames: 2400
+# level: 4/0
+# movies: off
+# change: 101:0x800d7848.2=1 102:0x800d7df6.2=1 121:0x800d8110.1=0
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+1700 start 4

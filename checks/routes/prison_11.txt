@@ -1,0 +1,10 @@
+# US PlayStation: under the crushers of the Prison, he and those who come for him.
+# frames: 6000
+# level: 4/2
+# movies: off
+# change: 600:0x800d7d48=20 640:hero=5888/185 2600:hero=6400/185 4400:hero=6912/185
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+2600 l2 5

@@ -1,0 +1,14 @@
+# US PlayStation: the arena without an opponent, where vents open and close.
+# frames: 4200
+# level: 7/1
+# movies: off
+# health: keep
+# change: 100:0x800d7e48=-1
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 right 60
+900 left 100
+1100 right+r2 100
+2300 left+r2 200

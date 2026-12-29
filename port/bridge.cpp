@@ -195,10 +195,11 @@ PORT(bridge, 801334ac) void find_key_on_bridge(s32 how, s32 which) {
 // ---- spikes and crushers -------------------------------------------------------------------------------------------------------------------
 struct box { s32 left, right, top, bottom; };                   // whole dots
 static box box_around(const spot &s, s32 more) { return {s.x - (s.w >> 1) - more, s.x + (s.w >> 1) + more, s.y - s.h, s.y}; }
-static bool stands_in(const box &b, obj *o) {
-    s32 top = (top_edge(o) - (o->height << 9)) >> 8, bottom = (bottom_edge(o) - (o->height << 9)) >> 8;
-    return (o->x + 0x1800) >> 8 >= b.left && b.right >= (o->x - 0x1800) >> 8 && bottom >= b.top && b.bottom >= top;
+static box box_of_body(obj *o) {
+    enum { HALF = 0x1800 };
+    return {(o->x - HALF) >> 8, (o->x + HALF) >> 8, (top_edge(o) - (o->height << 9)) >> 8, (bottom_edge(o) - (o->height << 9)) >> 8};
 }
+static bool meet(const box &a, const box &b) { return a.right >= b.left && b.right >= a.left && a.bottom >= b.top && b.bottom >= a.top; }
 static void hurt_there(proc *p, u16 *hurt, addr reaction, const box &b, u32 blood_of) {
     p->me->flags &= ~MIRRORED;
     take_health(p, hurt);
@@ -219,10 +220,10 @@ PORT(bridge, 801322a8) void work_spikes(void) {
     u16 hurt = 12;
     for (;; sleep(2)) for (s16 n : where) {
         box b = box_around(places[n], 24);
-        if (stands_in(b, hero_obj) && hero->health) hurt_there(hero, &hurt, AT(be_blown_back), b, hero.at);       // the wrong one: he does not bleed
+        if (meet(box_of_body(hero_obj), b) && hero->health) hurt_there(hero, &hurt, AT(be_blown_back), b, hero.at);       // the wrong one: he does not bleed
         for (s32 i = 0; i < 2; i++) {
             proc *p = find_process(2 + i, 0xffff);
-            if (p && stands_in(b, p->me) && p->health) hurt_there(p, &hurt, AT(take_roundhouse), b, p->me.at);
+            if (p && meet(box_of_body(p->me), b) && p->health) hurt_there(p, &hurt, AT(take_roundhouse), b, p->me.at);
         }
     }
 }
@@ -234,14 +235,14 @@ PORT(bridge, 801328b4) void work_crushers(void) {
     u16 hurt = 48;
     for (;; sleep(2)) {
         crushers_near = 0;
-        const s32 x = hero_obj->x >> 8;
+        const box his = box_of_body(hero_obj);                  // for all three, even when the first has thrown him back
         for (s32 n = 0; n < 3; n++) {
             const spot &s = places[under_crushers[n]];
-            if (absolute(x - s.x) < NEAR) crushers_near |= 1 << n;
+            if (absolute((hero_obj->x >> 8) - s.x) < NEAR) crushers_near |= 1 << n;
             s32 at_ = meshes[crushers[n]].f44;
             if (at_ < DOWN_FROM || at_ >= DOWN_TO) continue;
             box b = box_around(s, 0);
-            if (stands_in(b, hero_obj) && hero->health) hurt_there(hero, &hurt, AT(be_blown_back), b, hero_obj.at);
+            if (meet(his, b) && hero->health) hurt_there(hero, &hurt, AT(be_blown_back), b, hero_obj.at);
         }
     }
 }

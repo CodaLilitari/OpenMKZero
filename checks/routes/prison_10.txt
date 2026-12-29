@@ -1,0 +1,31 @@
+# US PlayStation: lifts of the Prison, up and down, and one that comes when he stands below.
+# frames: 5000
+# level: 4/5
+# movies: off
+# health: keep
+# change: 600:0x800d7830.2=0 620:0x800d7ee4=7 640:hero=25088/870 2200:hero=25400/870 2500:hero=29696/-62 3200:hero=38144/-50 4000:hero=34682/405
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+700 l1 10
+710 l1+triangle 16
+1000 l1 10
+1010 l1+triangle 16
+1300 l1 10
+1310 l1+cross 16
+1600 l1 10
+1610 l1+cross 16
+1900 l1 10
+1910 l1+triangle 16
+2560 l1 10
+2570 l1+triangle 16
+2860 l1 10
+2870 l1+cross 16
+3260 l1 10
+3270 l1+triangle 16
+3600 right 60
+4100 l1 10
+4110 l1+triangle 16
+4400 l1 10
+4410 l1+cross 16

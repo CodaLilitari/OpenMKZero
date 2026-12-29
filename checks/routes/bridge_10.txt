@@ -1,0 +1,13 @@
+# US PlayStation: a barrier that flickers out, the lift and the big door of the Bridge.
+# frames: 4600
+# level: 8/2
+# movies: off
+# health: keep
+# change: 600:0x800d7830.2=0 640:0x80136a68.1=1 700:hero=6365/0 1100:hero=18179/960 2300:0x800d7ee4=7 2310:hero=31950/-10
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+2400 right 40
+2700 right 200
+3000 right 200

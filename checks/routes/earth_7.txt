@@ -1,0 +1,26 @@
+# US PlayStation: the giant of Earth is beaten, and the gate opens again.
+# frames: 4600
+# level: 3/4
+# movies: off
+# health: keep
+# change: 690:0x801002bc.2=1 700:hero=7440/3840 900:0x801002bc.2=1 910:hero=7440/3840 2400:hero=6930/3840
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+712 triangle 5
+756 circle 5
+800 right 6
+810 down 12
+822 down+square 8
+854 triangle 5
+898 circle 5
+942 right 6
+952 down 12
+964 down+square 8
+996 triangle 5
+1040 circle 5
+1084 right 6
+1094 down 12
+1106 down+square 8
+4000 left 60

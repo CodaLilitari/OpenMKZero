@@ -1,0 +1,12 @@
+# US PlayStation: he burns to death in the flames of Fire, at its hot wall and on its spikes.
+# frames: 5600
+# level: 5/2
+# movies: off
+# change: 600:0x800d7830.2=0 610:0x800d7d48=20 640:hero=6430/-130 660:0x800f9fbc.2=20 1500:hero=30602/-130 1520:0x800f9fbc.2=20 2290:hero=6430/-130 2310:0x800f9fbc.2=8 3300:hero=12383/-170
+# change: 3310:0x800f9fbc.2=8 4300:hero=30602/-130 4302:0x800f9fbc.2=10
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+2300 up 8
+4000 right 20

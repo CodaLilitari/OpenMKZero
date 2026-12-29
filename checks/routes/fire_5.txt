@@ -1,0 +1,12 @@
+# US PlayStation: the first lever of Fire, and the lift it calls.
+# frames: 3600
+# level: 5/2
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=7590/85
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+800 l1 12
+2600 right+r2 60

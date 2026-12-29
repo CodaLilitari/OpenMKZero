@@ -1,0 +1,19 @@
+# US PlayStation: spikes cut him on the rope of Earth, and the first gate opens and shuts behind him.
+# frames: 4200
+# level: 3/2
+# movies: off
+# health: keep
+# change: 600:0x800d7df6.2=6 640:hero=930/-20 2880:0x800d7ee4=1
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+800 up+left 10
+1100 down 100
+1500 l2 5
+1700 down 60
+2000 l2 5
+2200 down 200
+2700 l2 5
+2800 down 60
+2900 right 30

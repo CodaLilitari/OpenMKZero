@@ -374,10 +374,12 @@ def build(work, jobs=2, quiet=False):
                 tmp.unlink(missing_ok=True)
         return obj
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
-        objects = list(pool.map(compile_one, sources))
     target = work / "play" / ("OpenMKZero-port" + psx.EXE)
     target.parent.mkdir(exist_ok=True, parents=True)
+    if not target.exists():                                     # the first time takes some minutes
+        print(f"Building the checker: {len(sources)} units with {info}", flush=True)
+    with concurrent.futures.ThreadPoolExecutor(max_workers=jobs) as pool:
+        objects = list(pool.map(compile_one, sources))
     run([cc, *(o.name for o in objects), *(["-lws2_32"] if psx.WINDOWS else ["-lm", "-pthread", "-rdynamic"]), "-o", target], out)
     if not quiet:
         print(target)
@@ -469,6 +471,9 @@ def images(work, routes, first, step, count):
         print(route, len(list(folder.glob(name + "-*.ram"))), "images")
 
 
+DIFFICULTY, POINTS, LIVES, LOCKS, THINGS = 0x800d7df6, 0x800d7dc4, 0x800d7d48, 0x800d7ee4, 0x800ace28     # of the game
+
+
 def wander(name, level, frames, seed, change=None, first=700, roams=False, folder=None):
     """A route through a level: he goes on to the right most of the time, and does everything he can."""
     import random
@@ -477,6 +482,11 @@ def wander(name, level, frames, seed, change=None, first=700, roams=False, folde
     high, low, kick, high_kick, block, use, run, turn = "square", "cross", "circle", "triangle", "r1", "l1", "r2", "l2"
     lines, at = [f"{t} start 6" for t in range(60, 300, 60)], first
     changes, next_change = change.split() if change else [], first + 200
+    dies = roams and chance.random() < 0.4
+    if roams:                                                   # how hard it is, what he has learnt, and lives enough to go on
+        hard, points = chance.randrange(10), chance.choice([0, 300, 2000, 20000, 20000])
+        changes += [f"300:{DIFFICULTY:#x}.2={hard}", f"310:{POINTS:#x}={points}", f"320:{LIVES:#x}=50"]
+        changes += [f"{330 + n}:{THINGS + 4 * n:#x}={chance.randrange(1, 12)}" for n in range(3)]
 
     def press(buttons, length, wait=0):
         nonlocal at
@@ -485,10 +495,11 @@ def wander(name, level, frames, seed, change=None, first=700, roams=False, folde
 
     while at < frames:
         if roams and at >= next_change:                         # somewhere else in the level, or his foe is as good as beaten
-            changes.append(f"{at}:floor={chance.randrange(1000)}" if chance.random() < 0.8 else f"{at}:foe={chance.randint(1, 40)}")
+            changes.append(pick({f"{at}:floor={chance.randrange(1000)}": 16, f"{at}:foe={chance.randint(1, 40)}": 4, f"{at}:{LOCKS:#x}={chance.randrange(8)}": 1}))
             next_change = at + chance.randint(150, 700)
         on, back = ("right", "left") if chance.random() < (0.6 if roams else 0.8) else ("left", "right")
-        what = pick({"walk": 30, "run": 10, "leap": 11, "blows": 26, "kicks": 12, "crouch": 9, "block": 7, "special": 12, "wait": 4, "climb": 3, "turn": 5, "use": 5})
+        what = pick({"walk": 30, "run": 10, "leap": 11, "blows": 26, "kicks": 12, "crouch": 9, "block": 7, "special": 30 if roams else 12, "wait": 4,
+                     "climb": 3, "turn": 5, "use": 5, "things": 1 if roams else 0, "pause": 1 if roams else 0})
         if what == "walk":
             press(on, chance.randint(20, 150), 2)
         elif what == "run":
@@ -521,10 +532,20 @@ def wander(name, level, frames, seed, change=None, first=700, roams=False, folde
             press(pick({"up": 2, "down": 1}), chance.randint(20, 90), 2)
         elif what in ("turn", "use"):
             press(turn if what == "turn" else use, 5, chance.randint(4, 20))
+        elif what == "things":                                  # he looks at what he has, and may use one
+            press("select", 5, 30)
+            for _ in range(chance.randint(1, 6)):
+                press(pick({"left": 2, "right": 3, "up": 1, "down": 1, low: 2, kick: 1}), 4, 12)
+            press("select", 5, 20)
+        elif what == "pause":
+            press("start", 5, chance.randint(20, 60))
+            press("start", 5, 20)
         else:
             at += chance.randint(10, 60)
     path = (folder or ROOT / "checks/routes") / (name + ".txt")
-    header = f"# US PlayStation, a walk at random through level {level} (tools/port.py wander, seed {seed}).\n# frames: {frames}\n# level: {level}\n# movies: off\n# health: keep\n"
+    header = f"# US PlayStation, a walk at random through level {level} (tools/port.py wander, seed {seed}).\n# frames: {frames}\n# level: {level}\n# movies: off\n"
+    if not dies:
+        header += "# health: keep\n"
     for n in range(0, len(changes), 8):                         # the player reads lines of up to 255 letters
         header += f"# change: {' '.join(changes[n:n + 8])}\n"
     path.write_text(header + "\n".join(lines) + "\n", encoding="utf-8")

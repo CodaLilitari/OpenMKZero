@@ -1,0 +1,16 @@
+# US PlayStation: he takes the scroll at the end of the Temple, and leaps into the light that is the way out.
+# frames: 4000
+# level: 0/4
+# movies: off
+# health: keep
+# change: 600:0x800d7830.2=0 700:hero=-7880/1400 1900:hero=-3231/-3300 2406:hero=-3231/-3500
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+800 l2 8
+900 l1 30
+2400 up+right 8
+2700 cross 4
+2900 start 4
+3000 cross 4

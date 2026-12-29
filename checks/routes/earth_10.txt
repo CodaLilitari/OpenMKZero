@@ -1,0 +1,18 @@
+# US PlayStation: he is too slow, and Earth's ceiling crushes him.
+# frames: 3800
+# level: 3/2
+# movies: off
+# health: keep
+# change: 600:0x800d7df6.2=2 640:hero=930/-20
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+800 up+left 10
+1100 down 100
+1500 l2 5
+1700 down 60
+2000 l2 5
+2200 down 200
+2700 l2 5
+2800 down 60

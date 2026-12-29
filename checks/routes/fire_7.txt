@@ -1,0 +1,13 @@
+# US PlayStation: the third lever of Fire.
+# frames: 2700
+# level: 5/4
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=41945/-125
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+800 l1 12
+1000 l1 12
+2300 left+r2 60

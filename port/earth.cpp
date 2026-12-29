@@ -1063,7 +1063,8 @@ PORT(earth, 80138eb4) void work_trapdoors(void) {               // a process tha
         falls_on = 0;
         for (s32 n = 0; n < OPEN_FOR || falls_on; n++) {
             if (hero->action == DEAD_STILL) leave();
-            if (!find_process(2, 0xffff)) if (s32 below = nearest_trapdoor()) if (drop_him(below)) n = OPEN_FOR;
+            if (find_process(2, 0xffff)) break;                 // somebody has come: they shut at once
+            if (s32 below = nearest_trapdoor()) if (drop_him(below)) n = OPEN_FOR;
             sleep(1);
         }
         if (absolute((hero_obj->x >> 8) - floors[FIRST].x) < BESIDE_FIRST) which = FIRST; else which = nearest_trapdoor();

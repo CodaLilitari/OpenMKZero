@@ -1,0 +1,26 @@
+# US PlayStation: the makers' list of opponents, and nobody chosen.
+# frames: 1100
+# level: 10/0
+# movies: off
+# health: keep
+# change: 100:0x800d7e48=-1
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+400 down 5
+420 down 5
+440 up 5
+460 up 5
+480 up 5
+500 cross 5
+520 r1 5
+540 l1 5
+560 r1 5
+580 circle 5
+600 triangle 5
+620 l2 5
+640 r2 5
+660 down 30
+700 select 5
+720 start 5

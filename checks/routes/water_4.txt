@@ -1,0 +1,13 @@
+# US PlayStation: the wave of the Water: the first time it takes him, the second time he gets to the rope.
+# frames: 3600
+# level: 2/1
+# movies: off
+# health: keep
+# change: 560:0x800d7830.2=0 600:0x800d7ee4=2 640:hero=1545/3780 1600:0x800d7830.2=0 1610:0x800d7ee4=2 1640:hero=1545/3780 1880:hero=-860/3700
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+1890 up+left 20
+1950 up 30
+2100 up 60

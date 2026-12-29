@@ -1,0 +1,15 @@
+# US PlayStation: the camera that goes along a way of its own.
+# frames: 2600
+# level: 1/6
+# movies: off
+# health: keep
+# change: 310:0x800d7830.2=0 400:0x800d76ac=1 401:0x800d76ac=1
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+900 right 60
+1100 left 100
+1300 right+r2 60
+1500 up+right 10
+1700 left+r2 80

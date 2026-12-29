@@ -1,0 +1,9 @@
+# US PlayStation: too few points for the last fight: the game ends, and says so.
+# frames: 5200
+# level: 9/1
+# movies: off
+# change: 600:0x800d7dc4=100 650:0x800d7d48=0 660:0x800d8184.2=0 700:0x800d7ee4=0x20
+60 start 6
+120 start 6
+180 start 6
+240 start 6

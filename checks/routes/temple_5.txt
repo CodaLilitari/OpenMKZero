@@ -1,0 +1,13 @@
+# US PlayStation: he hangs on a beam of the Temple, and the raft beyond it sways under him.
+# frames: 1500
+# level: 0/1
+# movies: off
+# health: keep
+# change: 600:0x800d7830.2=0 700:hero=1180/0
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+720 right+r2 60
+760 right+up+r2 20
+900 right 40

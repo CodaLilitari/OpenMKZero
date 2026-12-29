@@ -1,0 +1,14 @@
+# US PlayStation: the window at the end of the Prison, struck without the herb of strength and then with it.
+# frames: 3600
+# level: 4/5
+# movies: off
+# health: keep
+# change: 620:0x800d7830.2=0 640:hero=40980/-520 1480:hero=40980/-520 1500:0x800d82aa.2=1
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+760 up+right 10
+778 triangle 8
+1560 up+right 10
+1578 triangle 8
