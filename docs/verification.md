@@ -21,12 +21,26 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Packs | Textures, films and sounds of the packs are found and used. Edge refinement works. |
 | Test MCP | Its smoke test passes for all three players on Linux and for the port with the Windows kit under Wine. There `port_window` also ran a route in a window and measured its pictures, on a software renderer. |
 | Extra menus | All 17 duels were won once by script and returned to the list. A level was started from the list. |
-| Windows | The kit's own Python and compiler (Clang 23.1.8) built the port in 34 seconds under Wine 9. That build passed `check-native` on all eleven routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
+| Windows under Wine 9 | The kit's own Python and compiler (Clang 23.1.8) built the port in 34 seconds. That build passed `check-native` on all eleven routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
+| A Windows PC | Windows 11, Core i9-12900K, GeForce RTX 5070 Ti, 3840×2160 at 120 Hz. The kit built the port in 62 seconds, `check-native` passed on all eleven routes, and so did the port's part of the MCP smoke test. Direct3D 12 and Vulkan drew the same last picture of a route at 3×, 6× and 9×, dot for dot. |
+| By hand on that PC | Started from the launcher and played with the keyboard, in a window and full screen: through the menus, into the first two rooms, a few blows exchanged with the first guard, pause |
 
-What this does not show:
+### In step with the screen
+
+Measured on the same PC with `port_window`: real windows, normal speed, up to 9× in 4K. Each picture should stay for two of the 120 refreshes.
+
+| Pictures handed over | Runs | Stayed for another number of refreshes |
+| --- | --- | ---: |
+| As soon as they are ready, as `--pictures console` still does | Three of 20 seconds: Direct3D 12, Vulkan, full screen | 149 of 3,597 |
+| [In step with the screen](port.md#in-step-with-the-screen) | Eight of 15 to 40 seconds, among them Vulkan, full screen, films and 30 pictures a second | 6 of 12,292 |
+
+Four of the six were one hiccup of 57 ms in full screen. The sound's queue ran dry dozens of times in 20 seconds the old way. With the final rules it did so once in three runs of 90 seconds in all, in the run with that hiccup. Nobody has measured the time from a button to the screen.
+
+What all of this does not show:
 
 - **A full playthrough.** Nobody has played from the first room to the end. Many routes move Sub-Zero to other places, and most keep him alive.
-- **A real Windows PC**, Direct3D 12, a physical controller, sound by ear, or how even the pictures come.
+- **Other computers.** One PC with one screen was tried. Screens with 60 or 144 Hz or a variable rate were not, and neither were weaker graphics cards.
+- **A physical controller, or sound by ear.**
 - **The original's own mistakes.** The port keeps them. On some random walks that put Sub-Zero outside his stage, the original stops with a bad memory access, and the comparison ends there. It can also stop when all 60 places for processes are taken. For that one the finished player [has more places](port.md#additions-stay-out-of-the-game).
 
 The random walks and the hunt found eleven mistakes of the port that no recorded route had shown. A gate in Earth shut two frames late, a sweep did not hurt the stone giant, and the player crashed when an opponent ducked while the ice was still forming. All eleven are mended.

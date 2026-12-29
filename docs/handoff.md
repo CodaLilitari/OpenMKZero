@@ -11,7 +11,7 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 ## What nobody has checked
 
 - A full playthrough. The replays start at a level or a stage, move Sub-Zero to places and mostly keep him alive.
-- A real Windows PC, Direct3D 12, a physical controller, sound by ear, and frame pacing. The Windows build was made with the kit's own compiler and Python and ran under Wine 9 with Vulkan on a software renderer.
+- A physical controller, sound by ear, screens with another rate than 120 Hz, and weaker graphics cards. One Windows PC was tried: [the results](verification.md#in-step-with-the-screen).
 - `tests/gui_smoke.py` on Windows. Its controls test passed here with Mono. The part that installs from two images did not run.
 - The launcher pictures in `docs/screenshots` were drawn with Mono on Linux, so the letters look a little different on Windows. Replace them with the ones the Windows test writes.
 - `check-gpu` compares with a picture from an RTX 5070 Ti. A software renderer gives another one, the same before and after this branch.
@@ -22,11 +22,13 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 2. For work on the port also run `build --recomp` once, and `python -B tools/port.py build` for the checker. It needs Clang. The trials (`port.py try`) use Linux signals, so run them on Linux or in WSL.
 3. `python -B tools/port.py compare temple_2` shows a normal comparison. [port.md](port.md#how-it-is-checked) explains the other commands.
 4. When something looks wrong in the game, first play the same place with `--classic` and with `play --recomp`. If the recompile does it too, it is the original's own behavior.
-5. An agent can play the port through the [test MCP](agent.md#the-native-port) or [portplay.py](../tools/portplay.py), and keep a run that shows a mistake as a route. On a Windows PC with the port built, `port_window` tells which renderer is in use and how evenly the pictures come. That is the quickest way to the open points above.
+5. An agent can play the port through the [test MCP](agent.md#the-native-port) or [portplay.py](../tools/portplay.py), and keep a run that shows a mistake as a route. On a Windows PC with the port built, `port_window` tells which renderer is in use, for how many refreshes of the screen each picture stays, and whether the sound ran dry. That is the quickest way to try another computer.
 
 ## Things that took time to find out
 
 - `port.py images ROUTE --first N` counts turns, not frames.
+- Windows is slow with programs it has never seen, probably because of the virus scanner. The freshly unpacked compiler took more than 20 seconds to start once, and 0.04 from then on. A launcher built minutes before took 40 seconds to bring up the game, and 7 a little later. Give a first start time, and measure the second.
+- Windows refuses to replace a file while another thread replaces it. `atomic` in `tools/work.py` lets one after the other and tries again. Under Wine this never shows.
 - Changing `tools/psx.py`, `src/` or the runtime makes the recompile's receipt invalid. Rebuild it before `check`.
 - A route's header can hold several `# change:` lines. The player reads lines of up to 255 letters.
 - `# card: new` in a route gives each version an empty memory card of its own. `blank` is a card that nobody has formatted, `full` one without room.
