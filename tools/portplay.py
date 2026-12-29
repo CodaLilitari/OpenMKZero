@@ -201,8 +201,9 @@ class Game:
         atomic(folder / (name + ".txt"), self.route())
 
 
-def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures="60", env=None):
-    """Plays a route in the real window, as fast as a player sees it, with sound. Returns how evenly the pictures came, and the last one."""
+def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures="60", env=None, pace=None):
+    """Plays a route in the real window, as fast as a player sees it, with sound. Returns how evenly the pictures came, and the last one.
+    pace: "screen" or "console". Without it, what the launcher does."""
     script = next((p for p in (ROOT / "checks/routes" / (route + ".txt"), work / "checks/soak" / (route + ".txt")) if p.exists()), None)
     if script is None:
         raise ValueError("There is no such route")
@@ -213,7 +214,8 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures="60"
     native.validate(work, [player])
     boot, disc = prepare_psx(work)
     frames = min(int(header["frames"][0]), seconds * 60)
-    options = {"pictures": pictures, "clock": "still"} | {key: " ".join(header[key]) for key in ("level", "movies", "health", "change") if key in header}
+    pace = pace or ("console" if pictures == native.PICTURES[-1] else "screen")
+    options = {"pictures": pictures, "pace": pace, "clock": "still"} | {key: " ".join(header[key]) for key in ("level", "movies", "health", "change") if key in header}
     with tempfile.TemporaryDirectory(prefix="mkz-window-") as folder:
         report, picture = Path(folder) / "report.txt", Path(folder) / "last.ppm"
         args = [*psx.player_args(work, player, boot, disc), "--instant-cd", "--input", str(script), "--frames", str(frames), "--title", "OpenMKZero",
@@ -228,10 +230,19 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures="60"
             raise RuntimeError("The window did not open: " + p.stderr[-300:])
         text = report.read_text(errors="replace")
         used = re.search(r"^renderer: (.+)$", text, re.M)
-        pace = re.search(r"^Pictures: (\d+) shown, ([\d.]+) ms apart, ([\d.]+)% within 3 ms of that, longest ([\d.]+) ms$", text, re.M)
+        even = re.search(r"^Pictures: (\d+) shown, ([\d.]+) ms apart, ([\d.]+)% within 3 ms of that, longest ([\d.]+) ms$", text, re.M)
         result = {"route": route, "frames": frames, "seconds": round(took, 1), "renderer": used[1] if used else "?"}
-        if pace:
-            result["pictures"] = {"shown": int(pace[1]), "ms_apart": float(pace[2]), "percent_even": float(pace[3]), "longest_ms": float(pace[4])}
+        if even:
+            result["pictures"] = {"shown": int(even[1]), "ms_apart": float(even[2]), "percent_even": float(even[3]), "longest_ms": float(even[4])}
+        stays = re.search(r"^Refreshes: (\d+) for each picture, but another number for (\d+) of (\d+)", text, re.M)
+        if stays:                                               # where the system says when the screen refreshes: Windows
+            result["refreshes"] = {"each": int(stays[1]), "other": int(stays[2]), "of": int(stays[3])}
+        screen = re.search(r"^Screen: ([\d.]+) .*? the game at ([\d.]+)%", text, re.M)
+        if screen:
+            result["screen"] = {"rate": float(screen[1]), "percent_speed": float(screen[2])}
+        sound = re.search(r"^Sound: (\d+) gaps", text, re.M)
+        if sound:
+            result["sound_gaps"] = int(sound[1])
         ppm = picture.read_bytes()
         size = re.match(rb"P6\n(\d+) (\d+)\n255\n", ppm)
         return result, gpucheck.png(ppm[size.end():], int(size[1]), int(size[2]))

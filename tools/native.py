@@ -107,12 +107,14 @@ def build(work, jobs=3, sdl=None, headless=False):
 
 def settings(pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, classic=False):
     """What the player is told. classic: as it was on the console. Otherwise the disc answers at once, apart from films, and the options
-    have two more lines: any level, and duels."""
+    have two more lines: any level, and duels. The player's own pictures keep step with the screen."""
     if classic:
         pictures, turning = PICTURES[-1], TURNING[-1]
     args = ["--option", "pictures=" + pictures, "--option", "turning=" + turning]
     if not classic:
         args += ["--instant-cd", "--option", "extras=on"]
+    if pictures != PICTURES[-1]:
+        args += ["--option", "pace=screen"]
     if begin:
         args += ["--option", "level=" + begin]
     if not films:

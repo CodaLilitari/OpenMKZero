@@ -6,6 +6,7 @@ extern int mkz_inflate(const uint8_t *, size_t, uint8_t *, size_t, uint32_t);
 extern uint32_t mkz_disc_cursor(void);
 extern int mkz_own_picture, mkz_view_is_wide;             /* src/hooks.h */
 extern uint32_t mkz_film_sector;
+extern int mkz_screen_clock(double *period, double *refresh);        /* pace.h */
 
 static void mkz_open_tiles(psx_gpu_hw_ctx *ctx, const char *dir) {
     char *path=NULL;
@@ -84,29 +85,58 @@ static int mkz_status_strip(hw_frame *f) {
 }
 
 /* How evenly new pictures reach the window. A picture that is shown again does not count. The guest thread
- * counts what it hands over, the main thread notes the time when it draws into the window. */
+ * counts what it hands over, the main thread notes the time when it draws into the window. The first refresh
+ * of the screen after that is taken for the one that shows it. */
 static SDL_AtomicInt mkz_handed_over;
-static struct { int count; Uint64 last; unsigned gaps; Uint32 gap[1<<16]; } mkz_pace;      /* microseconds */
+static struct {
+    int count; Uint64 last;
+    unsigned gaps; Uint32 gap[1<<16];                     /* microseconds */
+    double seen; unsigned stays[8];                       /* for how many refreshes, 7 or more in the last */
+} mkz_shown;
 static void mkz_note_picture(void) {
     int count=SDL_GetAtomicInt(&mkz_handed_over);
-    if (count==mkz_pace.count) return;
-    Uint64 now=SDL_GetTicksNS()/1000;
-    if (mkz_pace.last && mkz_pace.gaps<SDL_arraysize(mkz_pace.gap)) mkz_pace.gap[mkz_pace.gaps++]=(Uint32)(now-mkz_pace.last);
-    mkz_pace.last=now;
-    mkz_pace.count=count;
+    if (count==mkz_shown.count) return;
+    Uint64 now=SDL_GetTicksNS();
+    double period, refresh, seen=0;
+    if (mkz_shown.last && mkz_shown.gaps<SDL_arraysize(mkz_shown.gap))
+        mkz_shown.gap[mkz_shown.gaps++]=(Uint32)((now-mkz_shown.last)/1000);
+    if (mkz_screen_clock(&period,&refresh)) {
+        seen=refresh+SDL_ceil(((double)now-refresh)/period)*period;
+        if (mkz_shown.seen) {
+            unsigned stays=(unsigned)SDL_floor((seen-mkz_shown.seen)/period+0.5);
+            mkz_shown.stays[stays<7 ? stays : 7]++;
+        }
+    }
+    mkz_shown.seen=seen;
+    mkz_shown.last=now;
+    mkz_shown.count=count;
 }
 static int SDLCALL mkz_shorter(const void *a, const void *b) {
     Uint32 x=*(const Uint32 *)a, y=*(const Uint32 *)b;
     return (x>y)-(x<y);
 }
-static void mkz_pace_report(FILE *out) {
-    if (mkz_pace.gaps<2) return;
-    SDL_qsort(mkz_pace.gap,mkz_pace.gaps,sizeof *mkz_pace.gap,mkz_shorter);
-    Uint32 usual=mkz_pace.gap[mkz_pace.gaps/2];
-    unsigned even=0;
-    for (unsigned i=0; i<mkz_pace.gaps; i++) even+=mkz_pace.gap[i]+3000>=usual && mkz_pace.gap[i]<=usual+3000;
-    fprintf(out,"Pictures: %u shown, %.2f ms apart, %.1f%% within 3 ms of that, longest %.1f ms\n",mkz_pace.gaps+1,
-            usual/1000.0,100.0*even/mkz_pace.gaps,mkz_pace.gap[mkz_pace.gaps-1]/1000.0);
+static void mkz_shown_report(FILE *out) {
+    if (mkz_shown.gaps<2) return;
+    SDL_qsort(mkz_shown.gap,mkz_shown.gaps,sizeof *mkz_shown.gap,mkz_shorter);
+    Uint32 usual=mkz_shown.gap[mkz_shown.gaps/2];
+    unsigned even=0, all=0, most=0;
+    for (unsigned i=0; i<mkz_shown.gaps; i++) even+=mkz_shown.gap[i]+3000>=usual && mkz_shown.gap[i]<=usual+3000;
+    fprintf(out,"Pictures: %u shown, %.2f ms apart, %.1f%% within 3 ms of that, longest %.1f ms\n",mkz_shown.gaps+1,
+            usual/1000.0,100.0*even/mkz_shown.gaps,mkz_shown.gap[mkz_shown.gaps-1]/1000.0);
+    for (unsigned i=0; i<8; i++) {
+        all+=mkz_shown.stays[i];
+        if (mkz_shown.stays[i]>mkz_shown.stays[most]) most=i;
+    }
+    if (!all) return;
+    fprintf(out,"Refreshes: %u for each picture, but another number for %u of %u (",most,all-mkz_shown.stays[most],all);
+    for (unsigned i=0; i<8; i++) fprintf(out,"%s%u",i ? " " : "",mkz_shown.stays[i]);
+    fprintf(out," stayed for 0, 1, 2 and so on)\n");
+}
+/* The window's thread rests here until there is something to draw, and looks after the window in between. */
+void mkz_wait_for_picture(psx_gpu_hw_ctx *ctx) {
+    SDL_LockMutex(ctx->mu);
+    if (!ctx->has_pending) SDL_WaitConditionTimeout(ctx->cond,ctx->mu,2);
+    SDL_UnlockMutex(ctx->mu);
 }
 
 /* The guest owns submitted[rec_idx] until handoff. The main thread uses the
@@ -202,7 +232,7 @@ void mkz_presentation_report(psx_gpu_hw_ctx *ctx, FILE *out) {
                 fprintf(out,"atlas key: %016llx\n",(unsigned long long)e->hash);
         }
     }
-    mkz_pace_report(out);
+    mkz_shown_report(out);
     if (ctx->edges_rgba) fprintf(out,"Edge filter: %u game draws\n",ctx->edges_draws);
     if (ctx->cinema) {
         mkz_film *m=ctx->cinema;

@@ -112,25 +112,33 @@ class Port(unittest.TestCase):
             self.assertEqual(first[0], second[0])
             self.assertNotEqual(first[1], second[1])
 
-    def test_empty_pointers(self):
-        """The player answers them the way the console does: nothing.cpp. The program needs no disc."""
-        if platform.machine().lower() not in ("x86_64", "amd64"):
-            self.skipTest("only for x86-64")
+    def program(self, *how):
+        """One that checks a part of the player by itself. It needs no disc."""
         try:
             compiler = work.compiler()
         except ValueError as problem:
             self.skipTest(str(problem))
         with tempfile.TemporaryDirectory() as tmp:
-            program = Path(tmp) / ("nothing" + work.EXE)
-            subprocess.run([compiler, *port.CXX, "-Wall", "-Wextra", "-Werror", "-O2", "-I", work.PSY / "runtime",
-                            ROOT / "tests/nothing.cpp", ROOT / "port/nothing.cpp", "-o", program], cwd=tmp, timeout=100, check=True)
+            program = Path(tmp) / ("program" + work.EXE)
+            subprocess.run([compiler, *how, "-Wall", "-Wextra", "-Werror", "-O2", "-I", work.PSY / "runtime", "-o", program,
+                            *([] if work.WINDOWS else ["-lm"])], cwd=tmp, timeout=100, check=True)
             done = subprocess.run([program], cwd=tmp, timeout=20, capture_output=True, text=True)
-            self.assertEqual((done.returncode, done.stdout), (0, "fine\n"))
+            self.assertEqual((done.returncode, done.stdout[:2000]), (0, "fine\n"))
+
+    @unittest.skipUnless(platform.machine().lower() in ("x86_64", "amd64"), "only for x86-64")
+    def test_empty_pointers(self):
+        """The player answers them the way the console does: nothing.cpp"""
+        self.program(*port.CXX, ROOT / "tests/nothing.cpp", ROOT / "port/nothing.cpp")
+
+    def test_pace(self):
+        """On a screen with 60, 120 or 240 refreshes a second each picture stays for as long as the others: pace.h"""
+        self.program("-std=c11", "-I", ROOT / "src/presentation", ROOT / "tests/pace.c")
 
     def test_settings(self):
         ours, classic = native.settings(), native.settings(pictures="60", turning="helped", classic=True)
-        self.assertEqual(ours, ["--option", "pictures=60", "--option", "turning=helped", "--instant-cd", "--option", "extras=on"])
+        self.assertEqual(ours, ["--option", "pictures=60", "--option", "turning=helped", "--instant-cd", "--option", "extras=on", "--option", "pace=screen"])
         self.assertEqual(classic, ["--option", "pictures=console", "--option", "turning=button"])
+        self.assertNotIn("pace=screen", native.settings("console"))                            # at the console's own speed
         self.assertEqual(native.settings("30", "button", "3/2", False)[-4:], ["--option", "level=3/2", "--option", "movies=off"])
 
     def test_launcher_knows_the_choices(self):
