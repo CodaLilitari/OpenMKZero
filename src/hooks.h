@@ -28,6 +28,10 @@ static inline void mkz_strayed(uint32_t address) {
  * gauges to it. */
 extern int mkz_own_picture, mkz_view_is_wide;
 
+/* A fast screen can show several pictures until the console's next vertical blank. The window (src/presentation/pace.h) says how many there should be,
+ * whether there is time for the n-th, and shows that one. The last one is shown with the blank. Without a window these are empty. */
+extern struct mkz_clock { int (*pictures)(int most); int (*time_for)(int n); void (*show)(int n); } mkz_clock;
+
 /* Where on the disc the film starts that is playing, or 0. The native player reads films without the disc drive's model, which knows it otherwise. */
 extern uint32_t mkz_film_sector;
 

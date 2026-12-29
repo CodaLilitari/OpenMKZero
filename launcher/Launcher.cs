@@ -39,7 +39,7 @@ namespace OpenMKZero {
     }
     sealed class Settings {
         public string edition = "port", driver = "auto", source = "auto";
-        public string pictures = "60", turning = "helped";
+        public string pictures = "screen", turning = "helped";
         public int scale = 4;
         public bool snowfall = true;
         public bool knows_port, skip_films;
@@ -62,7 +62,7 @@ namespace OpenMKZero {
         static readonly int[] Sizes = {1,2,4,6,8,9};
         static readonly string[] Drivers = {"auto","direct3d12","vulkan"};
         static readonly string[] Editions = {"port","psx","n64"};
-        static readonly string[] Pictures = {"60","30","console"};
+        static readonly string[] Pictures = {"screen","60","30","console"};
         static readonly string[] Turning = {"helped","button"};
         static Color C(int rgb) { return Ice.C(rgb); }
         readonly string root, python;

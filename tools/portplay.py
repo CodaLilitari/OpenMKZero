@@ -11,6 +11,7 @@ the game's memory. safe=True keeps Sub-Zero alive, as many of the recorded route
 from __future__ import annotations
 
 import collections
+import os
 import re
 import struct
 import subprocess
@@ -201,7 +202,7 @@ class Game:
         atomic(folder / (name + ".txt"), self.route())
 
 
-def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures="60", env=None, pace=None):
+def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures=native.PICTURES[0], env=None, pace=None):
     """Plays a route in the real window, as fast as a player sees it, with sound. Returns how evenly the pictures came, and the last one.
     pace: "screen" or "console". Without it, what the launcher does."""
     script = next((p for p in (ROOT / "checks/routes" / (route + ".txt"), work / "checks/soak" / (route + ".txt")) if p.exists()), None)
@@ -224,22 +225,27 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures="60"
         for option in options.items():
             args += ["--option", "=".join(option)]
         began = time.monotonic()
+        env = dict(os.environ if env is None else env, OPENMKZERO_MEASURE="1")
         p = subprocess.run(args, cwd=folder, env=env, capture_output=True, text=True, errors="replace", timeout=seconds + 120)
         took = time.monotonic() - began
         if not report.exists() or not picture.exists():
             raise RuntimeError("The window did not open: " + p.stderr[-300:])
         text = report.read_text(errors="replace")
         used = re.search(r"^renderer: (.+)$", text, re.M)
-        even = re.search(r"^Pictures: (\d+) shown, ([\d.]+) ms apart, ([\d.]+)% within 3 ms of that, longest ([\d.]+) ms$", text, re.M)
+        even = re.search(r"^Pictures: (\d+) shown, ([\d.]+) ms apart, ([\d.]+)% within 3 ms of that, longest ([\d.]+) ms after ([\d.]+) s$", text, re.M)
         result = {"route": route, "frames": frames, "seconds": round(took, 1), "renderer": used[1] if used else "?"}
         if even:
-            result["pictures"] = {"shown": int(even[1]), "ms_apart": float(even[2]), "percent_even": float(even[3]), "longest_ms": float(even[4])}
-        stays = re.search(r"^Refreshes: (\d+) for each picture, but another number for (\d+) of (\d+)", text, re.M)
-        if stays:                                               # where the system says when the screen refreshes: Windows
-            result["refreshes"] = {"each": int(stays[1]), "other": int(stays[2]), "of": int(stays[3])}
-        screen = re.search(r"^Screen: ([\d.]+) .*? the game at ([\d.]+)%", text, re.M)
+            result["pictures"] = {"shown": int(even[1]), "ms_apart": float(even[2]), "percent_even": float(even[3]), "longest_ms": float(even[4]), "longest_after_s": float(even[5])}
+        drawn = re.search(r"^Drawn: ([\d.]+) ms after they were handed over, the longest ([\d.]+) ms$", text, re.M)
+        if drawn:
+            result["drawn"] = {"ms": float(drawn[1]), "longest_ms": float(drawn[2])}
+        # Where the system says when the screen refreshes: Windows
+        stays = re.search(r"^Refreshes: (?:(\d+) of (\d+) pictures at the one they were made for, )?most stayed for (\d+)", text, re.M)
+        if stays:
+            result["refreshes"] = {"each": int(stays[3])} | ({"in_time": int(stays[1]), "of": int(stays[2])} if stays[1] else {})
+        screen = re.search(r"^Screen: ([\d.]+) .*? the game at ([\d.]+)%(?:.*want of time: (\d+))?", text, re.M)
         if screen:
-            result["screen"] = {"rate": float(screen[1]), "percent_speed": float(screen[2])}
+            result["screen"] = {"rate": float(screen[1]), "percent_speed": float(screen[2])} | ({"left_out": int(screen[3])} if screen[3] else {})
         sound = re.search(r"^Sound: (\d+) gaps", text, re.M)
         if sound:
             result["sound_gaps"] = int(sound[1])

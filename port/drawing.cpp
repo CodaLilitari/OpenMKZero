@@ -136,7 +136,7 @@ static void draw_mesh(const mesh *m, u32 *order, s32 shift, const u8 *glow) {
             for (u8 *at : corners) memset(at, *glow, 3);
         }
         light_quad(q, light);
-        link_in(order[band * BANDS + quad_depth], q);
+        link_in(order[in_order(m, n, band * BANDS + quad_depth)], q);
         q++;
     }
     drawing->next = q;
@@ -169,7 +169,7 @@ PORT(80025a84) void draw_part_with_pictures(obj *o, u32 *order) {
         put_colours(q, &c->at[1]);
         s32 depth = last_depth();
         light_quad(q, put_picture_on(q, *f));
-        link_in(order[m->band * BANDS + (depth >> 4)], q);
+        link_in(order[in_order(m, n, m->band * BANDS + (depth >> 4))], q);
         q++;
     }
     drawing->next = q;
@@ -202,7 +202,7 @@ PORT(80025fc8) void draw_part_of_glass(obj *o, u32 *order) {    // without a pic
         q->g0 = colour[1];
         read_point(THIRD, corners + 6);
         q->b0 = colour[2];
-        link_in(order[m->band * BANDS + last_depth()], q);
+        link_in(order[in_order(m, n, m->band * BANDS + last_depth())], q);
         next++;
     }
     drawing->next = next;
@@ -216,6 +216,7 @@ static void draw_part(obj *o, u32 *order) {
     MulMatrix0(view, &m->place, &turned);
     turn_vector(view, &place, (vec *)turned.t);
     look_through(&turned);
+    stands_at(m, place, turned.t);
     if (o->look & GLASS) draw_part_of_glass(o, order);
     else draw_part_with_pictures(o, order);
 }
@@ -235,6 +236,7 @@ static void set_mesh_view(const obj *o, mesh *m) {
         there.t[1] += camera->y;
         there.t[2] += camera->z;
         SetTransMatrix(&there);
+        stands_at(m, {}, nullptr);
         return;
     }
     S16(0x800d7668) = S16(0x800d766c) = 0;
@@ -259,6 +261,7 @@ static void set_mesh_view(const obj *o, mesh *m) {
         ScaleMatrix(&own_turn, &size);
         turn_vector(view, &place, (vec *)own_turn.t);
         look_through(&own_turn);
+        turns_at(o, place, own_turn.t);
     } else {
         place.x = m->place.t[0] + camera->x;
         place.y = m->place.t[1] + camera->y;
@@ -266,6 +269,7 @@ static void set_mesh_view(const obj *o, mesh *m) {
         MulMatrix0(view, &m->place, &turned);
         turn_vector(view, &place, (vec *)turned.t);
         look_through(&turned);
+        stands_at(m, place, turned.t);
     }
 }
 
@@ -339,6 +343,7 @@ PORT(8002419c) void draw_strips(obj *o, u32 *order) {
     const s32 *list = o->file;
     for (int n = 0; n < 17; n++) {
         const strips *all = at_address<strips>(U32(0x800d7e98) + list[n]);
+        stands_on_screen(&all->x);
         for (const strip *s = all->first; !s->end; s++) {
             const texture &t = textures[s->texture];
             sprite *q = (sprite *)new_packet();
@@ -392,10 +397,11 @@ static void object_colours(packet *q, const obj *o) {
     q->r3 = o->r[3]; q->g3 = o->g[3]; q->b3 = o->b[3];
     light_quad(q, light_of(o->palette));
 }
-static void put_object(packet *q, const obj *o, s32 depth) {
+enum { ITSELF, ON_THE_GROUND };
+static void put_object(packet *q, const obj *o, s32 depth, s32 part) {
     q->clut = o->clut;
     q->page = o->page;
-    link_in(drawing->order[o->depth * BANDS + o->fec + (depth >> (depth_shift & 31))], q);
+    link_in(drawing->order[in_order(o, part, o->depth * BANDS + o->fec + (depth >> (depth_shift & 31)))], q);
     drawing->next = q + 1;
 }
 
@@ -412,6 +418,7 @@ static void look_at_ground(const obj *o, s32 y) {
     m.t[1] = there.y;
     m.t[2] = there.z;
     SetTransMatrix(&m);
+    stands_on_ground(o, place, m.t);
 }
 static s32 four_corners(corner at[4], s32 left, s32 right, s32 top, s32 bottom) {
     s32 depth;
@@ -438,7 +445,7 @@ PORT(800245a8) void draw_shadow(obj *o) {
     memset(&q->r1, 0, 3);
     memset(&q->r2, 0, 3);
     memset(&q->r3, 0, 3);
-    put_object(q, o, depth);
+    put_object(q, o, depth, ON_THE_GROUND);
 }
 
 // And on a wet floor its picture stands upside down.
@@ -454,7 +461,7 @@ PORT(80024dc4) void draw_reflection(obj *o) {
     set_corners(q, (u16)o->u, (u16)o->v, (u16)o->w, (u16)o->h);
     object_colours(q, o);
     SetSemiTrans(q, 1);
-    put_object(q, o, depth);
+    put_object(q, o, depth, ON_THE_GROUND);
 }
 
 static void tint(obj *o) {
@@ -541,7 +548,7 @@ static void draw_picture(obj *o, u32 look) {
     else if (o->look & CUT) set_corners(q, u + w - o->f104, v, o->f104, h);
     else set_corners(q, u, v, w, h);
     object_colours(q, o);
-    put_object(q, o, depth);
+    put_object(q, o, depth, ITSELF);
 
     if (o == hero_obj && hero->on_rope) return;
     if (level != 9 || stage >= 8) draw_shadow(o);
@@ -564,6 +571,7 @@ PORT(8002316c) void draw_rope(obj *o, u32 *order) {
     place.z = r->z + camera->z;
     turn_vector(view, &place, (vec *)own_turn.t);
     SetTransMatrix(&own_turn);
+    stands_at(r, place, own_turn.t);
     o->clut = palettes[128 + o->palette].clut;
     svec p = r->points[0];
     s32 length = r->points[r->count - 1].y - p.y;
@@ -657,6 +665,7 @@ static void draw_object(obj *o, u32 look) {
     RotMatrix(&about_y, &own_turn);
     MulMatrix0(view, &own_turn, &turned);
     look_through(&turned);
+    stands_at(o, place, turned.t);
     RotTransPers(&none, &screen, &fade, &flag);
 
     if (o->kind == ROPE) draw_rope(o, drawing->order);

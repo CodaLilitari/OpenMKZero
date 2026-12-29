@@ -18,11 +18,12 @@ Python, the C compiler and SDL3. Setup and play can run offline.
    Install both images before building to let Best match compare fighter
    poses and effects. If you add the cartridge later, use Build all again.
    No games or packs are bundled.
-4. Options of the native port: Motion shows 60 or 30 pictures a second, or
-   the console's own. Turning lets Sub-Zero turn around by himself when
-   you hold the way behind him. Skip films goes straight to the game. In
-   the game, Options has two more lines: Levels begins at any level, and
-   Duels is one fight against an opponent of your choice.
+4. Options of the native port: Motion shows as many pictures as your
+   screen does (up to 240 a second), 60 or 30 of them, or the console's
+   own. Turning lets Sub-Zero turn around by himself when you hold the way
+   behind him. Skip films goes straight to the game. In the game, Options
+   has two more lines: Levels begins at any level, and Duels is one fight
+   against an opponent of your choice.
    The 4K preset selects D3D12, 9x, fullscreen, edge refinement, true color
    and expanded 16:9 during gameplay. Return to Original 4:3 if a scene
    looks wrong. The recompile's Native pad option disables memory cards.

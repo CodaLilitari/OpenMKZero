@@ -4,7 +4,7 @@
 
 OpenMKZero is a native port of *Mortal Kombat Mythologies: Sub-Zero* for PC. The PlayStation game's 1,663 routines are rewritten in C++, and the player contains no recompiled code. **Bring your own US disc.** The launcher builds the player on your computer, and it reads everything the game shows and plays from the disc.
 
-- **60 pictures a second** in step with a 60, 120 or 240 Hz screen, geometry that does not wobble, and a widescreen view that shows more of each level
+- **As many pictures a second as your screen shows**, from 60 to 240, geometry that does not wobble, and a widescreen view that shows more of each level
 - Sub-Zero can turn around by himself, without the turn button
 - **Levels** and **Duels** in the options: start anywhere, or fight one of 17 opponents
 - Loading takes a moment, not seconds
@@ -31,7 +31,7 @@ Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mort
 
 | Native port option | Choices |
 | --- | --- |
-| Motion | **60 fps** draws a picture between every two of the game's own. **30 fps** leaves those out. **As on PS1** shows the console's picture at the console's exact speed. |
+| Motion | The game makes 30 pictures a second, and the port draws others in between. **Screen rate** draws as many as the screen shows, from 60 to 240 a second in all. **60 fps** draws one in between, and **30 fps** none. **As on PS1** shows the console's picture at the console's exact speed. |
 | Turning | **By himself** turns Sub-Zero when you hold the way behind him. **Turn button only** is the original control. |
 | Skip films | Goes straight to the menu and from level to level |
 

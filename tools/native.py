@@ -17,7 +17,7 @@ from media import prepare_psx
 from work import EXE, PSY, ROOT, WINDOWS, atomic, compiler, digest, files_id, run, save, sha, verified
 
 # How the game is shown and played. The first of each is what the launcher begins with; the last is as it was on the console.
-PICTURES = ("60", "30", "console")
+PICTURES = ("screen", "60", "30", "console")
 TURNING = ("helped", "button")
 
 

@@ -7,7 +7,7 @@ The aim is the best way to play *Mythologies: Sub-Zero* on a PC: a native port t
 1. **The console's services are native.** Graphics, sound, disc, films, pads, memory cards and timers go to native code. All eight device models can be switched off.
 2. **The port can be checked.** One tool compares single routines, single calls, whole runs and random walks with the original ([how](port.md#how-it-is-checked)). An [MCP server](agent.md) lets an agent play it step by step and keep what it did as a test.
 3. **The whole game is native.** All 1,663 routines are written in C++. The player has no recompiled code in it.
-4. **The first improvements.** 60 pictures a second in step with the screen, exact geometry, a wide view that draws the neighboring rooms, short loading times, the turning help, the level list, the duels, and room for more to happen at once than the original can take.
+4. **The first improvements.** As many pictures as the screen shows, up to 240 a second, exact geometry, a wide view that draws the neighboring rooms, short loading times, the turning help, the level list, the duels, and room for more to happen at once than the original can take.
 5. **The launcher has three editions**, with the native port first.
 
 ## Next

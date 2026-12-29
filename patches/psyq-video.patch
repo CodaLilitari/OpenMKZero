@@ -77,7 +77,15 @@
      ctx->vram_h = psx_gpu_vram_2mb() ? 1024u : (uint32_t)HW_VRAM_H;
  
      ctx->dev = SDL_CreateGPUDevice(SDL_GPU_SHADERFORMAT_SPIRV | SDL_GPU_SHADERFORMAT_DXIL,
-@@ -1054,6 +1067,18 @@
+@@ -1017,6 +1030,7 @@
+ 
+     if (window && SDL_ClaimWindowForGPUDevice(ctx->dev, window)) {
+         ctx->has_swapchain = 1;
++        mkz_show_the_newest(ctx);
+         if (ctx->cfg.unthrottled &&
+             SDL_WindowSupportsGPUPresentMode(ctx->dev, window, SDL_GPU_PRESENTMODE_IMMEDIATE)) {
+             SDL_SetGPUSwapchainParameters(ctx->dev, window,
+@@ -1054,6 +1068,18 @@
      ctx->present_rgba_pipe = create_present_pipeline(ctx->dev, pres_vs, pres_fs,
                                                       SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM);
      if (!ctx->present_rgba_pipe) ok = 0;
@@ -96,7 +104,7 @@
      if (ctx->has_swapchain) {
          SDL_GPUTextureFormat sfmt = SDL_GetGPUSwapchainTextureFormat(ctx->dev, window);
          ctx->present_swap_pipe = create_present_pipeline(ctx->dev, pres_vs, pres_fs, sfmt);
-@@ -1144,6 +1169,7 @@
+@@ -1144,6 +1170,7 @@
          if (ctx->dump_dir) SDL_CreateDirectory(ctx->dump_dir);
      }
      if (ctx->cfg.texture_pack_dir && ctx->cfg.texture_pack_dir[0]) {
@@ -104,7 +112,7 @@
          SDL_EnumerateDirectory(ctx->cfg.texture_pack_dir, scan_pack_dir_cb, ctx);
          if (ctx->pack_count > 0) {
              pack_rebuild_htab(ctx);
-@@ -1155,6 +1181,7 @@
+@@ -1155,6 +1182,7 @@
          ctx->vram_gen = 1u;
      }
  
@@ -112,7 +120,7 @@
      /* Sync GTE widescreen projection scale with configured aspect mode */
      if (ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE) psx_gte_set_widescreen(3, 4);
      else psx_gte_set_widescreen(1, 1);
-@@ -1181,6 +1208,8 @@
+@@ -1181,6 +1209,8 @@
                  ctx->fences[i] = NULL;
              }
          }
@@ -121,7 +129,7 @@
          if (ctx->vbuf) SDL_ReleaseGPUBuffer(ctx->dev, ctx->vbuf);
          if (ctx->vbuf_tbuf) SDL_ReleaseGPUTransferBuffer(ctx->dev, ctx->vbuf_tbuf);
          if (ctx->pix_tbuf) SDL_ReleaseGPUTransferBuffer(ctx->dev, ctx->pix_tbuf);
-@@ -1198,6 +1227,8 @@
+@@ -1198,6 +1228,8 @@
          }
          for (int i = 0; i < PIPE_COUNT; i++)
              if (ctx->prim_pipes[i]) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->prim_pipes[i]);
@@ -130,7 +138,7 @@
          if (ctx->present_swap_pipe) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->present_swap_pipe);
          if (ctx->present_rgba_pipe) SDL_ReleaseGPUGraphicsPipeline(ctx->dev, ctx->present_rgba_pipe);
          if (ctx->has_swapchain && ctx->window) SDL_ReleaseWindowFromGPUDevice(ctx->dev, ctx->window);
-@@ -1214,6 +1245,8 @@
+@@ -1214,6 +1246,8 @@
      frame_free(&ctx->frames[1]);
      free(ctx->blits);
      free(ctx->vram_cpu);
@@ -139,7 +147,7 @@
      free(ctx->dump_dir);
      free(ctx->dumped_hashes);
      free(ctx->pack_entries);
-@@ -1343,6 +1376,7 @@
+@@ -1343,6 +1377,7 @@
      uint64_t rtps_now = psx_gte_rtps_count();
      int had_3d = (rtps_now != ctx->last_rtps_count);
      ctx->last_rtps_count = rtps_now;
@@ -147,7 +155,7 @@
      if (psx_render_filter) filter_frame(&ctx->frames[ctx->rec_idx]);
  
      SDL_LockMutex(ctx->mu);
-@@ -1355,6 +1389,7 @@
+@@ -1355,6 +1390,7 @@
          ctx->rec_idx ^= 1;
          frame_clear(&ctx->frames[ctx->rec_idx]);
          ctx->has_pending = 1;
@@ -155,7 +163,16 @@
      }
      SDL_UnlockMutex(ctx->mu);
  }
-@@ -1847,6 +1882,7 @@
+@@ -1551,7 +1587,7 @@
+     }
+     uint32_t vram_flag = (ctx->vram_h > 512u) ? FLAG_VRAM_2MB : 0u;
+     if (f->vtx_count > 0) {
+-        memcpy(vmap, f->verts, (size_t)f->vtx_count * sizeof(hw_vertex));
++        mkz_copy_corners(vmap, f->verts, f->vtx_count);
+         if (vram_flag) {
+             for (uint32_t i = 0; i < f->vtx_count; i++) vmap[i].flags |= vram_flag;
+         }
+@@ -1847,6 +1883,7 @@
  static void encode_present(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd,
                             SDL_GPUTexture *target, uint32_t tw, uint32_t th,
                             SDL_GPUGraphicsPipeline *pipe, int apply_aspect) {
@@ -163,7 +180,7 @@
      SDL_GPUColorTargetInfo cti;
      memset(&cti, 0, sizeof cti);
      cti.texture = target;
-@@ -1880,6 +1916,11 @@
+@@ -1880,6 +1917,11 @@
          }
      }
      SDL_SetGPUViewport(rp, &vp);
@@ -175,7 +192,7 @@
      SDL_BindGPUGraphicsPipeline(rp, pipe);
  
      SDL_GPUTextureSamplerBinding sbs[2] = {
-@@ -1887,7 +1928,7 @@
+@@ -1887,7 +1929,7 @@
          {ctx->vram_color, (ctx->cfg.filter_linear || apply_aspect) ? ctx->samp_linear : ctx->samp_nearest},
      };
      if (!apply_aspect) sbs[1].sampler = ctx->samp_nearest; /* exact 1:1 texel readback for PPM */
@@ -184,7 +201,7 @@
  
      present_uniforms pu = {
          ctx->last_disp.x, ctx->last_disp.y, ctx->last_disp.w, ctx->last_disp.h,
-@@ -1916,6 +1957,7 @@
+@@ -1916,6 +1958,7 @@
  
      /* Fast path: nothing to replay on GPU and no swapchain present requested. */
      if (work_idx >= 0 && !present_now && !ctx->need_present &&
@@ -192,7 +209,7 @@
          ctx->frames[work_idx].op_count == 0 && ctx->vram_raw_inited &&
          ctx->vram_color_inited && !ctx->pending_full_blit) {
          SDL_LockMutex(ctx->mu);
-@@ -1945,6 +1987,7 @@
+@@ -1945,6 +1988,7 @@
  
      if (work_idx >= 0) {
          replay_frame(ctx, cmd, &ctx->frames[work_idx]);
@@ -200,7 +217,15 @@
          SDL_LockMutex(ctx->mu);
          ctx->has_pending = 0;
          SDL_SignalCondition(ctx->cond);
-@@ -1978,8 +2021,11 @@
+@@ -1966,6 +2010,7 @@
+     }
+ 
+     ctx->fences[ctx->fence_idx] = SDL_SubmitGPUCommandBufferAndAcquireFence(cmd);
++    if (work_idx >= 0 && present_now) mkz_note_picture(ctx, ctx->fences[ctx->fence_idx]);
+     ctx->fence_idx ^= 1;
+     return work_idx >= 0 ? 1 : 0;
+ }
+@@ -1978,8 +2023,11 @@
      uint32_t w = ctx->last_disp.w ? ctx->last_disp.w : 320u;
      uint32_t h = ctx->last_disp.h ? ctx->last_disp.h : 240u;
      uint32_t scale = ctx->last_disp.rgb24 ? 1u : (uint32_t)ctx->cfg.res_scale;
@@ -212,7 +237,7 @@
      uint32_t bytes = pw * ph * 4u;
  
      SDL_GPUTextureCreateInfo ti;
-@@ -2058,7 +2104,7 @@
+@@ -2058,7 +2106,7 @@
  void psx_gpu_hw_set_res_scale(psx_gpu_hw_ctx *ctx, int scale) {
      if (!ctx) return;
      if (scale < 1) scale = 1;
@@ -248,7 +273,7 @@
  
  static void on_frame(uint64_t frame) {
      psx_net_pad input[2];
-+    if (mkz_pace.on) mkz_pace_picture();        /* and then the newest buttons */
++    if (mkz_pace.on) mkz_pace_blank();          /* and then the newest buttons */
      script_pokes(&script, frame);
      script_pokes(&script2, frame);
      SDL_LockMutex(lock);
@@ -278,7 +303,15 @@
  
      SDL_Renderer *renderer = NULL;
      if (try_gpu) {
-@@ -838,6 +848,7 @@
+@@ -810,6 +820,7 @@
+         }
+     }
+     if (!gpu_hw) {
++        psx_gte_set_widescreen(1, 1);           /* this one draws in the old shape */
+         renderer = SDL_CreateRenderer(window, NULL);
+         if (!renderer) {
+             fprintf(stderr, "SDL renderer: %s\n", SDL_GetError());
+@@ -838,6 +849,7 @@
      }
      refresh_gamepads();
      poll_pad();
@@ -286,7 +319,7 @@
      SDL_Thread *guest = SDL_CreateThread(guest_thread, "guest", NULL);
      if (!guest) {
          fprintf(stderr, "SDL_CreateThread: %s\n", SDL_GetError());
-@@ -878,10 +889,10 @@
+@@ -878,10 +890,10 @@
                  else running = 0;
              }
              else if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F11)
@@ -299,7 +332,7 @@
                  update_gpu_title(window);
              } else if (gpu_hw && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F2) {
                  psx_gpu_hw_set_filter(gpu_hw, !psx_gpu_hw_filter(gpu_hw));
-@@ -976,7 +987,9 @@
+@@ -976,7 +988,9 @@
                          psx_last_run.stop_pc, psx_last_run.message);
              }
          }
@@ -310,7 +343,7 @@
      }
  
      SDL_SetAtomicInt(&want_quit, 1);
-@@ -1019,11 +1032,13 @@
+@@ -1019,11 +1033,13 @@
                      aspects[psx_gpu_hw_aspect_mode(gpu_hw) & 3],
                      psx_gpu_hw_filter(gpu_hw) ? "linear" : "nearest",
                      psx_gpu_hw_dither(gpu_hw) ? "15-bit dither" : "24-bit true color");

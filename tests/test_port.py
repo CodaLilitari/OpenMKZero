@@ -136,7 +136,7 @@ class Port(unittest.TestCase):
 
     def test_settings(self):
         ours, classic = native.settings(), native.settings(pictures="60", turning="helped", classic=True)
-        self.assertEqual(ours, ["--option", "pictures=60", "--option", "turning=helped", "--instant-cd", "--option", "extras=on", "--option", "pace=screen"])
+        self.assertEqual(ours, ["--option", "pictures=screen", "--option", "turning=helped", "--instant-cd", "--option", "extras=on", "--option", "pace=screen"])
         self.assertEqual(classic, ["--option", "pictures=console", "--option", "turning=button"])
         self.assertNotIn("pace=screen", native.settings("console"))                            # at the console's own speed
         self.assertEqual(native.settings("30", "button", "3/2", False)[-4:], ["--option", "level=3/2", "--option", "movies=off"])

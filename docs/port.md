@@ -17,9 +17,10 @@ A build takes about half a minute, because there is no translation step.
 
 | `play` option | What it does |
 | --- | --- |
-| `--pictures 60` (default) | The player draws the scene itself: once for every picture of the game, and once more halfway to the next one |
-| `--pictures 30` | The same without the pictures in between |
-| `--pictures console` | The game's own picture, with corners cut to whole dots, a moment later than the other two, and at the console's exact speed |
+| `--pictures screen` (default) | The player draws the scene itself: once for each of the 30 pictures the game makes in a second, and [in between](#pictures-in-between) as often as the screen can show it, up to 240 times a second in all |
+| `--pictures 60` | The same with one picture in between |
+| `--pictures 30` | None in between |
+| `--pictures console` | The game's own picture, with corners cut to whole dots, a moment later than the others, and at the console's exact speed |
 | `--turning helped` (default) | Sub-Zero turns by himself when the way behind him is held for eight frames, or two while running. He still backs away from an opponent in front of him. |
 | `--turning button` | Only the turn button turns him |
 | `--level 3` or `--level 3/2` | A new game begins at this level, or at a stage of it: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress |
@@ -74,16 +75,26 @@ The game itself runs exactly as before, thirty times a second. The player's own 
 
 One addition can change what happens, and only where the original goes astray. The game has places for 60 processes, and in the levels of water up to 57 of them were taken in the comparisons. When none is left, nobody comes to form what an opponent is about to throw, and the original can stop with a bad memory access. The player has 60 more places, in memory the console does not have.
 
+### Pictures in between
+
+For a picture between two of the game's own, the player takes the game's state from both and puts everything a part of the way from one to the other: the camera, everybody, lifts, ropes and the sky.
+
+The console knows places in whole units only. Near Sub-Zero one of them is four and a half dots wide in 4K, so a quarter of a small step would be nothing or too much. [picture.cpp](../port/picture.cpp) adds to every corner what the whole units leave out. Measured at 3× in a slow walk with 240 pictures a second: without that, the floor stood still in every fourth picture and moved by 1.05 dots in the others. Now it moves by 0.86 dots in each.
+
+What hides what does not change before the next picture of the game. The console decides that by a rough sum, and in between two walls could change places to and fro.
+
 ### In step with the screen
 
 The console showed 59.81 pictures a second. On a screen with 60 or 120 refreshes a second, one of them has to stay for a refresh too long every few seconds. More of them do when one takes longer to draw than the one before it. [pace.h](../src/presentation/pace.h) avoids both on Windows, which says when the screen refreshes.
 
 - The game goes as fast as the screen if that differs by less than 1%. At 60, 120 and 240 refreshes the game and its music are 0.3% faster than on the console.
-- Each picture is handed over in the middle between two refreshes, so a millisecond or two more or less does not matter.
-- The next one is begun as late as possible, and only then the buttons are read. Before, they were read first and most of the waiting came after it.
+- A screen with 120, 180 or 240 refreshes shows a new picture with each of them.
+- Each picture is handed over in the middle between two refreshes, or 3 ms before one where that is earlier. So a millisecond more or less does not matter. When one is late, the next one takes its place, and nothing piles up.
+- The game goes on as late as possible, and only then the buttons are read.
 - The queue of the sound is kept as short as the sound device allows. For that the sound is played a few hundredths of a percent faster or slower.
+- Pictures in between are left out when there is no time for them. If that happens often, there are none for ten seconds, then for twenty and so on. So a slow computer keeps the game's speed.
 
-On other screens, such as 144 Hz, and on Linux the pictures come evenly at the console's rate. `--pictures console` and `--classic` leave all of this out, and so do the recompiled players. `-- --option pace=console` leaves out only this. No comparison is affected: how fast the game runs does not change what happens in it.
+Other screens get the console's rate or a multiple of it, evenly spaced: 60 pictures a second at 75 or 100 Hz, 120 at 144 or 165 Hz. The same goes for Linux, which does not say when the screen refreshes. `--pictures console` and `--classic` leave all of this out, and so do the recompiled players. `-- --option pace=console` leaves out only this. No comparison is affected: how fast the game runs does not change what happens in it.
 
 ### Empty pointers
 

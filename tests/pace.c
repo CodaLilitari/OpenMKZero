@@ -8,30 +8,44 @@
 static int wrong;
 #define CHECK(what, ...) do { if (!(what)) { wrong = 1; printf(__VA_ARGS__); printf("\n"); } } while (0)
 
-/* Plays `pictures` on a screen with this many refreshes a second. A picture takes 2 to 5 ms to draw, and one of each 700 takes 60.
- * Returns how many of them stay for another number of refreshes than `times`, and how fast the game went. */
-static unsigned play(double rate, int told, unsigned pictures, unsigned times, double *speed) {
+typedef struct { double speed; unsigned pictures, planned, late, uneven, left_out, rests; } result;
+
+enum { NOTHING, HOW_OFTEN, WHEN };                /* what the system says of the refreshes */
+/* So many vertical blanks of the console's on a screen with `rate` refreshes a second. A turn of the game takes `turn` ms or up to half as much more,
+ * and each picture `draw` ms, up to `most` of them a blank. One turn of each 700 takes 60 ms: what comes right after it does not count. */
+static result play(double rate, int told, unsigned blanks, int most, double turn, double draw) {
     enum { SLOW = 700 };
     const double game = PSX_CYCLES_PER_FRAME * 1e9 / 33868800, period = 1e9 / rate;
-    double now = 5 * MKZ_MS, seen = 0, first = 0;
-    unsigned uneven = 0;
+    double now = 100 * MKZ_MS, seen = 0, first = now, usual = 0;
+    result r = {0};
     uint32_t dice = 1;
     mkz_pacer p;
     mkz_pacer_start(&p, game, now);
-    for (unsigned n = 0; n < pictures; n++) {
+    for (unsigned n = 0; n < blanks; n++) {
         dice = dice * 1664525 + 1013904223;
-        now += n % SLOW == SLOW - 1 ? 60 * MKZ_MS : (2 + (dice >> 16) % 3000 / 1000.0) * MKZ_MS;
-        now = fmax(now, mkz_pacer_ready(&p, now));
-        double shown = ceil((now + .3 * MKZ_MS) / period);                      /* the refresh that shows it first */
-        if (n > 20 && n % SLOW > 20 && n % SLOW < SLOW - 1) uneven += shown - seen != times;
-        seen = shown;
-        if (!n) first = now;
-        double jitter = ((dice >> 8) % 200 / 100.0 - 1) * .1 * MKZ_MS;          /* the system is not exact either */
-        now = fmax(now, mkz_pacer_next(&p, told ? period : 0, floor(now / period) * period + jitter));
-        p.began = now;
+        double more = 1 + (dice >> 16) % 500 / 1000.0, jitter = ((dice >> 8) % 200 / 100.0 - 1) * .1 * MKZ_MS;     /* the system is not exact either */
+        int counts = n > 20 && n % SLOW > 20 && n % SLOW < SLOW - 1;
+        now += (n % SLOW == SLOW - 1 ? 60 : turn * more) * MKZ_MS;
+        for (int each = mkz_pacer_pictures(&p, most), k = 1; k <= each; k++) {
+            if (k < each && !mkz_pacer_time_for(&p, now, k)) { r.uneven += counts; continue; }
+            now += draw * more * MKZ_MS;
+            double due = mkz_pacer_ready(&p, now, k), stays = p.fits ? p.refreshes / each : 0;
+            now = fmax(now, due);
+            double shown = ceil((now + .3 * MKZ_MS) / period);                  /* the refresh that shows it first */
+            r.pictures++;
+            r.planned += p.fits != 0;
+            r.late += counts && p.fits && !(shown * period > due && shown * period < due + period);
+            r.uneven += counts && shown - seen != usual;
+            seen = shown;
+            usual = stays;
+        }
+        now = fmax(now, mkz_pacer_next(&p, told ? period : 0, told == WHEN ? floor(now / period) * period + jitter : 0));
+        p.went_on = now;
     }
-    *speed = pictures * game / (now - first);
-    return uneven;
+    r.speed = blanks * game / (now - first);
+    r.left_out = p.left_out;
+    r.rests = (unsigned)p.rests;
+    return r;
 }
 
 /* Ten minutes of sound on a device that takes so many samples `every` nanoseconds. Returns how often there were not enough, but for the first second. */
@@ -61,27 +75,38 @@ static unsigned ring(double at_once, double every, double *usual, double *most) 
 }
 
 int main(void) {
-    double speed;
-    static const struct { double rate; unsigned times; double speed; } fits[] = {{60, 1, 1.0029}, {59.94, 1, 1.0019}, {120, 2, 1.0029}, {119.88, 2, 1.0019}, {240, 4, 1.0029}};
+    static const struct { double rate; int most, pictures; double speed; } fits[] = {       /* pictures: for each blank after the first */
+        {60, 1, 1, 1.0029}, {59.94, 4, 1, 1.0019}, {120, 1, 1, 1.0029}, {120, 4, 2, 1.0029}, {119.88, 4, 2, 1.0019}, {180, 2, 1, 1.0029}, {180, 4, 3, 1.0029},
+        {240, 2, 2, 1.0029}, {240, 4, 4, 1.0029}, {360, 4, 3, 1.0029}};
     for (unsigned n = 0; n < sizeof fits / sizeof *fits; n++) {
-        unsigned uneven = play(fits[n].rate, 1, 20000, fits[n].times, &speed);
-        CHECK(!uneven, "%.2f refreshes: %u pictures stay too long or not long enough", fits[n].rate, uneven);
-        CHECK(fabs(speed - fits[n].speed) < .0004, "%.2f refreshes: the game is %.4f times as fast", fits[n].rate, speed);
+        double rate = fits[n].rate;
+        result r = play(rate, WHEN, 20000, fits[n].most, 1, .7);
+        CHECK(r.pictures == r.planned + 1 && r.pictures + r.left_out == 1 + 19999u * (unsigned)fits[n].pictures && r.left_out < 28 * 13 && !r.rests,
+              "%.2f refreshes: %u pictures, %u left out, %u rests", rate, r.pictures, r.left_out, r.rests);
+        CHECK(!r.late && !r.uneven, "%.2f refreshes: %u pictures are late and %u stay too long or not long enough", rate, r.late, r.uneven);
+        CHECK(fabs(r.speed - fits[n].speed) < .0004, "%.2f refreshes: the game is %.4f times as fast", rate, r.speed);
     }
-    static const double others[] = {50, 75, 100, 144, 165};
-    for (unsigned n = 0; n < sizeof others / sizeof *others; n++) {
-        play(others[n], 1, 20000, 1, &speed);
-        CHECK(fabs(speed - 1) < .0003, "%.2f refreshes: the game is %.4f times as fast", others[n], speed);
+    static const struct { double rate; int pictures; } others[] = {{50, 1}, {75, 1}, {100, 1}, {144, 2}, {165, 2}, {200, 3}};
+    for (unsigned n = 0; n < 2 * sizeof others / sizeof *others; n++) {
+        double rate = others[n / 2].rate;
+        result r = play(rate, n % 2 ? HOW_OFTEN : WHEN, 20000, 4, 1, .7);
+        CHECK(!r.planned && r.pictures + r.left_out == 1 + 19999u * (unsigned)others[n / 2].pictures && r.left_out < 28 * 13,
+              "%.2f refreshes: %u pictures, %u left out", rate, r.pictures, r.left_out);
+        CHECK(fabs(r.speed - 1) < .0003, "%.2f refreshes: the game is %.4f times as fast", rate, r.speed);
     }
-    play(60, 0, 20000, 1, &speed);
-    CHECK(fabs(speed - 1) < .0003, "without the screen's clock the game is %.4f times as fast", speed);
+    result r = play(120, HOW_OFTEN, 20000, 4, 1, .7);
+    CHECK(r.pictures + r.left_out == 39999 && fabs(r.speed - 1) < .0003, "120 refreshes, nobody knows when: %u pictures, the game is %.4f times as fast", r.pictures, r.speed);
+    r = play(60, NOTHING, 20000, 4, 2, 2);
+    CHECK(r.pictures == 20000 && fabs(r.speed - 1) < .0003, "without the screen's clock there are %u pictures, and the game is %.4f times as fast", r.pictures, r.speed);
+    r = play(120, WHEN, 20000, 4, 1, 9);                                           /* a slow computer keeps the game's speed, and gives the pictures in between up */
+    CHECK(fabs(r.speed - 1.0029) < .0004 && r.rests > 2 && r.left_out < 200, "a slow computer: the game is %.4f times as fast, %u pictures left out, %u rests", r.speed, r.left_out, r.rests);
 
     mkz_pacer p;                                                                /* a second lost is lost, a tenth is caught up with */
     mkz_pacer_start(&p, 16 * MKZ_MS, 0);
-    CHECK(mkz_pacer_ready(&p, 1000 * MKZ_MS) == 1000 * MKZ_MS, "it tries to catch up with a second");
+    CHECK(mkz_pacer_ready(&p, 1000 * MKZ_MS, 1) == 1000 * MKZ_MS, "it tries to catch up with a second");
     CHECK(mkz_pacer_next(&p, 0, 0) <= 1016 * MKZ_MS, "and waits");
     mkz_pacer_start(&p, 16 * MKZ_MS, 0);
-    CHECK(mkz_pacer_ready(&p, 100 * MKZ_MS) == 0 && mkz_pacer_next(&p, 0, 0) < 16 * MKZ_MS, "it does not catch up with a tenth");
+    CHECK(mkz_pacer_ready(&p, 100 * MKZ_MS, 1) == 0 && mkz_pacer_next(&p, 0, 0) < 16 * MKZ_MS, "it does not catch up with a tenth");
 
     for (int device = 0; device < 6; device++) {                                /* sound: no gaps, and none of it waits for long */
         static const double takes[] = {441, 882, 940}, clocks[] = {.9999, 1.0001};

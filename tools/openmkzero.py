@@ -56,7 +56,7 @@ def main():
     play = cmds.add_parser("play", help="launch the native port, or with --recomp the recompiled PS1 game")
     play.add_argument("--recomp", action="store_true", help="the recompiled player")
     play.add_argument("--pictures", choices=native.PICTURES, default=native.PICTURES[0],
-                      help="how many a second: 60 with one in between, 30 of the native ones, or shown as on the console")
+                      help="how many a second: as many as the screen shows (60 to 240), 60, 30 with none in between, or shown as on the console")
     play.add_argument("--turning", choices=native.TURNING, default=native.TURNING[0], help="he turns by himself, or only with the button")
     play.add_argument("--level", help="where a new game begins: a level, or a stage of it, as in 3 or 3/2")
     play.add_argument("--no-films", action="store_true")

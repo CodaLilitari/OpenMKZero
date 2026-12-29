@@ -7,6 +7,7 @@ extern uint32_t mkz_disc_cursor(void);
 extern int mkz_own_picture, mkz_view_is_wide;             /* src/hooks.h */
 extern uint32_t mkz_film_sector;
 extern int mkz_screen_clock(double *period, double *refresh);        /* pace.h */
+extern double mkz_planned;
 
 static void mkz_open_tiles(psx_gpu_hw_ctx *ctx, const char *dir) {
     char *path=NULL;
@@ -84,32 +85,75 @@ static int mkz_status_strip(hw_frame *f) {
     return changed;
 }
 
-/* How evenly new pictures reach the window. A picture that is shown again does not count. The guest thread
- * counts what it hands over, the main thread notes the time when it draws into the window. The first refresh
- * of the screen after that is taken for the one that shows it. */
-static SDL_AtomicInt mkz_handed_over;
+/* The corners of the frame's triangles on their way to the graphics card. In the native player's pictures an edge can stand anywhere, now and then right on
+ * the middle of a dot. There rounding would decide between the texel at the edge and whatever lies beside it in video memory, so the
+ * corners take their texels from a little farther inside. */
+static void mkz_copy_corners(hw_vertex *to, const hw_vertex *from, uint32_t count) {
+    const float little=1.0f/256;
+    if (!mkz_own_picture) { memcpy(to,from,(size_t)count*sizeof *to); return; }
+    for (; count>=3; count-=3, from+=3, to+=3) {
+        float u=SDL_min(from[0].u,SDL_min(from[1].u,from[2].u)), v=SDL_min(from[0].v,SDL_min(from[1].v,from[2].v));
+        for (int i=0; i<3; i++) {
+            hw_vertex c=from[i];
+            c.u+=c.u>u ? -little : little;                /* all three can have the same one */
+            c.v+=c.v>v ? -little : little;
+            to[i]=c;
+        }
+    }
+}
+
+/* Pictures that come in step with the screen need no queue. In one, a late picture would hold up all that follow. */
+static void mkz_show_the_newest(psx_gpu_hw_ctx *ctx) {
+    const char *pace=psx_game_option("pace");
+    if (!pace || strcmp(pace,"screen") || !SDL_WindowSupportsGPUPresentMode(ctx->dev,ctx->window,SDL_GPU_PRESENTMODE_MAILBOX)) return;
+    SDL_SetGPUAllowedFramesInFlight(ctx->dev,3);          /* one on the screen, one that waits and one in work */
+    SDL_SetGPUSwapchainParameters(ctx->dev,ctx->window,SDL_GPU_SWAPCHAINCOMPOSITION_SDR,SDL_GPU_PRESENTMODE_MAILBOX);
+}
+
+/* How evenly the pictures reach the window. The guest thread notes when it hands one over, the main thread when it has been
+ * drawn. The first refresh of the screen after that is taken for the one that shows it. With OPENMKZERO_MEASURE a picture counts as
+ * drawn when the graphics card has finished it, otherwise when it has got the orders. */
+typedef struct { double planned; Uint64 handed; } mkz_times;
+static mkz_times mkz_handed[2];                           /* one for each of ctx->frames */
 static struct {
-    int count; Uint64 last;
+    mkz_times of;                                         /* the picture in work */
+    Uint64 first, last, longest, longest_at;
     unsigned gaps; Uint32 gap[1<<16];                     /* microseconds */
     double seen; unsigned stays[8];                       /* for how many refreshes, 7 or more in the last */
+    unsigned planned, in_time;
+    unsigned drawn; double work, most;                    /* milliseconds */
 } mkz_shown;
-static void mkz_note_picture(void) {
-    int count=SDL_GetAtomicInt(&mkz_handed_over);
-    if (count==mkz_shown.count) return;
-    Uint64 now=SDL_GetTicksNS();
+static void mkz_note_picture(psx_gpu_hw_ctx *ctx, SDL_GPUFence *fence) {
+    static int measure=-1;
     double period, refresh, seen=0;
-    if (mkz_shown.last && mkz_shown.gaps<SDL_arraysize(mkz_shown.gap))
-        mkz_shown.gap[mkz_shown.gaps++]=(Uint32)((now-mkz_shown.last)/1000);
+    if (measure<0) measure=SDL_getenv("OPENMKZERO_MEASURE")!=NULL;
+    if (measure && fence) SDL_WaitForGPUFences(ctx->dev,true,&fence,1);
+    Uint64 now=SDL_GetTicksNS();
+    if (measure) {
+        double work=(double)(now-mkz_shown.of.handed)/1e6;
+        mkz_shown.drawn++;
+        mkz_shown.work+=work;
+        if (work>mkz_shown.most) mkz_shown.most=work;
+    }
+    if (!mkz_shown.last) mkz_shown.first=now;
+    else {
+        Uint64 gap=now-mkz_shown.last;
+        if (gap>mkz_shown.longest) { mkz_shown.longest=gap; mkz_shown.longest_at=now; }
+        if (mkz_shown.gaps<SDL_arraysize(mkz_shown.gap)) mkz_shown.gap[mkz_shown.gaps++]=(Uint32)(gap/1000);
+    }
     if (mkz_screen_clock(&period,&refresh)) {
         seen=refresh+SDL_ceil(((double)now-refresh)/period)*period;
         if (mkz_shown.seen) {
             unsigned stays=(unsigned)SDL_floor((seen-mkz_shown.seen)/period+0.5);
             mkz_shown.stays[stays<7 ? stays : 7]++;
         }
+        if (mkz_shown.of.planned) {                       /* less than a refresh before the one that should show it */
+            mkz_shown.planned++;
+            mkz_shown.in_time+=seen<mkz_shown.of.planned+period;
+        }
     }
     mkz_shown.seen=seen;
     mkz_shown.last=now;
-    mkz_shown.count=count;
 }
 static int SDLCALL mkz_shorter(const void *a, const void *b) {
     Uint32 x=*(const Uint32 *)a, y=*(const Uint32 *)b;
@@ -119,18 +163,18 @@ static void mkz_shown_report(FILE *out) {
     if (mkz_shown.gaps<2) return;
     SDL_qsort(mkz_shown.gap,mkz_shown.gaps,sizeof *mkz_shown.gap,mkz_shorter);
     Uint32 usual=mkz_shown.gap[mkz_shown.gaps/2];
-    unsigned even=0, all=0, most=0;
+    unsigned even=0, most=0;
     for (unsigned i=0; i<mkz_shown.gaps; i++) even+=mkz_shown.gap[i]+3000>=usual && mkz_shown.gap[i]<=usual+3000;
-    fprintf(out,"Pictures: %u shown, %.2f ms apart, %.1f%% within 3 ms of that, longest %.1f ms\n",mkz_shown.gaps+1,
-            usual/1000.0,100.0*even/mkz_shown.gaps,mkz_shown.gap[mkz_shown.gaps-1]/1000.0);
-    for (unsigned i=0; i<8; i++) {
-        all+=mkz_shown.stays[i];
-        if (mkz_shown.stays[i]>mkz_shown.stays[most]) most=i;
-    }
-    if (!all) return;
-    fprintf(out,"Refreshes: %u for each picture, but another number for %u of %u (",most,all-mkz_shown.stays[most],all);
+    fprintf(out,"Pictures: %u shown, %.2f ms apart, %.1f%% within 3 ms of that, longest %.1f ms after %.1f s\n",mkz_shown.gaps+1,
+            usual/1000.0,100.0*even/mkz_shown.gaps,mkz_shown.longest/1e6,(mkz_shown.longest_at-mkz_shown.first)/1e9);
+    if (mkz_shown.drawn) fprintf(out,"Drawn: %.1f ms after they were handed over, the longest %.1f ms\n",mkz_shown.work/mkz_shown.drawn,mkz_shown.most);
+    for (unsigned i=0; i<8; i++) if (mkz_shown.stays[i]>mkz_shown.stays[most]) most=i;
+    if (!mkz_shown.stays[most]) return;
+    fprintf(out,"Refreshes: ");
+    if (mkz_shown.planned) fprintf(out,"%u of %u pictures at the one they were made for, ",mkz_shown.in_time,mkz_shown.planned);
+    fprintf(out,"most stayed for %u (",most);
     for (unsigned i=0; i<8; i++) fprintf(out,"%s%u",i ? " " : "",mkz_shown.stays[i]);
-    fprintf(out," stayed for 0, 1, 2 and so on)\n");
+    fprintf(out," for 0, 1, 2 and so on)\n");
 }
 /* The window's thread rests here until there is something to draw, and looks after the window in between. */
 void mkz_wait_for_picture(psx_gpu_hw_ctx *ctx) {
@@ -142,7 +186,7 @@ void mkz_wait_for_picture(psx_gpu_hw_ctx *ctx) {
 /* The guest owns submitted[rec_idx] until handoff. The main thread uses the
  * other slot and never reaches into guest RAM. */
 static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world) {
-    SDL_AddAtomicInt(&mkz_handed_over,1);
+    mkz_handed[ctx->rec_idx]=(mkz_times){mkz_planned,SDL_GetTicksNS()};
     mkz_view_is_wide = ctx->cfg.aspect == PSX_ASPECT_16_9_WIDE;
     if (world && !d.rgb24 && psx_gte_widescreen_enabled() && !mkz_own_picture)
         ctx->hud_frames += mkz_status_strip(&ctx->frames[ctx->rec_idx]) != 0;
@@ -157,6 +201,7 @@ static void mkz_submit(psx_gpu_hw_ctx *ctx, psx_gpu_hw_display_info d, int world
 
 static void mkz_upload_movie(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd, int index) {
     mkz_film *m=ctx->cinema;
+    mkz_shown.of=mkz_handed[index];
     if (!m) return;
     const mkz_frame *p=&m->submitted[index];
     if (!p->width) { ctx->movie_visible=0; m->previous.width=0; return; }
@@ -195,7 +240,6 @@ static void mkz_upload_movie(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd, int
 
 static int mkz_blit_movie(psx_gpu_hw_ctx *ctx, SDL_GPUCommandBuffer *cmd,
                           SDL_GPUTexture *target, unsigned w, unsigned h, int aspect) {
-    if (aspect) mkz_note_picture();                       /* it is the window's, not a readback */
     if (!ctx->movie_visible || !ctx->last_disp.rgb24 || ctx->last_disp.disabled) return 0;
     SDL_GPUBlitInfo b={0};
     b.load_op=SDL_GPU_LOADOP_CLEAR;

@@ -156,7 +156,7 @@ namespace OpenMKZero {
             View(output,"launcher");
             string cmd=PlayCommand();
             const string preset=" --packs textures,movies,sounds --fullscreen --edges -- --renderer gpu --gpu-driver direct3d12 --res-scale 9 --widescreen --texture-filter nearest --true-color";
-            if(cmd!="play --pictures 60 --turning helped"+preset) throw new Exception("Bad preset flags "+cmd);
+            if(cmd!="play --pictures screen --turning helped"+preset) throw new Exception("Bad preset flags "+cmd);
             cfg=new Settings(); Adopt(state,true);
             if(PlayCommand()!=cmd) throw new Exception("Launcher settings did not persist");
             File.WriteAllText(Path.Combine(output,"gui-play.txt"),cmd);

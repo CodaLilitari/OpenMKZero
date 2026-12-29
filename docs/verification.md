@@ -11,35 +11,38 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Routines | 1,663 of 1,663 are native, for 675,340 bytes of the original's code. Another 533 on the disc are not needed: 445 have no caller, and the rest are parts of other routines or belong to the driver's and the system's own start. |
 | Recorded routes | All 130 routes in `checks/routes` agree to the end with the finished player: 6,267,460 turns. They lead through every level, against every opponent, and through menus, passwords, saving and films. |
 | From level to level | One of these routes, `whole`, goes through the end of every level in a single run: from the Temple's scroll past the gods of wind, water and fire, out of the Prison and over the Bridge to Quan Chi, Shinnok, the gate and the title. Changes to the memory move Sub-Zero from place to place and weaken his opponents, and nobody can kill him. 163,578 turns. With the films between the levels it was 185,569 turns and 19 minutes. |
-| `check-native` | Eleven of these routes, `whole` among them, with 60 pictures a second: 835,000 turns, all equal |
+| `check-native` | Eleven of these routes, `whole` among them, with 120 pictures a second: 835,000 turns, all equal |
 | Random walks | 232 walks with random input through all 56 stages a game can begin at: 13,936,408 turns. Five earlier ones showed mistakes in the port. Those are mended, and the five walks agree now. The last 56 ran after that without a difference. On some walks the original stops by itself. |
 | Sound and video memory | `whole` with all films, ten more routes and the opening films: every sample of the mix is the same as the original's, 40 minutes in all, and so is the video memory at the end |
 | Saving | A route beats the god of wind, saves, quits, loads the game and goes on. Both versions leave byte-identical memory cards. |
 | Single routines | 25.5 million trials of 1,503 routines with numbers taken from the original's own comparisons. In 22.3 million of them both versions came to an end that could be compared. The last two rounds, 8.8 million trials, found nothing that can come about in play. Five routines never got through in a trial. |
 | Reach | 94.2% of the original's instructions have run in a comparison: 302,467 of 321,124 in the routines the port replaces. Much of the rest cannot run in play. |
 | The player's own picture | Looked at in all levels, in 4:3 and wide, with menus, pause and saving. It does not change the game: see `check-native`. |
+| Without a graphics card | The CPU renderer shows the port's own pictures, too, in the old 4:3 shape. Only looked at, and only on Linux |
 | Packs | Textures, films and sounds of the packs are found and used. Edge refinement works. |
 | Test MCP | Its smoke test passes for all three players on Linux and for the port with the Windows kit under Wine. There `port_window` also ran a route in a window and measured its pictures, on a software renderer. |
 | Extra menus | All 17 duels were won once by script and returned to the list. A level was started from the list. |
 | Windows under Wine 9 | The kit's own Python and compiler (Clang 23.1.8) built the port in 34 seconds. That build passed `check-native` on all eleven routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
 | A Windows PC | Windows 11, Core i9-12900K, GeForce RTX 5070 Ti, 3840×2160 at 120 Hz. The kit built the port in 62 seconds, `check-native` passed on all eleven routes, and so did the port's part of the MCP smoke test. Direct3D 12 and Vulkan drew the same last picture of a route at 3×, 6× and 9×, dot for dot. |
-| By hand on that PC | Started from the launcher and played with the keyboard, in a window and full screen: through the menus, into the first two rooms, a few blows exchanged with the first guard, pause |
+| By hand on that PC | Started from the launcher and played with the keyboard, in a window and full screen, at 60 and then at 120 pictures a second: through the menus, into the first two rooms, a few blows exchanged with the first guard, pause |
 
 ### In step with the screen
 
-Measured on the same PC with `port_window`: real windows, normal speed, up to 9× in 4K. Each picture should stay for two of the 120 refreshes.
+Measured on the same PC with `port_window`: real windows, normal speed, 3× to 9× in 4K. A picture is in time if the graphics card has finished it before the refresh it was made for.
 
-| Pictures handed over | Runs | Stayed for another number of refreshes |
+| Pictures [in step with the screen](port.md#in-step-with-the-screen) | Runs | Not in time |
 | --- | --- | ---: |
-| As soon as they are ready, as `--pictures console` still does | Three of 20 seconds: Direct3D 12, Vulkan, full screen | 149 of 3,597 |
-| [In step with the screen](port.md#in-step-with-the-screen) | Eight of 15 to 40 seconds, among them Vulkan, full screen, films and 30 pictures a second | 6 of 12,292 |
+| `--pictures screen`, so 120 a second | Twelve of 20 to 40 seconds: Direct3D 12 and Vulkan, in a window and full screen. One is of the films, which stay at 60. | 78 of 38,159 |
+| `--pictures 60` and `30` | One of each, at 9× | 0 of 1,798 |
 
-Four of the six were one hiccup of 57 ms in full screen. The sound's queue ran dry dozens of times in 20 seconds the old way. With the final rules it did so once in three runs of 90 seconds in all, in the run with that hiccup. Nobody has measured the time from a button to the screen.
+Of the 78, 55 belong to one run in full screen that stood still for a second, and 19 to the run after it. That run had also taken 14 seconds longer than the others to start, so the PC was probably busy with something else. Played twice more, it had none among 9,014. The graphics card needed about a millisecond for a picture, at 9×, too. The sound's queue ran dry once or not at all in every run but that one.
+
+When pictures are handed over as soon as they are ready, as with `--pictures console`, 149 of 3,597 stayed for another number of refreshes than the two they should. Nobody has measured the time from a button to the screen.
 
 What all of this does not show:
 
 - **A full playthrough.** Nobody has played from the first room to the end. Many routes move Sub-Zero to other places, and most keep him alive.
-- **Other computers.** One PC with one screen was tried. Screens with 60 or 144 Hz or a variable rate were not, and neither were weaker graphics cards.
+- **Other computers.** One PC with one screen was tried. Screens with 60, 144 or 240 Hz or a variable rate were not, and neither were weaker graphics cards.
 - **A physical controller, or sound by ear.**
 - **The original's own mistakes.** The port keeps them. On some random walks that put Sub-Zero outside his stage, the original stops with a bad memory access, and the comparison ends there. It can also stop when all 60 places for processes are taken. For that one the finished player [has more places](port.md#additions-stay-out-of-the-game).
 

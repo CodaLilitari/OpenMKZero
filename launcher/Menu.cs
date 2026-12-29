@@ -322,7 +322,7 @@ namespace OpenMKZero {
             Row(g,"Texture filter",y,new[]{"sharp","smooth"},new[]{"Nearest","Linear"},cfg.linear?"smooth":"sharp");
             y+=step;
             if(Port) {
-                Row(g,"Motion",y,Pictures.Select(s=>"pictures."+s).ToArray(),new[]{"60 fps","30 fps","As on PS1"},"pictures."+cfg.pictures);
+                Row(g,"Motion",y,Pictures.Select(s=>"pictures."+s).ToArray(),new[]{"Screen rate","60 fps","30 fps","As on PS1"},"pictures."+cfg.pictures);
                 y+=step;
                 Row(g,"Turning",y,Turning.Select(s=>"turning."+s).ToArray(),new[]{"By himself","Turn button only"},"turning."+cfg.turning);
             } else Row(g,"Color",y,new[]{"true","dither"},new[]{"24-bit true color","Original dithering"},cfg.dither?"dither":"true");

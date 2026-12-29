@@ -11,18 +11,18 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 ## What nobody has checked
 
 - A full playthrough. The replays start at a level or a stage, move Sub-Zero to places and mostly keep him alive.
-- A physical controller, sound by ear, screens with another rate than 120 Hz, and weaker graphics cards. One Windows PC was tried: [the results](verification.md#in-step-with-the-screen).
+- A physical controller, sound by ear, screens with another rate than 120 Hz, and slower computers. One Windows PC was tried: [the results](verification.md#in-step-with-the-screen).
 - `tests/gui_smoke.py` on Windows. Its controls test passed here with Mono. The part that installs from two images did not run.
 - The launcher pictures in `docs/screenshots` were drawn with Mono on Linux, so the letters look a little different on Windows. Replace them with the ones the Windows test writes.
 - `check-gpu` compares with a picture from an RTX 5070 Ti. A software renderer gives another one, the same before and after this branch.
 
 ## How to go on
 
-1. Get a disc into a work folder and build: `setup --psx DISC --build`. Then `check-native` needs nothing else. It takes about ten minutes on two cores and less on more.
+1. Get a disc into a work folder and build: `setup --psx DISC --build`. Then `check-native` needs nothing else. It takes about fifteen minutes on two cores and less on more.
 2. For work on the port also run `build --recomp` once, and `python -B tools/port.py build` for the checker. It needs Clang. The trials (`port.py try`) use Linux signals, so run them on Linux or in WSL.
 3. `python -B tools/port.py compare temple_2` shows a normal comparison. [port.md](port.md#how-it-is-checked) explains the other commands.
 4. When something looks wrong in the game, first play the same place with `--classic` and with `play --recomp`. If the recompile does it too, it is the original's own behavior.
-5. An agent can play the port through the [test MCP](agent.md#the-native-port) or [portplay.py](../tools/portplay.py), and keep a run that shows a mistake as a route. On a Windows PC with the port built, `port_window` tells which renderer is in use, for how many refreshes of the screen each picture stays, and whether the sound ran dry. That is the quickest way to try another computer.
+5. An agent can play the port through the [test MCP](agent.md#the-native-port) or [portplay.py](../tools/portplay.py), and keep a run that shows a mistake as a route. On a Windows PC with the port built, `port_window` tells which renderer is in use, how many pictures were ready for the refresh of the screen they were made for, and whether the sound ran dry. That is the quickest way to try another computer.
 
 ## Things that took time to find out
 

@@ -21,5 +21,5 @@
     {"label": "Replay results", "url": "https://github.com/CodaLilitari/OpenMKZero/blob/main/docs/verification.md"}
   ],
   "tags": ["SDL3", "widescreen"],
-  "notes": "The port has all of the game's routines and runs without recompiled code: 60 fps, widescreen, level select and duels, with optional local texture, film and sound packs. It is in the source; the Preview 3 download has the two recompiled players only. Full playthroughs are unverified."
+  "notes": "The port has all of the game's routines and runs without recompiled code: 60 to 240 fps, widescreen, level select and duels, with optional local texture, film and sound packs. It is in the source; the Preview 3 download has the two recompiled players only. Full playthroughs are unverified."
 }
