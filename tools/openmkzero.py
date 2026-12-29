@@ -26,9 +26,10 @@ def main():
     setup.add_argument("--psx", type=Path, help="US raw BIN, single-track CUE or ZIP")
     setup.add_argument("--n64", type=Path, help="US Z64, V64, N64 or ZIP")
     setup.add_argument("--build", action="store_true", help="also build the selected players: for a disc the native one")
+    setup.add_argument("--recomp", action="store_true", help="with --build: the recompiled PS1 player instead")
     cmds.add_parser("status", help="inspect installed editions and local packs as JSON")
     launcher = cmds.add_parser("launcher", help="build and open the Windows launcher")
-    launcher.add_argument("--capture", choices=("play", "packs", "lab", "n64"),
+    launcher.add_argument("--capture", choices=("play", "psx", "n64", "packs", "lab"),
                           help="save a launcher-only PNG under checks instead of opening a window")
     recipes = cmds.add_parser("packs", help="prepare optional local PlayStation enhancements")
     recipes.add_argument("kind", nargs="?", choices=("all", *library.packs.KINDS), default="all")
@@ -64,7 +65,11 @@ def main():
     play.add_argument("--fullscreen", action="store_true")
     play.add_argument("--edges", action="store_true", help="smooth high contrast corners and refine scene detail")
     play.add_argument("options", nargs=argparse.REMAINDER, help="player flags after --")
-    check = cmds.add_parser("check", help="verify Temple and the current build using digital input")
+    ours = cmds.add_parser("check-native", help="play parts of every level with the native port and compare its memory with the original's")
+    ours.add_argument("routes", nargs="*", help="of checks/native.json; all when left out")
+    ours.add_argument("--pictures", choices=native.PICTURES, default=native.PICTURES[0])
+    ours.add_argument("--beside", action="store_true", help="translate the original and run it at the same time, instead of what is written down")
+    check = cmds.add_parser("check", help="verify Temple and the recompiled PS1 build using digital input")
     check.add_argument("--headless", action="store_true")
     check.add_argument("--pad", choices=["both", "native", "reference"], default="both")
     gpu = cmds.add_parser("check-gpu", help="verify optional 4x PS1 SDL3 GPU readback")
@@ -88,7 +93,7 @@ def main():
                 print("Verified", MEDIA[key]["serial"], target)
                 if args.build:
                     if key == "psx":
-                        native.build(work)
+                        (psx if args.recomp else native).build(work)
                     else:
                         import cartridge
                         cartridge.build(work)
@@ -121,9 +126,12 @@ def main():
         flags += args.options[1:] if args.options[:1] == ["--"] else args.options
         if args.recomp:
             return psx.play(work, flags, env)
-        if args.classic:
-            args.pictures, args.turning = native.PICTURES[-1], native.TURNING[-1]
-        return native.play(work, flags, env, args.pictures, args.turning, args.level, not args.no_films, not args.classic)
+        return native.play(work, flags, env, args.pictures, args.turning, args.level, not args.no_films, args.classic)
+    elif args.command == "check-native":
+        if args.beside:
+            import port
+            return port.compare(work, args.routes or ["temple_2"], alone=native.names(work)[0], extra=["pictures=" + args.pictures]) is not None
+        native.check(work, args.routes, args.pictures)
     elif args.command == "check":
         import replay
         if args.pad != "native":

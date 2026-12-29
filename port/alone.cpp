@@ -2,6 +2,7 @@
 // registry.cpp stand otherwise. The runtime starts the game here and calls its routines by their addresses; what Sony's libraries did comes
 // from src/services.c and library.cpp. The player's own disc still has everything the game shows and plays, and its tables.
 #include "level.h"
+#include "enhanced.h"
 #include "trials.h"
 #include "way.h"
 extern "C" {
@@ -13,6 +14,7 @@ void mkz_services_answer(void);
 psx_cpu *cpu;
 void begin_own_picture(void);                  // picture.cpp
 void begin_helps(void);                        // helps.cpp
+void begin_extras(void);                       // extras.cpp
 
 // ---- which routines there are ------------------------------------------------------------------------
 static unsigned module;                        // the level whose code is loaded
@@ -22,8 +24,9 @@ bool has_code_of(const char *level) {
     return !strcmp(names[module], level);
 }
 void go_to(u32 address) {
-    if (led(cpu, address)) return;
+    if (led(cpu, address) || added_routine(address)) return;
     if (const routine *r = routine_at(address < LEVEL_CODE ? MAIN : module, address)) r->call(cpu);
+    else if (address >= LEVEL_CODE && goes_without()) cpu->r[2] = 0;
     else psx_call(cpu, address, 0);
 }
 
@@ -53,6 +56,7 @@ void psx_game_init(psx_cpu *c) {
     psx_quiet_allowed = 1;                                     // some waits are long, and nothing here can go astray in a loop of the CPU's
     begin_own_picture();
     begin_helps();
+    begin_extras();
 }
 static void begin(psx_cpu *c) {                                // what is done before a program's main()
     enum { GP = 0x800d75ac, HEAP = 0x80130ffc, HEAP_SIZE = 0xc7008, INIT_HEAP = 0x39 };

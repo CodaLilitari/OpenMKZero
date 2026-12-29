@@ -5,6 +5,7 @@ about a minute. tools/port.py compares it with the original, turn by turn."""
 from __future__ import annotations
 
 import concurrent.futures
+import itertools
 import json
 import os
 import subprocess
@@ -105,8 +106,11 @@ def build(work, jobs=3, sdl=None, headless=False):
     return check, player
 
 
-def play(work, options, env=None, pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, quick=True):
-    """The memory card is the recompiled player's, too. quick: the disc answers at once, apart from films."""
+def play(work, options, env=None, pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, classic=False):
+    """The memory card is the recompiled player's, too. classic: as it was on the console. Otherwise the disc answers at once, apart from
+    films, and the options have two more lines: any level, and duels with any opponent."""
+    if classic:
+        pictures, turning = PICTURES[-1], TURNING[-1]
     boot, disc = prepare_psx(work)
     player = names(work)[1]
     if not player.exists():
@@ -114,8 +118,8 @@ def play(work, options, env=None, pictures=PICTURES[0], turning=TURNING[0], begi
     validate(work, [player])
     args = [*psx.player_args(work, player, boot, disc), "--title", "OpenMKZero", "--stick-dpad",
             "--option", "pictures=" + pictures, "--option", "turning=" + turning]
-    if quick:
-        args.append("--instant-cd")
+    if not classic:
+        args += ["--instant-cd", "--option", "extras=on"]
     if begin:
         args += ["--option", "level=" + begin]
     if not films:
@@ -123,6 +127,35 @@ def play(work, options, env=None, pictures=PICTURES[0], turning=TURNING[0], begi
     if "--card" not in options:
         args += ["--card", "OpenMKZero.mcd"]
     return subprocess.call([*args, *options], cwd=player.parent, env=env)
+
+
+def check(work, routes=(), pictures=PICTURES[0]):
+    """Plays through parts of every level without a window. The game's memory must be what it was in the original's run after every
+    turn of every process (port.py pin wrote that down). Drawing the pictures must not change it, so they are drawn, too."""
+    player = names(work)[0]
+    validate(work, [player])
+    pins = json.loads(port.PINS.read_bytes())
+    unknown = set(routes) - set(pins)
+    if unknown:
+        raise ValueError("Nothing is written down for " + ", ".join(sorted(unknown)))
+
+    def one(route):
+        folder = work / "checks/native" / route
+        folder.mkdir(parents=True, exist_ok=True)
+        trace = folder / "turns"
+        trace.unlink(missing_ok=True)
+        p = port.start(work, player, route, folder, "pictures=" + pictures, "trace=" + str(trace))
+        found = port.marks(trace) if trace.exists() else []
+        same = sum(1 for _ in itertools.takewhile(lambda x: x[0] == x[1], zip(found, pins[route])))
+        good = same == len(pins[route])
+        print(f"{route}: {'OK ' if good else 'PARTS '} in step with the original for {same * port.MARK} turns" +
+              ("" if good else f", not for {len(pins[route]) * port.MARK}" + (f" (signal {-p.returncode})" if p.returncode < 0 else "")), flush=True)
+        return good
+
+    with concurrent.futures.ThreadPoolExecutor(max(2, (os.cpu_count() or 2) // 2)) as pool:
+        results = list(pool.map(one, routes or pins))
+    if not all(results):
+        raise ValueError("The native port parts from the original")
 
 
 def validate(work, binaries):

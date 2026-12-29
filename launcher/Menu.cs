@@ -211,13 +211,28 @@ namespace OpenMKZero {
             }
             Caps(g,text,21,Hot(k)?gold:active?white:muted,r.X,208,width,44,1);
         }
-        // Relief icons distinguish an optical disc from a cartridge even when
-        // neither is installed. The cutouts stay clear at the minimum window size.
-        void Medium(Graphics g,int cx,int cy,bool disc,bool selected) {
+        // Relief icons tell the editions apart even when none is installed: ice for the port, a disc and
+        // a cartridge for the two recompiles. The cutouts stay clear at the minimum window size.
+        void Medium(Graphics g,int cx,int cy,string edition,bool selected) {
             GraphicsState state=g.Save();
             g.TranslateTransform(cx,cy);
             Color bright=selected?C(0xf5fbff):C(0xbcc2d2),shadow=C(0x10172c);
-            if(disc) {
+            if(edition=="port") {
+                for(int coat=0;coat<2;coat++) {
+                    Color ink=coat==0?shadow:bright;
+                    float more=coat==0?2.6f:0;
+                    for(int i=0;i<6;i++) {
+                        Ice.Line(g,ink,2.2f+more,0,0,0,-19);
+                        for(int side=-1;side<=1;side+=2) {
+                            Ice.Line(g,ink,1.7f+more,0,-13,side*5.2f,-18);
+                            Ice.Line(g,ink,1.5f+more,0,-7.5f,side*4,-11.5f);
+                        }
+                        g.RotateTransform(60);
+                    }
+                }
+                Ice.Disc(g,shadow,0,0,3.4f);
+                Ice.Disc(g,selected?frost:bright,0,0,2.1f);
+            } else if(edition=="psx") {
                 Ice.Disc(g,shadow,0,1,21);
                 for(int i=0;i<24;i++) {
                     double t=Math.Pow(Math.Cos((i+4)*Math.PI/12),4);
@@ -252,28 +267,29 @@ namespace OpenMKZero {
         }
         void Platform(Graphics g,string key,string caption,string model,int y) {
             bool selected=cfg.edition==key;
-            Rectangle r=new Rectangle(58,y,297,67);
+            Rectangle r=new Rectangle(58,y,297,59);
             Add(key,r);
             Slab(g,r,selected,Hot(key),false,pressed==key);
-            Medium(g,92,y+33,key=="psx",selected);
-            TextAt(g,caption,20,Hot(key)?gold:selected?white:pearl,127,y+6,207,29,true,0,Roman);
-            string state=key=="psx"?lib.psx:lib.n64;
-            string label=state=="ready"?"Ready":state=="installed"?"Rebuild":state=="invalid"?"Check image":"Add image";
-            TextAt(g,model,13,selected?pearl:muted,127,y+33,114,25);
+            Medium(g,92,y+29,key,selected);
+            TextAt(g,caption,19,Hot(key)?gold:selected?white:pearl,127,y+3,207,28,true,0,Roman);
+            string state=lib.State(key);
+            string label=state=="ready"?"Ready":state=="installed"?"Build":state=="invalid"?"Check image":"Add image";
+            TextAt(g,model,13,selected?pearl:muted,127,y+28,130,25);
             Color ink=state=="ready"?frost:state=="installed"||state=="invalid"?gold:pearl;
-            TextAt(g,label,14,ink,240,y+33,98,25,true,2,Roman);
-            if(state=="ready") Crystal(g,284,y+45,4.5f,true);
+            TextAt(g,label,14,ink,240,y+28,98,25,true,2,Roman);
+            if(state=="ready") Crystal(g,284,y+40,4.5f,true);
         }
         void PlayPage(Graphics g) {
             Shrine(g,38,277,337,396);
             Caps(g,"Game edition",20,gold,54,291,305,37,1);
-            Platform(g,"psx","PlayStation","SLUS-00476   US",341);
-            Platform(g,"n64","Nintendo 64","NMYE   US",421);
-            Button(g,"browse","Select image",58,503,144,38);
-            Button(g,"rebuild","Rebuild",211,503,144,38,false,lib.Has(cfg.edition));
-            TextAt(g,Cart?"Drop a Z64, V64, N64 or ZIP here.":"Drop a BIN, CUE or ZIP here.",14,pearl,58,548,297,29,false,1);
+            Platform(g,"port","Native port","PlayStation disc",332);
+            Platform(g,"psx","PS1 recompile","Same disc",396);
+            Platform(g,"n64","N64 recompile","US cartridge",460);
+            Button(g,"browse","Select image",58,529,144,35);
+            Button(g,"rebuild",Selected=="installed"?"Build":"Rebuild",211,529,144,35,false,lib.Has(cfg.edition));
+            TextAt(g,Cart?"Drop a Z64, V64, N64 or ZIP here.":"Drop a BIN, CUE or ZIP here.",14,pearl,58,566,297,27,false,1);
             string call=Selected=="ready"?(Cart?"Play preview":"Play game"):Selected=="installed"?"Build player":"Choose game image";
-            Button(g,"play",call,58,595,297,55,false,!String.IsNullOrEmpty(lib.work),true);
+            Button(g,"play",call,58,598,297,55,false,!String.IsNullOrEmpty(lib.work),true);
 
             Shrine(g,393,277,673,396);
             if(Cart) {
@@ -294,22 +310,33 @@ namespace OpenMKZero {
             Caps(g,"Picture & controls",20,gold,419,291,388,37);
             Button(g,"4K","4K preset",918,293,122,34,cfg.scale==9 && cfg.wide && cfg.fullscreen && cfg.edges &&
                    cfg.driver=="direct3d12" && !cfg.linear && !cfg.dither);
-            TextAt(g,"Graphics API",17,pearl,419,341,153,36,true,0,Roman);
-            Options(g,581,341,459,Drivers,new[]{"Auto","Direct3D 12","Vulkan"},cfg.driver);
-            TextAt(g,"Aspect ratio",17,pearl,419,393,153,36,true,0,Roman);
-            Options(g,581,393,459,new[]{"classic","wide"},new[]{"Original   4:3","Widescreen   16:9"},cfg.wide?"wide":"classic");
+            // The port has two rows of its own, so its rows stand closer.
+            int y=Port?337:341,step=Port?44:52;
+            Row(g,"Graphics API",y,Drivers,new[]{"Auto","Direct3D 12","Vulkan"},cfg.driver);
+            y+=step;
+            Row(g,"Aspect ratio",y,new[]{"classic","wide"},new[]{"Original   4:3","Widescreen   16:9"},cfg.wide?"wide":"classic");
+            y+=step;
             int h=240*cfg.scale,w=cfg.wide?(h*16+4)/9:320*cfg.scale;
-            TextAt(g,"Internal scale",17,pearl,419,437,153,27,true,0,Roman);
-            TextAt(g,w+" × "+h,14,frost,419,460,153,24);
-            Options(g,581,445,459,Sizes.Select(s=>"scale."+s).ToArray(),Sizes.Select(s=>s+"×").ToArray(),"scale."+cfg.scale);
-            TextAt(g,"Texture filter",17,pearl,419,497,153,36,true,0,Roman);
-            Options(g,581,497,459,new[]{"sharp","smooth"},new[]{"Nearest","Linear"},cfg.linear?"smooth":"sharp");
-            TextAt(g,"Color",17,pearl,419,549,153,36,true,0,Roman);
-            Options(g,581,549,459,new[]{"true","dither"},new[]{"24-bit true color","Original dithering"},cfg.dither?"dither":"true");
-            Rule(g,419,604,621);
-            Toggle(g,"fullscreen","Fullscreen",419,625,cfg.fullscreen);
-            Toggle(g,"edges","Edge refinement",593,625,cfg.edges,true,185);
-            Toggle(g,"native",cfg.native?"Native pad   /   No card":"Native pad",812,625,cfg.native,true,228);
+            Row(g,"Internal scale",y,Sizes.Select(s=>"scale."+s).ToArray(),Sizes.Select(s=>s+"×").ToArray(),"scale."+cfg.scale,w+" × "+h);
+            y+=step;
+            Row(g,"Texture filter",y,new[]{"sharp","smooth"},new[]{"Nearest","Linear"},cfg.linear?"smooth":"sharp");
+            y+=step;
+            if(Port) {
+                Row(g,"Motion",y,Pictures.Select(s=>"pictures."+s).ToArray(),new[]{"60 fps","30 fps","As on PS1"},"pictures."+cfg.pictures);
+                y+=step;
+                Row(g,"Turning",y,Turning.Select(s=>"turning."+s).ToArray(),new[]{"By himself","Turn button only"},"turning."+cfg.turning);
+            } else Row(g,"Color",y,new[]{"true","dither"},new[]{"24-bit true color","Original dithering"},cfg.dither?"dither":"true");
+            Rule(g,419,606,621);
+            Toggle(g,"fullscreen","Fullscreen",419,626,cfg.fullscreen);
+            Toggle(g,"edges","Edge refinement",593,626,cfg.edges,true,185);
+            if(Port) Toggle(g,"films","Skip films",812,626,cfg.skip_films);
+            else Toggle(g,"native",cfg.native?"Native pad   /   No card":"Native pad",812,626,cfg.native,true,228);
+        }
+        void Row(Graphics g,string name,int y,string[] keys,string[] names,string active,string note="") {
+            bool alone=note.Length==0;
+            TextAt(g,name,17,pearl,419,alone?y:y-7,153,alone?36:26,true,0,Roman);
+            if(!alone) TextAt(g,note,14,frost,419,y+15,153,23);
+            Options(g,581,y,459,keys,names,active);
         }
         void PackMark(Graphics g,int index,int x,int y) {
             GraphicsState state=g.Save();
@@ -378,19 +405,23 @@ namespace OpenMKZero {
             TextAt(g,"Run All three packs to build a private comparison. Checks leave your memory card untouched.",14,pearl,52,309,682,26);
             Button(g,"compare","Compare",745,284,141,40,false,lib.comparison,true);
             Button(g,"checks","Open reports",897,284,158,40);
-            string[] items={"PlayStation","Nintendo 64","GPU readback","All three packs","Test MCP","MCP configuration"};
-            string[] hints={"Compare standard and native input","Check title, Temple and movement",
-                "Compare the 4× Temple frame","Test widescreen, film and audio","Check stdio and available players","Save a local client configuration"};
-            string[] keys={"verify","verify64","gpu","hd","mcp","config"};
-            bool[] enabled={lib.psx=="ready",lib.n64=="ready",lib.psx=="ready",lib.psx=="ready" && Packed,true,true};
+            string[] items={"Native port","GPU readback","PS1 recompile","All three packs",
+                "N64 recompile","Test MCP","Port beside recompile","MCP configuration"};
+            string[] hints={"Every level in step with the original","Compare the 4× Temple frame",
+                "Compare standard and native input","Test widescreen, film and audio",
+                "Check title, Temple and movement","Check stdio and available players",
+                "Compare a walk after every turn","Save a local client configuration"};
+            string[] keys={"port.check","gpu","verify","hd","verify64","mcp","port.beside","config"};
+            bool ps1=lib.psx=="ready";
+            bool[] enabled={lib.native=="ready",ps1,ps1,ps1 && Packed,lib.n64=="ready",true,lib.native=="ready" && ps1,true};
             Shrine(g,38,347,505,301);
             Shrine(g,561,347,505,301);
-            for(int i=0;i<6;i++) {
-                int x=38+(i%2)*523,y=348+(i/2)*99;
+            for(int i=0;i<items.Length;i++) {
+                int x=38+(i%2)*523,y=349+(i/2)*74;
                 if(i>1) Rule(g,x+25,y,455);
-                Caps(g,items[i],18,white,x+27,y+16,313,34);
-                TextAt(g,hints[i],14,pearl,x+27,y+49,318,30);
-                Button(g,keys[i],i==5?"Save config":"Run",x+351,y+29,129,41,false,enabled[i]);
+                Caps(g,items[i],17,enabled[i]?white:muted,x+27,y+7,318,32);
+                TextAt(g,hints[i],14,enabled[i]?pearl:muted,x+27,y+37,318,28);
+                Button(g,keys[i],keys[i]=="config"?"Save config":"Run",x+351,y+18,129,39,false,enabled[i]);
             }
             TextAt(g,"GPU checks use the selected API. Auto uses Direct3D 12. The MCP runs locally without a network listener.",14,muted,50,653,1004,30,false,1);
         }

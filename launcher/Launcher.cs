@@ -19,6 +19,7 @@ using System.Windows.Forms;
 namespace OpenMKZero {
     sealed class Library {
         public string work { get; set; }
+        public string native { get; set; }
         public string psx { get; set; }
         public string n64 { get; set; }
         public string version { get; set; }
@@ -29,15 +30,19 @@ namespace OpenMKZero {
         public int movies { get; set; }
         public int sounds { get; set; }
         public int Count(string s) { return s=="textures"?textures:s=="movies"?movies:sounds; }
-        public bool Has(string key) {
-            string value = key=="psx" ? psx : n64;
+        // The native port and the PS1 recompile are two players for the same disc.
+        public string State(string edition) { return edition=="n64"?n64:edition=="psx"?psx:native; }
+        public bool Has(string edition) {
+            string value = State(edition);
             return value=="ready" || value=="installed";
         }
     }
     sealed class Settings {
-        public string edition = "psx", driver = "auto", source = "auto";
+        public string edition = "port", driver = "auto", source = "auto";
+        public string pictures = "60", turning = "helped";
         public int scale = 4;
         public bool snowfall = true;
+        public bool knows_port, skip_films;
         public bool wide, linear, dither, fullscreen, native, edges, textures, movies, sounds;
         public bool Enabled(string k) { return k=="textures"?textures:k=="movies"?movies:sounds; }
         public void SetEnabled(string k,bool active) {
@@ -56,6 +61,9 @@ namespace OpenMKZero {
         static readonly string[] Kinds = {"textures","movies","sounds"};
         static readonly int[] Sizes = {1,2,4,6,8,9};
         static readonly string[] Drivers = {"auto","direct3d12","vulkan"};
+        static readonly string[] Editions = {"port","psx","n64"};
+        static readonly string[] Pictures = {"60","30","console"};
+        static readonly string[] Turning = {"helped","button"};
         static Color C(int rgb) { return Ice.C(rgb); }
         readonly string root, python;
         readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -74,7 +82,9 @@ namespace OpenMKZero {
         string FilePath { get { return Path.Combine(lib.work,"launcher","settings.json"); } }
         string LogPath { get { return Path.Combine(lib.work,"launcher","last-run.log"); } }
         bool Cart { get {return cfg.edition=="n64";} }
-        string Selected {get {return Cart ? lib.n64 : lib.psx;} }
+        bool Port { get {return cfg.edition=="port";} }
+        string Called { get {return Port?"the native port":Cart?"the N64 recompile":"the PS1 recompile";} }
+        string Selected {get {return lib.State(cfg.edition);} }
         bool Packed {get {return Kinds.All(k=>lib.Count(k)>0);} }
 
         public Launcher(string baseDir,string interpreter) {
@@ -182,7 +192,12 @@ namespace OpenMKZero {
                 try { cfg=json.Deserialize<Settings>(File.ReadAllText(FilePath)) ?? new Settings(); }
                 catch(Exception) { Notice("Settings could not be read. Loaded the defaults.",true); }
             }
-            if(cfg.edition!="n64") cfg.edition="psx";
+            // Settings from before the port meant the only disc player there was.
+            if(!cfg.knows_port && cfg.edition=="psx") cfg.edition="port";
+            cfg.knows_port=true;
+            if(!Editions.Contains(cfg.edition)) cfg.edition="port";
+            if(!Pictures.Contains(cfg.pictures)) cfg.pictures=Pictures[0];
+            if(!Turning.Contains(cfg.turning)) cfg.turning=Turning[0];
             if(!Drivers.Contains(cfg.driver)) cfg.driver="auto";
             if(!Sizes.Contains(cfg.scale)) cfg.scale=4;
             if(cfg.source!="psx") cfg.source="auto";
@@ -261,12 +276,12 @@ namespace OpenMKZero {
         void Install(string path) {
             if(busy) return;
             string ext=Path.GetExtension(path).ToLowerInvariant();
-            if(ext==".bin" || ext==".cue") cfg.edition="psx";
+            if(Cart && (ext==".bin" || ext==".cue")) cfg.edition="port";
             if(ext==".z64" || ext==".v64" || ext==".n64") cfg.edition="n64";
             page=0;
-            Run("Checking and building "+(Cart?"Nintendo 64":"PlayStation"),
-                "setup --"+cfg.edition+" "+Quote(Path.GetFullPath(path))+" --build",
-                "Verified the image and built both local players for this edition.");
+            Run("Checking the image and building "+Called,
+                "setup --"+(Cart?"n64 ":"psx ")+Quote(Path.GetFullPath(path))+" --build"+(cfg.edition=="psx"?" --recomp":""),
+                "Verified the image and built "+Called+".");
         }
         void Choose() {
             using(OpenFileDialog box=new OpenFileDialog()) {
@@ -279,16 +294,17 @@ namespace OpenMKZero {
         string PlayCommand() {
             if(Cart) return "play-n64";
             string list=String.Join(",",Kinds.Where(k=>lib.Count(k)>0 && cfg.Enabled(k)));
-            string cmd="play"+(list.Length>0?" --packs "+list:"")+(cfg.fullscreen?" --fullscreen":"");
+            string cmd=Port?"play --pictures "+cfg.pictures+" --turning "+cfg.turning+(cfg.skip_films?" --no-films":""):"play --recomp";
+            cmd+=(list.Length>0?" --packs "+list:"")+(cfg.fullscreen?" --fullscreen":"");
             if(cfg.edges) cmd+=" --edges";
             cmd+=" -- --renderer "+(cfg.driver=="auto"?"auto":"gpu --gpu-driver "+cfg.driver);
             cmd+=" --res-scale "+cfg.scale+(cfg.wide?" --widescreen":" --aspect 4:3");
-            cmd+=" --texture-filter "+(cfg.linear?"linear":"nearest")+(cfg.dither?" --dither":" --true-color");
-            if(cfg.native) cmd+=" --option pad=native --disable-device sio0";
+            cmd+=" --texture-filter "+(cfg.linear?"linear":"nearest")+(cfg.dither && !Port?" --dither":" --true-color");
+            if(cfg.native && !Port) cmd+=" --option pad=native --disable-device sio0";
             return cmd;
         }
         void Rebuild() {
-            Run("Compiling "+(Cart?"Nintendo 64":"PlayStation"),Cart?"build-n64":"build","Local build complete.");
+            Run("Building "+Called,Cart?"build-n64":Port?"build":"build --recomp","Built "+Called+".");
         }
 
         string ComparisonPath() {
@@ -313,7 +329,7 @@ namespace OpenMKZero {
             message="";failed=false;
             if(key.StartsWith("tab.")) {page=Int32.Parse(key.Substring(4)); focus=key;}
             else if(key=="snow") { cfg.snowfall=!cfg.snowfall; UpdateMotion(); }
-            else if(key=="psx" || key=="n64") cfg.edition=key;
+            else if(Editions.Contains(key)) cfg.edition=key;
             else if(key=="browse") Choose();
             else if(key=="rebuild") Rebuild();
             else if(key=="play") {
@@ -323,6 +339,7 @@ namespace OpenMKZero {
             }
             else if(key=="4K") {
                 cfg.wide=true;cfg.scale=9;cfg.linear=false;cfg.dither=false;cfg.driver="direct3d12";cfg.fullscreen=true;cfg.edges=true;
+                cfg.pictures=Pictures[0];
                 Notice("4K preset selected. Enable any built packs under Enhancements.");
             }
             else if(key=="wide") cfg.wide=true;
@@ -334,6 +351,9 @@ namespace OpenMKZero {
             else if(key=="fullscreen") cfg.fullscreen=!cfg.fullscreen;
             else if(key=="edges") cfg.edges=!cfg.edges;
             else if(key=="native") cfg.native=!cfg.native;
+            else if(key=="films") cfg.skip_films=!cfg.skip_films;
+            else if(key.StartsWith("pictures.")) cfg.pictures=key.Substring(9);
+            else if(key.StartsWith("turning.")) cfg.turning=key.Substring(8);
             else if(key.StartsWith("scale.")) cfg.scale=Int32.Parse(key.Substring(6));
             else if(Drivers.Contains(key)) cfg.driver=key;
             else if(key.StartsWith("source.")) cfg.source=key.Substring(7);
@@ -343,7 +363,10 @@ namespace OpenMKZero {
                 Run("Building "+(k=="all"?"all packs":k),"packs "+k+" --source "+cfg.source+
                     (k!="all" && lib.Count(k)>0?" --force":""),"Pack files verified. Use the switches to enable them.");
             }
-            else if(key=="verify") Run("Replaying Temple","check","PlayStation replays passed, including native input and a fresh card.");
+            else if(key=="port.check") Run("Playing every level","check-native","The native port stayed in step with the original in every level.");
+            else if(key=="port.beside") Run("Comparing with the recompile","check-native --beside temple_2",
+                    "The port and the recompile held the same memory after every turn.");
+            else if(key=="verify") Run("Replaying Temple","check","PS1 recompile replays passed, including native input and a fresh card.");
             else if(key=="verify64") Run("Replaying Nintendo 64","check-n64","Nintendo 64 startup, Temple, input and stereo audio checks passed.");
             else if(key=="gpu") Run("Comparing GPU output","check-gpu --driver "+(cfg.driver=="auto"?"direct3d12":cfg.driver),
                     "GPU readback matches the 4x Temple reference.");
@@ -371,7 +394,7 @@ namespace OpenMKZero {
             if(page==1) return "Packs are optional and stay in your work folder.";
             if(page==2) return "Reports, diagnostic images and the test configuration stay on this computer.";
             if(Cart) return "Nintendo 64 preview   /   Cartridge audio";
-            return "PlayStation ready     /     "+Kinds.Count(s=>cfg.Enabled(s))+" of 3 enhancements enabled";
+            return (Port?"Native port":"PS1 recompile")+" ready     /     "+Kinds.Count(s=>cfg.Enabled(s))+" of 3 packs enabled";
         }
         float Zoom {get {return Math.Max(0.05f,Math.Min(ClientSize.Width/(float)W,ClientSize.Height/(float)H));}}
         protected override void OnPaint(PaintEventArgs e) {
@@ -430,9 +453,9 @@ namespace OpenMKZero {
         }
         void CaptureView(string which) {
             Adopt(ReadLibrary(),true);
-            if(!new[]{"play","packs","lab","n64"}.Contains(which)) throw new Exception("Unknown view");
+            if(!new[]{"play","psx","n64","packs","lab"}.Contains(which)) throw new Exception("Unknown view");
             page=which=="packs"?1:which=="lab"?2:0;
-            if(which=="n64") cfg.edition="n64";
+            if(which=="psx" || which=="n64") cfg.edition=which;
             string folder=Path.Combine(lib.work,"checks","launcher");
             Directory.CreateDirectory(folder);
             using(Bitmap bmp=new Bitmap(W,H))

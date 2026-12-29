@@ -10,6 +10,7 @@
     port.py compare ROUTE...      whole runs: the game's memory after every process's turn
     port.py soak [LEVEL...]       the same with walks at random all over the levels: --seeds 1-9 for more of them
     port.py find ROUTE            the routine that makes the first difference of a compare
+    port.py pin ROUTE...          write down what the original does there, for openmkzero.py check-native
 
 A ROUTE is NAME, a file in checks/routes, or NAME:FRAMES. Nothing here writes game code or data into the
 checkout. The checker is built from the player's own disc, as the recompiled player is.
@@ -20,6 +21,7 @@ import argparse
 import collections
 import concurrent.futures
 import csv
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -35,7 +37,7 @@ from media import prepare_psx
 
 PORT = ROOT / "port"
 CHECKER = {"registry.cpp", "trials.cpp", "trials_host.cpp"}     # only there,
-PLAYER = {"alone.cpp", "helps.cpp", "picture.cpp"}                                     # and only in the player without the originals (native.py)
+PLAYER = {"alone.cpp", "extras.cpp", "helps.cpp", "picture.cpp"} # and only in the player without the originals (native.py)
 MAP = ROOT / "symbols/us.tsv"
 UNUSED = ROOT / "symbols/us-unused.tsv"          # what nothing on the disc calls or points to
 LEVELS = ("bridge", "earth", "fire", "fortress", "prison", "temple", "water", "wind")
@@ -679,6 +681,30 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, e
     return None if good else -1
 
 
+PINS = ROOT / "checks/native.json"
+MARK = 5000                                                     # turns
+
+
+def marks(trace):
+    """The digest of a run after every so many turns. What the last ones do depends on when it was stopped."""
+    data = trace.read_bytes()
+    whole = hashlib.sha256()
+    found = []
+    for i in range(len(data) // (MARK * LINE.size)):
+        whole.update(data[i * MARK * LINE.size:(i + 1) * MARK * LINE.size])
+        found.append(whole.hexdigest()[:16])
+    return found
+
+
+def pin(work, routes):
+    """Writes down what the original does on these routes, for a check that needs no original: openmkzero.py check-native."""
+    pins = json.loads(PINS.read_bytes()) if PINS.exists() else {}
+    for route in routes:
+        if compare(work, [route]) is None:
+            pins[route] = marks(work / "checks/port" / route / "original.turns")
+    atomic(PINS, "{\n" + ",\n".join(f'  "{r}": {json.dumps(m)}' for r, m in sorted(pins.items())) + "\n}\n")
+
+
 # The stages a walk can begin at. The rest is reached from these.
 STAGES = {"temple": "0/1 0/2 0/3 0/4", "wind": "1/1 1/2 1/3 1/4 1/5 1/6 1/7 1/8", "water": "2/1 2/2 2/3 2/4 2/5 2/6", "earth": "3/1 3/2 3/3 3/4 3/5 3/6",
           "prison": "4/1 4/2 4/3 4/4 4/5 4/6 4/7 4/8 4/9", "fire": "5/1 5/2 5/3 5/4 5/5", "arena": "7/0 7/1", "bridge": "8/1 8/2 8/3 8/4 8/5 8/6 8/7 8/8 8/9",
@@ -779,6 +805,7 @@ def main():
     q.add_argument("--loud", action="store_true")
     q.add_argument("--folder")
     c.add_parser("compared").add_argument("--list", action="store_true")
+    c.add_parser("pin").add_argument("routes", nargs="+")
     for name in ("check", "compare", "find"):
         q = c.add_parser(name)
         q.add_argument("routes", nargs="+")
@@ -816,6 +843,8 @@ def main():
         return soak(work, a.levels, range(int(low), int(high or low) + 1), a.frames)
     elif a.command == "find":
         find(work, a.routes[0])
+    elif a.command == "pin":
+        pin(work, a.routes)
     return 0
 
 

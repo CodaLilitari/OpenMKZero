@@ -39,11 +39,15 @@ namespace OpenMKZero {
             }
         }
         void CheckSnowfall(Library state) {
-            // The disposable preferences predate the snowfall key.
-            File.WriteAllText(FilePath,"{\"wide\":true,\"scale\":6,\"driver\":\"vulkan\"}");
+            // The disposable preferences predate the snowfall key and the native port.
+            File.WriteAllText(FilePath,"{\"edition\":\"psx\",\"wide\":true,\"scale\":6,\"driver\":\"vulkan\"}");
             Adopt(state,true);
-            if(!cfg.snowfall || !cfg.wide || cfg.scale!=6 || cfg.driver!="vulkan")
+            if(!cfg.snowfall || !cfg.wide || cfg.scale!=6 || cfg.driver!="vulkan" || cfg.edition!="port")
                 throw new Exception("Old launcher settings failed to migrate");
+            TestPress("psx");
+            cfg=new Settings(); Adopt(state,true);
+            if(cfg.edition!="psx") throw new Exception("The choice of the recompile did not persist");
+            TestPress("port");
             string command=PlayCommand();
             using(Bitmap first=new Bitmap(W,Temple.Horizon))
             using(Bitmap next=new Bitmap(W,Temple.Horizon)) {
@@ -71,7 +75,8 @@ namespace OpenMKZero {
                 ClientSize=size;
                 using(Bitmap b=new Bitmap(ClientSize.Width,ClientSize.Height))
                 using(Graphics g=Graphics.FromImage(b)) {
-                    for(page=0;page<3;page++) {
+                    foreach(string edition in Editions) for(page=0;page<3;page++) {
+                        cfg.edition=edition;
                         OnPaint(new PaintEventArgs(g,new Rectangle(Point.Empty,ClientSize)));
                         foreach(Hit item in hits) {
                             Rectangle r=item.box;
@@ -85,6 +90,7 @@ namespace OpenMKZero {
                 }
             }
             page=0;
+            cfg.edition="port";
             ClientSize=original;
         }
         void ComparePacks(string output,string name) {
@@ -101,10 +107,14 @@ namespace OpenMKZero {
             Library state=ReadLibrary();
             bool compare=media.Length==3 && media[2]=="--compare";
             if(media.Length==2 || compare) {
-                if(state.psx!="missing" || state.n64!="missing") throw new Exception("Expected a clean test library");
+                if(state.psx!="missing" || state.native!="missing" || state.n64!="missing") throw new Exception("Expected a clean test library");
                 Adopt(state,true);
                 View(output,"empty");
                 Install(media[0]); WaitForResult();
+                if(lib.native!="ready" || lib.psx!="installed") throw new Exception("Expected the native port alone");
+                TestPress("psx"); TestPress("play");
+                if(lib.psx!="ready") throw new Exception("Expected the PS1 recompile beside it");
+                TestPress("tab.2"); TestPress("port.check"); TestPress("tab.0");
                 if(compare) {
                     TestPress("tab.1"); TestPress("pack.all");
                     if(lib.paired || lib.cart_sounds!=0 || lib.sounds!=428 || lib.n64!="missing")
@@ -113,7 +123,7 @@ namespace OpenMKZero {
                     TestPress("tab.0");
                 }
                 TestPress("n64"); Install(media[1]); WaitForResult();
-                TestPress("psx"); TestPress("tab.1"); TestPress("pack.all");
+                TestPress("port"); TestPress("tab.1"); TestPress("pack.all");
                 if(!lib.paired || lib.cart_sounds!=24 || lib.comparison) throw new Exception("Expected mixed sources");
                 TestPress("source.psx"); TestPress("pack.sounds");
                 if(lib.cart_sounds!=0 || lib.sounds!=428 || !lib.paired) throw new Exception("Disc-only sound pack");
@@ -124,8 +134,8 @@ namespace OpenMKZero {
                 if(!File.Exists(Path.Combine(lib.work,"openmkzero.mcp.json"))) throw new Exception("Missing client file");
                 state=ReadLibrary();
             }
-            if(state.psx!="ready" || state.n64!="ready" || state.movies<=0 ||
-               state.textures<=0 || state.sounds<=0) throw new Exception("Build both players and all packs first");
+            if(Editions.Any(e=>state.State(e)!="ready") || state.movies<=0 ||
+               state.textures<=0 || state.sounds<=0) throw new Exception("Build all three players and all packs first");
             // Point preference writes at an empty test directory, never the installed user's settings.
             state.work=temp;
             Adopt(state,true);
@@ -141,17 +151,24 @@ namespace OpenMKZero {
             TestPress("tab.0");
             View(output,"launcher");
             string cmd=PlayCommand();
-            if(cmd!="play --packs textures,movies,sounds --fullscreen --edges -- --renderer gpu --gpu-driver direct3d12 --res-scale 9 --widescreen --texture-filter nearest --true-color")
-                throw new Exception("Bad preset flags "+cmd);
+            const string preset=" --packs textures,movies,sounds --fullscreen --edges -- --renderer gpu --gpu-driver direct3d12 --res-scale 9 --widescreen --texture-filter nearest --true-color";
+            if(cmd!="play --pictures 60 --turning helped"+preset) throw new Exception("Bad preset flags "+cmd);
             cfg=new Settings(); Adopt(state,true);
             if(PlayCommand()!=cmd) throw new Exception("Launcher settings did not persist");
             File.WriteAllText(Path.Combine(output,"gui-play.txt"),cmd);
+            TestPress("films"); TestPress("pictures.30"); TestPress("turning.button");
+            if(!PlayCommand().StartsWith("play --pictures 30 --turning button --no-films --packs ")) throw new Exception("Bad port flags "+PlayCommand());
+            TestPress("psx");
+            View(output,"recompile");
+            if(PlayCommand()!="play --recomp"+preset) throw new Exception("Options of the port reached the recompile "+PlayCommand());
             TestPress("classic");TestPress("vulkan");TestPress("scale.6"); TestPress("native");
             TestPress("edges"); TestPress("dither"); TestPress("smooth");
             cmd=PlayCommand();
             if(!cmd.Contains("--aspect 4:3") || !cmd.Contains("--res-scale 6") || cmd.Contains("--edges") ||
                !cmd.Contains("--gpu-driver vulkan") || !cmd.Contains("--dither") || !cmd.Contains("--texture-filter linear") ||
                !cmd.EndsWith("--option pad=native --disable-device sio0")) throw new Exception("Bad custom flags "+cmd);
+            TestPress("port");
+            if(PlayCommand().Contains("pad=") || PlayCommand().Contains("dither")) throw new Exception("Options of the recompile reached the port");
             TestPress("n64");
             if(PlayCommand()!="play-n64") throw new Exception("PlayStation options reached the N64 player");
             Console.WriteLine("Controls, presets, work isolation and preferences OK");

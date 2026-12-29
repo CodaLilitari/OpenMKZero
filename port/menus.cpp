@@ -20,7 +20,8 @@ PORT(8004ee78) void turn_dragons(void) {
     s32 palette = share_palette(0x800be6a8, 256, 0);
     for (s32 n = 0;; n = n == 17 ? 0 : n + 1) {
         if (self->a1 != NO_DRAGONS) {
-            const s16 *at = table<s16>(places_of[self->a1]) + self->a0 * 2;
+            const s16 *at = extra_place();
+            if (!at) at = table<s16>(places_of[self->a1]) + self->a0 * 2;
             s32 half = S16(0x80014d68 + n / 2 * 2);
             text_at(at[0] - half, at[1] - 2, 1);
             put_small_picture_here(972 + n / 2, palette);
@@ -302,8 +303,9 @@ PORT(8004d250) void options_menu(proc *dragons) {
     song_request.echo = 1;
     menu_music();
     set_disc_volume();
+    if (goes_to_duels()) { line = 5 + extra_lines; take_extra_line(extra_lines - 1, dragons); }
     for (u32 before = ~0u;; before = pad_now, sleep(1)) {
-        if (pressed(GO_DOWN, before) && line < 6) { tick(); line++; }
+        if (pressed(GO_DOWN, before) && line < 6 + extra_lines) { tick(); line++; }
         if (pressed(GO_UP, before) && line > 0) { tick(); line--; }
         if (pressed(SELECT, before)) {
             click();
@@ -314,7 +316,9 @@ PORT(8004d250) void options_menu(proc *dragons) {
             case 3: password_menu(dragons); break;
             case 4: settings_menu(dragons); difficulty = kept_difficulty; break;
             case 5: play_films(preview, 1); break;
-            default: stop_all_tunes(); return;
+            default:
+                if (line == 6 + extra_lines) { stop_all_tunes(); return; }
+                take_extra_line(line - 6, dragons);
             }
             before = ~0u;
         }
@@ -322,6 +326,7 @@ PORT(8004d250) void options_menu(proc *dragons) {
         marble();
         print_title(0x800d7990);
         for (s32 n = 0; n < 6; n++) print_centred(lines[n], 50 + 20 * n);
+        show_extra_lines(line);
         print_centred(EXIT, 210);
         print_hints(true, true);
         put_dragons(dragons, line, IN_OPTIONS);
@@ -339,6 +344,7 @@ PORT(8004fe14) void title_menu(void) {
     memcpy(table<u8>(0x800d7858), "    0", 5);
     set_music_and_effects();
     s32 line = 0, wait = PATIENCE;
+    if (goes_to_duels()) options_menu(dragons);
     for (u32 before = ~0u;; before = pad_now, sleep(1)) {
         if (pressed(GO_DOWN, before) && line <= 0) { tick(); line++; }
         if (pressed(GO_UP, before) && line > 0) { tick(); line--; }
