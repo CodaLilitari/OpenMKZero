@@ -27,7 +27,7 @@ def compile_gui(dest, source=SOURCES):
         root = Path(scratch)
         ico, icon, exe = root/"Ice.ico", root/"Ice.exe", root/TITLE
         run([*flags, "/target:exe", "/out:"+str(icon), source/"Ice.cs", source/"Icon.cs"], root, timeout=60)
-        run([icon, ico], root, timeout=20)
+        run([icon, ico], root, timeout=60)
         run([*flags, "/target:winexe", "/r:System.Web.Extensions.dll", "/win32icon:"+str(ico),
              "/win32manifest:"+str(source/"Launcher.manifest"), "/out:"+str(exe),
              *window_inputs(source)], root, timeout=60)

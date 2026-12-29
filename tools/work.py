@@ -9,6 +9,8 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 
 ROOT = Path(__file__).resolve().parents[1]
 PSY = ROOT / "psyq-recomp"
@@ -22,6 +24,7 @@ if WINDOWS and (ROOT / "portable.json").is_file():
     os.environ["CC"] = str(PORTABLE / "cc/bin/clang.exe")
     os.environ["PATH"] = str(PORTABLE / "cc/bin") + os.pathsep + os.environ.get("PATH", "")
 sys.path.insert(0, str(PSY / "tools"))
+PLACING = threading.Lock()
 
 
 def workspace(path):
@@ -58,7 +61,15 @@ def atomic(path, data):
         tmp = Path(f.name)
         f.write(data)
     try:
-        tmp.replace(path)
+        for wait in (.01, .05, .2, .5, 1.5, None):
+            try:
+                with PLACING:                                   # Windows refuses one of two threads that replace a file
+                    tmp.replace(path)
+                break
+            except PermissionError:                             # and everyone while another program has the old one open
+                if wait is None or not WINDOWS:
+                    raise
+                time.sleep(wait)
     finally:
         tmp.unlink(missing_ok=True)
 
@@ -88,9 +99,11 @@ def compiler():
         path = shutil.which(cc)
         if not path:
             continue
+        # A freshly unpacked compiler starts only once the virus scanner has read all of it. On a fast
+        # Windows PC that took more than 20 seconds the first time, and 0.04 from then on.
         p = subprocess.run([path, "-std=c11", "-x", "c", "-fsyntax-only", "-"],
                            input=b"#include <stdint.h>\nint main(void){return sizeof(uint64_t)!=8;}\n",
-                           capture_output=True, timeout=20)
+                           capture_output=True, timeout=180)
         if not p.returncode:
             return path
     raise ValueError("Install a C11 compiler (Clang recommended) or set CC to its executable")

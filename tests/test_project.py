@@ -1,6 +1,7 @@
 """Fast unit tests. No private media, SDL, Git checkout state or full game build needed."""
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import struct
@@ -30,6 +31,15 @@ class MediaTests(unittest.TestCase):
                 work.workspace(base / "one" / "two")
         with self.assertRaises(ValueError):
             work.workspace(work.ROOT / "private")
+
+    def test_files_saved_at_the_same_time(self):
+        """Windows refuses to replace a file for a moment while another thread or a virus scanner is at it."""
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "index.json"
+            with ThreadPoolExecutor(8) as pool:
+                list(pool.map(lambda n: work.save(path, [n] * 500), range(200)))
+            self.assertEqual(len(set(json.loads(path.read_text()))), 1)
+            self.assertEqual(list(Path(tmp).iterdir()), [path])
 
     def test_byte_orders(self):
         z64 = bytes.fromhex("80371240 11223344")

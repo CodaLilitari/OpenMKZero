@@ -97,6 +97,7 @@ def prepare_psx(work):
                 verified(path, expected)
             else:
                 atomic(path, data)
-        save(work / "checks" / "disc-index.json", [
-            dict(path=e.path, lba=e.lba, size=e.size, date=e.date) for e in entries.values()])
+        index = work / "checks" / "disc-index.json"
+        if not index.exists():                                  # it can only be this disc's: several checks come through here at once
+            save(index, [dict(path=e.path, lba=e.lba, size=e.size, date=e.date) for e in entries.values()])
     return boot, disc_path
