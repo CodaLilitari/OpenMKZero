@@ -2,6 +2,8 @@
 
 The [Windows profile](windows.json) pins the download and SHA-256 for [Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3). The [recomp.board manifest](../.recomp.json) points to this file. The kit already includes the graphical launcher. Players can follow the [setup guide](../README.md#play-on-windows) without this file.
 
+Preview 3 has the two recompiled players. In the source after it, `setup --psx … --build` and `play` mean the native port. The profile changes with the release that includes it: see [the release guide](../docs/release.md#the-next-preview).
+
 For third-party launchers, fetch [windows.json from main](https://raw.githubusercontent.com/CodaLilitari/OpenMKZero/main/frontends/windows.json). The copy in a tagged source archive can refer to the previous kit because the new checksum is recorded after publication.
 
 ## Use the profile
