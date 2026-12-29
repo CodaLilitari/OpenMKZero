@@ -116,6 +116,7 @@ static void wake(spot &s, s32 number, s16 now_, s32 chr, s32 x, s32 y) {
 }
 PORT(bridge, 80131ad8) void nothing_happens(void) {}
 NOT_TRIED(bridge, 80131ae0, a place can end the level or start a fight)
+TRY_WITH(something_happens, 0, guest_of(&places[any(place_count)]))
 PORT(bridge, 80131ae0) void something_happens(spot *s) {
     enum { FIRST_X = 0x154a79, SECOND_X = 0x2e18c6, THIRD_X = 0x40cb36, FIRST_Y = -0x500, SECOND_Y = 0x400, THIRD_Y = 0x3b900 };
     enum { FIRE_THROWER = 32, LIGHTNING };

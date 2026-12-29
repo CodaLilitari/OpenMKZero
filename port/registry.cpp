@@ -16,6 +16,7 @@
 // In a comparison the original's result is kept, so one difference does not lead to others.
 #include <setjmp.h>
 #include <stdlib.h>
+#include "nothing.h"
 #include "trials.h"
 #include "way.h"
 extern "C" {
@@ -84,6 +85,7 @@ static void setup(psx_cpu *c) {
     if (psx_game_option("blocks")) atexit(save_blocks);
     if (const char *path = psx_game_option("probe")) run_probe(path);
     if (const char *folder = psx_game_option("try")) { mode = TRY; run_trials(folder); }
+    follow_nothing();
 }
 
 enum : u32 { SCHEDULER = 0x8012e668 };        // where the original keeps the kernel's own registers

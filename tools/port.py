@@ -397,11 +397,15 @@ def compares(work):
             elif op in ("slti", "sltiu"):
                 note(x, i.imm)
                 note(x, i.imm - 1)
+                note(x, -1)                                     # with or without a sign
                 if most and x and i.imm <= 80:
                     for v in range(i.imm):
                         note(x, v)
             elif op in ("slt", "sltu"):
                 both(x, y, (-1, 0, 1))
+                if x and y and "is" not in (x[0], y[0]):
+                    note(x, -1)
+                    note(y, -1)
                 if x == ("is", 0) and y:
                     note(y, 0)
                     note(y, 1)
@@ -870,6 +874,8 @@ def limits(folder):
             module = ("main", *LEVELS).index(name)
             lines.append(f"L {module:x} {address:x} 99 {2 if re.search(ENDLESS, m.group(3)) else 1} {size.get((name, address), 4):x}")
     for path in sorted([*PORT.glob("*.h"), *PORT.glob("*.cpp")]):
+        for m in re.finditer(r"(?m)^VALUES\((0x8[0-9a-f]{7}), (-?\w+)\.\.(-?\w+)\)$", path.read_text(encoding="utf-8")):
+            lines.append(f"V {m.group(1)} {int(m.group(2), 0) & 0xffffffff:x} {int(m.group(3), 0) & 0xffffffff:x}")
         for m in re.finditer(r"GLOBAL\((ptr<.*?>|\w+), (\w+), (0x8[0-9a-f]{7})\)", path.read_text(encoding="utf-8")):
             if m.group(1).startswith("ptr<") or m.group(1) == "addr":
                 lines.append(f"P {m.group(3)}")

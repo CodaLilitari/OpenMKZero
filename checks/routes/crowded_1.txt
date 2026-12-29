@@ -1,0 +1,14 @@
+# US PlayStation: a level of water with all processes taken at times, so that nobody more comes.
+# frames: 3600
+# level: 2/1
+# movies: off
+# health: keep
+# change: 560:0x800d7830.2=0 600:0x800d7ee4=2 640:hero=1545/3780 900:0x800d823c=0 1600:0x800d7830.2=0 1610:0x800d7ee4=2 1640:hero=1545/3780 1700:0x800d823c=0
+# change: 1880:hero=-860/3700 2600:0x800d823c=0
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+1890 up+left 20
+1950 up 30
+2100 up 60

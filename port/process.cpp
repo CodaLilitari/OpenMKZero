@@ -3,10 +3,12 @@
 // The original keeps a stack and a set of saved registers in each process. Here each has a stack of the
 // host's instead, so a routine that sleeps is an ordinary C function that returns later.
 #include "mkz.h"
+#include "enhanced.h"
 #include "trials.h"
 #include "way.h"
 
-TABLE(proc, processes, 0x800f9428, 60);
+enum { PLACES = 60 };
+TABLE(proc, processes, 0x800f9428, PLACES);
 TABLE(addr, func_notes, 0x8012e7d0, 16);        // what a fighter went on in during this turn
 GLOBAL(s32, func_note_count, 0x800d807c);
 
@@ -14,14 +16,22 @@ GLOBAL(s32, func_note_count, 0x800d807c);
 // somebody has sent it elsewhere meanwhile: hit it, or killed it and used it again.
 enum : u32 { SLEEPING = 0x800389dc };
 
+// The original has 60 places. In the levels of water up to 57 of them were taken at a time, and it goes astray when the one cannot come who
+// is to form what somebody throws. The player has as many again for such a moment, in memory that the console does not have. They stand on
+// no list of the game's until then. Not with --classic: see extras.cpp.
+enum : u32 { MORE_AT = 0x803f0000 };
+static_assert(PLACES * sizeof(proc) <= 0x10000);
+static ptr<proc> more_free;
+static bool is_one_more(const proc *p) { return RAM_SIZE > 0x200000 && guest_of(p) >= MORE_AT; }
+
 static struct thread {
     psx_fiber *fiber;
     bool again, over;
-} threads[60];
+} threads[2 * PLACES];
 
 static thread &thread_of(proc *p) {
-    size_t n = (size_t)(p - processes);
-    if (n >= 60) port_stop(guest_of(p), "not a process");
+    size_t n = is_one_more(p) ? PLACES + (size_t)(p - at_address<proc>(MORE_AT)) : (size_t)(p - processes);
+    if (n >= 2 * PLACES) port_stop(guest_of(p), "not a process");
     return threads[n];
 }
 
@@ -72,18 +82,20 @@ PORT(80038190) void keep_registers(void *) {}
 PORT(800383ec) void init_processes(void) {
     first_process = nullptr;
     process_count = 0;
-    for (int i = 59; i >= 0; i--) processes[i].next = i < 59 ? &processes[i + 1] : nullptr;
+    for (int i = PLACES - 1; i >= 0; i--) processes[i].next = i < PLACES - 1 ? &processes[i + 1] : nullptr;
     free_processes = processes;
+    more_free = {};
+    for (int i = PLACES - 1; more_can_come && i >= 0; i--) { proc *p = at_address<proc>(MORE_AT) + i; p->next = more_free; more_free = p; }
     self = (proc *)&first_process;
 }
 
 // A new process goes behind the one that starts it, and gets its turn in this same tick.
-// There are 60. When all are taken nobody comes, and what the starter tells him goes nowhere: hence no plain pointer.
+// When all places are taken nobody comes, and what the starter tells him goes nowhere: hence no plain pointer.
 PORT(8003846c) ptr<proc> spawn_at(s16 pid, addr func) {
-    ptr<proc> p = free_processes;
+    ptr<proc> &from = free_processes || !more_can_come ? free_processes : more_free, p = from;
     if (!p) return p;
     proc *by = self;
-    free_processes = p->next;
+    from = p->next;
     p->next = by->next;
     by->next = p;
     process_count++;
@@ -102,8 +114,9 @@ PORT(8003846c) ptr<proc> spawn_at(s16 pid, addr func) {
 static void unlink(ptr<proc> &link) {
     proc *p = link;
     link = p->next;
-    p->next = free_processes;
-    free_processes = p;
+    ptr<proc> &to = is_one_more(p) ? more_free : free_processes;
+    p->next = to;
+    to = p;
     process_count--;
 }
 

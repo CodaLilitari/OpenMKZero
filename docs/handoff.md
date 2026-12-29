@@ -1,4 +1,4 @@
-# Handoff, 28 December 2026
+# Handoff, 29 December 2026
 
 Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. It starts at `837af8a` on `main`. Nothing is merged or released.
 
@@ -28,6 +28,10 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 - `port.py images ROUTE --first N` counts turns, not frames.
 - Changing `tools/psx.py`, `src/` or the runtime makes the recompile's receipt invalid. Rebuild it before `check`.
 - A route's header can hold several `# change:` lines. The player reads lines of up to 255 letters.
-- `# card: new` in a route gives each version an empty memory card of its own.
+- `# card: new` in a route gives each version an empty memory card of its own. `blank` is a card that nobody has formatted, `full` one without room.
+- The changes in a route's header are taken in order. One that stands behind a later frame waits for it, so keep them sorted.
+- `F:0x800d823c=0` empties the list of free processes at frame F. The `crowded` routes do that to see what happens when nobody more can come. Where the original stops for good, they end just before.
 - On some random walks that put Sub-Zero outside his stage the original itself stops with a bad memory access. The comparison counts as passed up to there, and says so.
+- The hunt reads off the original's machine code what it compares with what, once, into `checks/images/compares.txt`. Delete that file after a change to `compares` in `tools/port.py`.
+- A difference in a trial is a mistake of the port only if that state can come about. Look at what the trial changed (`--loud`), then write a rule beside the routine or mend it.
 - The commit message of `982f255` gives 257,528 turns for the first comparison with 60 pictures a second. The right number is 223,544.

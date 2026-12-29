@@ -572,6 +572,7 @@ static void cut_hero_to_pieces(s32 piece, s32 floor_y) {
     send(hero, AT(be_crushed));
 }
 NOT_TRIED(temple, 80133fe8, it never ends)
+TRY_WHEN(work_blade, self->a8 >= 311 && self->a8 <= 314)         // later it uses a8 for something else
 PORT(temple, 80133fe8) void work_blade(void) {                  // a process: a8 the piece, a9 how high it hangs, script its first wait, me the others
     enum { FIRST_BLADE = 311, ITS_WALL = 22, FAR = 255, NEAR = 101, SPEED_UP = 16, STRUGGLES = 0x504 };
     u16 hurt = (difficulty + 2) * 4;

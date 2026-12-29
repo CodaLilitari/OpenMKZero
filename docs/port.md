@@ -24,7 +24,7 @@ A build takes about half a minute, because there is no translation step.
 | `--turning button` | Only the turn button turns him |
 | `--level 3` or `--level 3/2` | A new game begins at this level, or at a stage of it: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress |
 | `--no-films` | Skips the films |
-| `--classic` | As on the console: its own picture, only the turn button, its loading times and its menus |
+| `--classic` | As on the console: its own picture, only the turn button, its loading times, its menus and its 60 places for processes |
 
 Without `--classic` the options menu has two more lines.
 
@@ -63,7 +63,7 @@ The game is a set of small processes that take turns: a fighter, a falling stone
 | `sounds`, `banks`, `player`, `voices` | Sounds, tunes and the driver that plays them |
 | `library` | The parts of Sony's libraries that only compute, from their documentation and measured answers |
 | `picture`, `helps`, `extras`, `enhanced.h` | What the port adds to the game |
-| `alone`, `routines`, `way` | The program without the original, and options that lead a run |
+| `alone`, `routines`, `way`, `nothing` | The program without the original, options that lead a run, and what stands at an empty pointer |
 | `registry`, `trials`, `trials_host` | The checker, which is never part of the player |
 
 Graphics, sound, disc, pads and memory cards go through [src/services.c](../src/services.c) to the runtime's native versions of Sony's functions. No model of a console device runs.
@@ -71,6 +71,12 @@ Graphics, sound, disc, pads and memory cards go through [src/services.c](../src/
 ### Additions stay out of the game
 
 The game itself runs exactly as before, thirty times a second. The player's own picture is drawn from a saved copy of the game's state, and the memory is put back afterwards. The turning help presses the turn button for the player. The two extra menus only choose where a new game begins. So a run with the new picture can be compared with the original like any other, and it stays in step.
+
+One addition can change what happens, and only where the original goes astray. The game has places for 60 processes, and in the levels of water up to 57 of them were taken in the comparisons. When none is left, nobody comes to form what an opponent is about to throw, and the original can stop with a bad memory access. The player has 60 more places, in memory the console does not have.
+
+### Empty pointers
+
+The console protects no memory. Where the game follows an empty pointer, it reads or writes what lies at the start of memory and goes on, and in some corners of the game it relies on that. A native program would end there. [nothing.cpp](../port/nothing.cpp) answers such an access with the same place in the game's memory and notes it in the player's output. It knows the instructions of x86-64 only.
 
 ## How it is checked
 
@@ -81,18 +87,22 @@ All comparisons need the owner's disc. Reports stay in the work folder.
 | `openmkzero.py check-native` | Plays ten routes with the native player, at least one in every level, and compares the game's memory with what the original did. [checks/native.json](../checks/native.json) holds the digests. | No |
 | `openmkzero.py check-native --beside ROUTE` | The same with the original running at the same time | Yes |
 | `port.py compare ROUTE` | Both versions with the same input. The memory must agree after every turn of every process. `--alone` takes the finished player instead of the checker. | Yes |
-| `port.py soak LEVEL --seeds 1-9` | Compares random walks that turn up all over a level. It keeps those on which the versions part. | Yes |
+| `port.py soak LEVEL --seeds 1-9` | Compares random walks that turn up all over a level, with random difficulty, experience and things, and with every special move. It keeps those on which the versions part. | Yes |
 | `port.py check ROUTE` | Runs each routine twice during a route, original and native, on the same memory | Yes |
 | `port.py try FILE` | Starts single routines in saved memory images, with arguments the game uses and some of the state changed | Yes |
+| `port.py try FILE --hunt 6` | The same, aimed at what no trial has reached. It reads off the original's code what each routine compares with what and puts just such numbers there, also while the routine sleeps. A trial that takes the original somewhere new is kept and changed further. | Yes |
 | `port.py find ROUTE` | Halves the set of native routines until the one that makes the first difference is left | Yes |
 | `port.py coverage`, `port.py compared --list` | Counts what is native, and which parts of the originals have run in a comparison | No, yes |
 
 A comparison leaves out what the port does not have: each sleeping process's saved registers and stack, the main program's stack, and a few leftover words that nothing reads. Those are named in the source with `LEFT_OVER` and a reason.
 
-Two things to know when a comparison differs:
+Three things to know when a comparison differs:
 
 - In a comparison new processes start with empty registers and stacks in both versions, so a variable the original forgot to set reads as zero. The exception is a variable the compiler kept in `$fp`: it reads as true.
 - `port.py compare` names the first differing turn and lists the memory words that differ there, with the process they belong to.
+- A trial can bring about what never happens in play, a fighter without an animation for instance. `--loud` lists what it changed first. A rule that keeps such trials out stands beside the routine: `LIMITS`, `TRY_WHEN`, `TRY_WITH`, `TRY_AS`.
+
+Most mistakes of the port that were left after the recorded routes were of one kind: a value the original reads again after a pause and the port had read once, or the other way round. The walks and the hunt found them.
 
 The [verification notes](verification.md#the-native-port) have the results and what is still untested.
 
@@ -103,4 +113,5 @@ The [verification notes](verification.md#the-native-port) have the results and w
 - Sony's library functions come from documentation and from measured answers, never from their code.
 - Do not copy from other projects unless their license allows it here, and then credit them.
 - The game's behavior changes only behind an option, and `--classic` turns every such option off.
-- After a change run `port.py try` for the file, `port.py compare` for a route that reaches it, and `openmkzero.py check-native`.
+- A process can fail to start: there are 60 places in a comparison. `spawn` gives a `ptr<proc>` that can be written through all the same. Keep it one.
+- After a change run `port.py try` for the file, once with `--hunt 6`, `port.py compare` for a route that reaches it, and `openmkzero.py check-native`.

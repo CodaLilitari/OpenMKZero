@@ -1,4 +1,4 @@
-// OpenMKZero port: two more lines in the options, if they are asked for.
+// OpenMKZero port: two more lines in the options, and room for more processes, if they are asked for.
 //
 //     --option extras=on
 //
@@ -14,6 +14,7 @@ enum { LEVELS, DUELS, LINES };
 enum : u32 { WATCH_DUEL = 0x80010000,          // the original has words there, so no routine of its own can have this address
     WITHOUT_AMULET = 0x8013193c };             // in the Fortress
 s32 extra_lines;
+bool more_can_come;
 static bool duel_is_won, own_place;
 static s16 beside[2];                          // where the dragons are, if not where the original has them
 
@@ -133,4 +134,5 @@ void take_extra_line(s32 n, proc *dragons) {
 void begin_extras(void) {
     const char *how = psx_game_option("extras");
     if (how && !(extra_lines = strcmp(how, "on") ? 0 : LINES) && strcmp(how, "off")) psx_game_option_reject("extras");
+    more_can_come = extra_lines;
 }

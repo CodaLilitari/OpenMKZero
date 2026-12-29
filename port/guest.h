@@ -156,6 +156,7 @@ struct left_over { const char *level; u32 from, to; const left_over *next; left_
 #define LEFT_OVER(level, from, to, ...) static const left_over left_over_##from(#level, from, to);
 #define NOT_TRIED(...)       /* NOT_TRIED(address, why): the trials cannot make up its input; port.py check compares it in runs */
 #define LIMITS(...)          /* LIMITS(address, 0: 0..9, 2: 0..99): what its arguments can be, for the trials */
+#define VALUES(...)          /* VALUES(address, 0..2): the same for a variable */
 
 // What the trials are to know is only there in the checker. The player that is built without the originals has no trials.
 u32 any(u32 count);

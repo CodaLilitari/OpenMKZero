@@ -5,7 +5,9 @@ import contextlib
 import io
 import json
 from pathlib import Path
+import platform
 import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -14,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import native
 import package
 import port
+import work
 from work import ROOT
 
 
@@ -106,6 +109,21 @@ class Port(unittest.TestCase):
             self.assertEqual(len(first), 2)                     # what is left at the end depends on where the run stopped
             self.assertEqual(first[0], second[0])
             self.assertNotEqual(first[1], second[1])
+
+    def test_empty_pointers(self):
+        """The player answers them the way the console does: nothing.cpp. The program needs no disc."""
+        if platform.machine().lower() not in ("x86_64", "amd64"):
+            self.skipTest("only for x86-64")
+        try:
+            compiler = work.compiler()
+        except ValueError as problem:
+            self.skipTest(str(problem))
+        with tempfile.TemporaryDirectory() as tmp:
+            program = Path(tmp) / ("nothing" + work.EXE)
+            subprocess.run([compiler, *port.CXX, "-Wall", "-Wextra", "-Werror", "-O2", "-I", work.PSY / "runtime",
+                            ROOT / "tests/nothing.cpp", ROOT / "port/nothing.cpp", "-o", program], cwd=tmp, timeout=100, check=True)
+            done = subprocess.run([program], cwd=tmp, timeout=20, capture_output=True, text=True)
+            self.assertEqual((done.returncode, done.stdout), (0, "11 times\n"))
 
     def test_settings(self):
         ours, classic = native.settings(), native.settings(pictures="60", turning="helped", classic=True)

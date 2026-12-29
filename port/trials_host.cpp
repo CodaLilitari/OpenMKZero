@@ -10,11 +10,14 @@
 #include <sys/wait.h>
 #include <ucontext.h>
 #include <unistd.h>
+#include "nothing.h"
 
 extern char __executable_start;
 static void (*fault_handler)(int);
 unsigned long host_fault_at;                           // in the program's file, for addr2line
-static void caught_one(int number, siginfo_t *, void *context) {
+bool host_empty_allowed;                               // in a trial of the native version, as in the player
+static void caught_one(int number, siginfo_t *what, void *context) {
+    if (number == SIGSEGV && host_empty_allowed && nothing_answers(context, what->si_addr)) return;
 #ifdef __x86_64__
     host_fault_at = (unsigned long)((ucontext_t *)context)->uc_mcontext.gregs[REG_RIP] - (unsigned long)&__executable_start;
 #endif
@@ -64,6 +67,7 @@ unsigned host_files(const char *folder, const char *ending, char **names, unsign
 }
 #else
 unsigned long host_fault_at;
+bool host_empty_allowed;
 void host_catch(void (*)(int)) {}
 void host_alarm(unsigned) {}
 bool host_was_alarm(int) { return false; }

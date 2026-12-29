@@ -613,6 +613,7 @@ static void maybe_over(void) { if (hero->state & OUT_OF_IT) wait_a_moment(); }
 static u16 guards(void) { return hero_in_air() == NO ? NO : chance_by_skill(table<u16>(0x800abf1c)); }
 PORT(800170b4) u16 foresees_leap(void) { return guards(); }
 
+TRY_WHEN(walk_to_near, self->me->chr != SHINNOK)                // his list leads back here. He never asks it
 PORT(800177d0) void walk_to_near(void) {
     if (S16(0x800d7d60)) { sleep(1); done(); }
     walk_near(90);
@@ -649,6 +650,7 @@ PORT(80017e38) void throw_something(void) {
     else throw_ice(self->a0 & 0xffff);
 }
 PORT(80017e9c) u16 may_throw(void) { return skill() >= 2 ? YES : NO; }
+TRY_WHEN(walk_instead, self->me->chr != SHINNOK)
 PORT(80017da4) void walk_instead(void) { walk_to_near(); }
 PORT(80017dc4) void answer_from_afar(void) {
     if (self->me->flags & 0x100) { sleep(1); done(); }

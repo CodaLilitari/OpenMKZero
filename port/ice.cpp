@@ -9,6 +9,7 @@ enum { ICE = 0x700, AFTER_IMAGES = 0x123, SPLINTERS_OF_ICE = 0xf74, ICE_X = 0x32
 enum { THROWS_ICE = 0x1a, BLASTS = 0x1f, THROWS_IN_AIR = 0x20 };                            // proc::action
 enum { AHEAD, UPWARDS, AT_FLOOR };
 GLOBAL(s16, aim, 0x800d7d38);
+VALUES(0x800d7d38, 0..2)
 GLOBAL(s32, statue_slot, 0x800d7bb0);
 GLOBAL(request, hum, 0x80130260);                               // how the ice sounds while it flies
 

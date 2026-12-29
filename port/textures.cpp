@@ -77,6 +77,7 @@ PORT(80027d30) void load_picture(u32 from, s16 w, s16 h, s16 slot) {
 }
 
 // 16 colours: four times as many points to a word
+LIMITS(80028248, 1: 4..128, 2: 4..128, 3: 0..0x2ff)
 PORT(80028248) void load_small_picture(u32 from, s16 w, s16 h, s16 slot) {
     texture &t = textures[slot];
     place at;

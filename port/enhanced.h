@@ -28,6 +28,7 @@ bool goes_to_duels(void);                      // the menus open at the list of 
 bool added_routine(u32 address);               // whether there is one of our own, which has run then
 bool goes_without(void);                       // when a routine of a level that is not there is called
 void film_plays(const u8 *place);              // for the pack that cleans the films up: which one it is. nullptr: it is over
+extern bool more_can_come;                     // more processes than the original's 60: see process.cpp
 #else
 static part_of_picture new_packets_are;
 static const exact last_points[3] = {};
@@ -39,7 +40,7 @@ inline void keep_state_for_picture(void) {}
 inline void show_halfway(void) {}
 inline bool show_own_picture(void) { return false; }
 inline u16 helped_buttons(u16 pad) { return pad; }
-enum { extra_lines = 0 };
+enum { extra_lines = 0, more_can_come = 0 };
 inline void show_extra_lines(s32) {}
 inline void take_extra_line(s32, proc *) {}
 inline const s16 *extra_place(void) { return nullptr; }

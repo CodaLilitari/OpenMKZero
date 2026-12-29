@@ -16,6 +16,7 @@ static ptr<s32> script_of(obj *o, s32 list, s32 n) {
 }
 
 LIMITS(80041d78, 1: 0..40)
+TRY_WHEN(set_script, self->pid < 5)                             // a fighter's file has the lists
 PORT(80041d78) s32 *set_script(s32 list, s16 n) { return self->script = script_of(self->me, list, n); }
 
 // Which of a script's first words the process has come to, or -1
@@ -344,7 +345,7 @@ PORT(80043980) void animate(void) {
 
 // An object without a character's file shows its pictures as they are.
 PORT(80043a04) u16 play_plain(obj *o) {
-    s32 word = next_word(self);
+    u32 word = next_word(self);
     if (word == PASS) word = next_word(self);
     if (word >= 16) {
         change_picture(1, at_address<picture>(o->file.at + word), o->flags);
@@ -355,6 +356,7 @@ PORT(80043a04) u16 play_plain(obj *o) {
     if (word == JUMP) self->script.at = o->file.at + self->script[1];
     return NO;
 }
+TRY_WHEN(play_plain_on, self->me && !(self->me->look & 2))
 PORT(80043cf0) void play_plain_on(u16 frames) {
     obj *o = self->me;
     while (play_plain(o) != YES) sleep(frames);

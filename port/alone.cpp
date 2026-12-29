@@ -3,6 +3,7 @@
 // from src/services.c and library.cpp. The player's own disc still has everything the game shows and plays, and its tables.
 #include "level.h"
 #include "enhanced.h"
+#include "nothing.h"
 #include "trials.h"
 #include "way.h"
 extern "C" {
@@ -68,6 +69,7 @@ void psx_game_init(psx_cpu *c) {
     read_way();
     psx_memory_set_ram_4mb(1);
     psx_quiet_allowed = 1;                                     // some waits are long, and nothing here can go astray in a loop of the CPU's
+    follow_nothing();
     begin_own_picture();
     begin_helps();
     begin_extras();

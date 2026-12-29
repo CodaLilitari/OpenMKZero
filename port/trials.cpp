@@ -34,6 +34,7 @@ void host_alarm(unsigned seconds);
 bool host_was_alarm(int number);
 void host_die(int number);
 extern unsigned long host_fault_at;
+extern bool host_empty_allowed;
 void *host_shared(unsigned long size);
 int host_apart(void (*what)(unsigned), unsigned n);
 unsigned host_files(const char *folder, const char *ending, char **names, unsigned room);
@@ -89,6 +90,7 @@ static void read_choices(const char *path) {
     if (f) fclose(f);
 }
 
+enum { VARIABLE = 99 };                                         // instead of a module: what stands at address
 static struct limit { u32 module, address, argument; s32 low, high; } *limits;
 static u32 limit_count;
 static u16 variable[0x200000 / 4];                             // words that change in play, seen or written: a bit for each level where they do
@@ -101,6 +103,11 @@ static void read_limits(const char *path) {
     while (f && fscanf(f, " %c", &kind) == 1) {
         if (kind == 'L') {
             if (fscanf(f, "%x %x %u %x %x", &l.module, &l.address, &l.argument, (u32 *)&l.low, (u32 *)&l.high) != 5) break;
+            add(limits, limit_count, l);
+        } else if (kind == 'V') {
+            if (fscanf(f, "%x %x %x", &at, (u32 *)&l.low, (u32 *)&l.high) != 3) break;
+            l.module = VARIABLE;
+            l.address = at;
             add(limits, limit_count, l);
         } else if (fscanf(f, "%x", &at) == 1) variable[(at & 0x1fffff) >> 2] |= kind == 'P' ? POINTS : STAYS;
         else break;
@@ -382,6 +389,7 @@ static bool one(bool native) {
         trying = true;
         if (!can_happen()) trial_over(STOPPED, 0);
         port_side(native);
+        host_empty_allowed = native;
         if (native) now.r->call(cpu);
         else now.original(cpu);
         trying = false;
@@ -389,6 +397,7 @@ static bool one(bool native) {
         running->detail = 0;
     }
     host_alarm(0);
+    host_empty_allowed = false;
     running->answer = cpu->r[2];
     memcpy(unit[native], cpu->gte_ctrl, sizeof cpu->gte_ctrl);
     return running->how < STOPPED;
@@ -499,6 +508,8 @@ static void change(u32 at, u32 value, u8 size) {
         if (at - OBJECTS < MOST_OBJECTS * sizeof(obj) && (at - OBJECTS) % sizeof(obj) == offsetof(obj, chr)) return;      // nobody becomes another one
         u32 field = at - PROCESSES < MOST * sizeof(proc) ? (at - PROCESSES) % sizeof(proc) : 0;
         if (field == offsetof(proc, me) || field == offsetof(proc, script) || field == offsetof(proc, pid)) return;       // its own affair
+        for (u32 i = 0; i < limit_count; i++)
+            if (limits[i].module == VARIABLE && limits[i].address == at && ((s32)value < limits[i].low || (s32)value > limits[i].high)) return;
         if (field == offsetof(proc, on_rope) && !value != !at_address<proc>(at - field)->held) return;                    // it holds what is there
         if (what & STAYS || !(at >= 0x80130ff8u ? what >> level_here & 1 : what & 0x1ff)) return;
         if (what & POINTS && size == 4 && (!in_ram(value) || value & 3) && !nobody_comes) return;

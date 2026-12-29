@@ -1,0 +1,30 @@
+# US PlayStation: a duel with Quan Chi with all processes taken at times, so that nobody more comes.
+# frames: 1280
+# level: 7/1
+# movies: off
+# health: keep
+# change: 100:0x800d7e48=23 600:hero=-700/54 600:foe=130 700:0x800d823c=0 730:hero=-400/54 860:hero=-600/54 990:hero=-250/54 1120:hero=-700/54 1120:foe=130 1250:hero=-430/54
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+520 up 8
+546 r1 30
+596 down+circle 6
+620 down 30
+655 square 5
+675 up+right 8
+695 triangle 5
+709 triangle 5
+729 circle 5
+752 up 8
+771 up+right 8
+787 down+circle 6
+813 l2 5
+883 l2 5
+900 up+right 8
+1061 up+right 8
+1158 r1 30
+1199 down+circle 6
+1227 circle 5
+1240 r1 40

@@ -1,0 +1,17 @@
+# US PlayStation: a duel with Shinnok with all processes taken at times, so that nobody more comes.
+# frames: 745
+# level: 7/1
+# movies: off
+# health: keep
+# change: 100:0x800d7e48=24 600:hero=-700/54 600:foe=130 700:0x800d823c=0 730:hero=-400/54
+60 start 6
+120 start 6
+180 start 6
+240 start 6
+520 up+right 8
+546 down+square 6
+571 r1 30
+617 circle 5
+640 l2 5
+717 up 8
+730 r1 30
