@@ -1,4 +1,4 @@
-// Native Windows setup and control panel. Only the two game windows require SDL3.
+// Native Windows setup and control panel. Only the game windows require SDL3.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -67,6 +67,8 @@ namespace OpenMKZero {
         static readonly string[] Turning = {"button","helped"};
         static Color C(int rgb) { return Ice.C(rgb); }
         readonly string root, python;
+        readonly bool portable;
+        string BuildLabel { get { return portable?"v"+lib.version:"Source build"; } }
         readonly JavaScriptSerializer json = new JavaScriptSerializer();
         readonly Dictionary<string,Font> fonts=new Dictionary<string,Font>();
         readonly List<Hit> hits=new List<Hit>();
@@ -91,6 +93,7 @@ namespace OpenMKZero {
         public Launcher(string baseDir,string interpreter) {
             root=baseDir;
             python=interpreter;
+            portable=File.Exists(Path.Combine(root,"portable.json"));
             AutoScaleMode=AutoScaleMode.None;
             StartPosition=FormStartPosition.CenterScreen;
             Text="OpenMKZero";
@@ -212,7 +215,7 @@ namespace OpenMKZero {
             if(cfg.source!="psx") cfg.source="auto";
             if(initial && !lib.Has("psx") && lib.Has("n64")) cfg.edition="n64";
             foreach(string k in Kinds) if(lib.Count(k)<=0) cfg.SetEnabled(k,false);
-            Text="OpenMKZero   /   v"+lib.version;
+            Text="OpenMKZero   /   "+BuildLabel;
         }
         void SaveSettings() {
             if(String.IsNullOrEmpty(lib.work)) return;

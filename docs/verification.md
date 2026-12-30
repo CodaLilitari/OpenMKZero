@@ -11,7 +11,7 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Routines | 1,663 of 1,663 are native, for 675,340 bytes of the original's code. Another 533 on the disc are not needed: 445 have no caller, and the rest are parts of other routines or belong to the driver's and the system's own start. |
 | Recorded routes | All 130 routes in `checks/routes` agree to the end with the finished player: 6,267,460 turns. They lead through every level, against every opponent, and through menus, passwords, saving and films. |
 | From level to level | One of these routes, `whole`, goes through the end of every level in a single run: from the Temple's scroll past the gods of wind, water and fire, out of the Prison and over the Bridge to Quan Chi, Shinnok, the gate and the title. Changes to the memory move Sub-Zero from place to place and weaken his opponents, and nobody can kill him. 163,578 turns. With the films between the levels it was 185,569 turns and 19 minutes. |
-| `check-native` | Eleven of these routes, `whole` among them, with 120 pictures a second in the wide view: 835,000 turns, all equal |
+| `check-native` | All eleven routes, including `whole`, matched through the last turn in both modes on Windows x64 with Clang 20.1.8. Each run checked 861,220 process turns, including 26,220 beyond the last 5,000-turn checkpoints. |
 | Random walks | 232 walks with random input through all 56 stages a game can begin at: 13,936,408 turns. Five earlier ones showed mistakes in the port. Those are mended, and the five walks agree now. The last 56 ran after that without a difference. On some walks the original stops by itself. |
 | Sound and video memory | `whole` with all films, ten more routes and the opening films: every sample of the mix is the same as the original's, 40 minutes in all, and so is the video memory at the end |
 | Saving | A route beats the god of wind, saves, quits, loads the game and goes on. Both versions leave byte-identical memory cards. |
@@ -27,6 +27,24 @@ The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes]
 | Windows under Wine 9 | The kit's own Python and compiler (Clang 23.1.8) built the port in 34 seconds. That build passed `check-native` on all eleven routes. With a window and Vulkan it drew the same frame as on Linux, dot for dot. |
 | A Windows PC | Windows 11, Core i9-12900K, GeForce RTX 5070 Ti, 3840×2160 at 120 Hz. The kit built the port in 62 seconds, `check-native` passed on all eleven routes, and so did the port's part of the MCP smoke test. Direct3D 12 and Vulkan drew the same last picture of a route at 3×, 6× and 9×, dot for dot. |
 | By hand on that PC | Started from the launcher and played with the keyboard, in a window and full screen, at 60 and then at 120 pictures a second: through the menus, into the first two rooms, a few blows exchanged with the first guard, pause |
+
+### Replay regression checks
+
+Run these from the checkout against a separate work folder with a verified US PlayStation image and a native build.
+
+```powershell
+if (-not $env:OPENMKZERO_WORK) { $env:OPENMKZERO_WORK = Join-Path $HOME 'OpenMKZero-work' }
+python -B -m unittest discover -s tests
+python -B tools/openmkzero.py check-native
+python -B tools/openmkzero.py check-native --pictures console
+python -B tests/reserve_buttons.py --work $env:OPENMKZERO_WORK
+python -B tools/port.py compare --alone temple_2 water_4 crowded_7
+```
+
+- The screen and console runs compare the entire trace and turn count against the original. The 5,000-turn checkpoints narrow down where a mismatch began. Changing an input near the end of `temple_2` left the count at 39,269 and every checkpoint intact. The first difference was at turn index 38,991. The full check rejected it.
+- The Water Temple test queues Turn while the first 60 process slots are occupied. It checks that a reserve slot consumes the request exactly once.
+- A comparison requires a fresh report, the requested frame count and complete records. A failed retry must leave the cumulative coverage intact. The standalone comparison verified 143,621 turns across the three routes on Windows and Linux. Rebuilding the checker alone preserved the validated Windows player and SDL3 library.
+- The launcher test saves a binding, swaps two keys, switches between layouts and restores defaults. The SDL test sends key presses and releases through the event queue. These checks do not exercise a physical keyboard or gamepad.
 
 ### In step with the screen
 

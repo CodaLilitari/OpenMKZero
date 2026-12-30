@@ -40,6 +40,7 @@ class Replays(unittest.TestCase):
         stack.enter_context(patch.object(port.psx, "player_args", return_value=["player"]))
         stack.enter_context(patch.object(native, "validate"))
         self.child = stack.enter_context(patch.object(subprocess, "run", side_effect=self.play))
+        self.save_blocks = port.remember
         self.remember = stack.enter_context(patch.object(port, "remember"))
         self.reference = {}
         self.result = {}
@@ -55,11 +56,11 @@ class Replays(unittest.TestCase):
             key, _, value = opt.partition("=")
             if key == "trace" and not change.get("skip_trace"):
                 Path(value).write_bytes(change.get("trace", TURN * 2))
-            if key == "blocks":
-                Path(value).write_bytes(bytes(65536))
+            if key == "blocks" and not change.get("skip_blocks"):
+                Path(value).write_bytes(change.get("blocks", bytes(65536)))
             if key == "port-report" and not change.get("skip_table"):
                 row = f"00000001\t0\tprobe\t2\t2\t{change.get('differences', 0)}\t0\n"
-                Path(value).write_text("address\tmodule\tname\tcalls\tchecks\tdifferences\twaits\n" +
+                Path(value).write_text(change.get("header", "address\tmodule\tname\tcalls\tchecks\tdifferences\twaits\n") +
                                        ("" if change.get("empty") else row))
                 if not change.get("skip_blocks"):
                     Path(value + ".blocks").write_bytes(bytes(65536))
@@ -69,17 +70,34 @@ class Replays(unittest.TestCase):
         for change in ({"skip_trace": True}, {"skip_report": True}, {"frames": 39}, {"code": 70},
                        {"stop": "error"}, {"trace": b""}, {"trace": TURN * 2 + b"x"},
                        {"trace": TURN}, {"trace": TURN * 3}):
-            with self.subTest(change=change):
-                self.result = {}
-                self.assertIsNone(port.compare(self.work, ["sample:41"]))
-                self.remember.reset_mock()
-                self.result = change
-                with self.assertRaises(ValueError):
-                    port.compare(self.work, ["sample:41"])
-                self.remember.assert_not_called()
+            for original in (True, False):
+                with self.subTest(change=change, original=original):
+                    self.reference = self.result = {}
+                    self.assertIsNone(port.compare(self.work, ["sample:41"]))
+                    self.remember.reset_mock()
+                    self.reference, self.result = (change, {}) if original else ({}, change)
+                    with self.assertRaises(ValueError):
+                        port.compare(self.work, ["sample:41"])
+                    self.remember.assert_not_called()
+
+    def test_missing_coverage_cannot_report_a_match(self):
+        with patch.object(port, "blocks_of", return_value=([1, 2], "sample")):
+            self.remember.side_effect = self.save_blocks
+            self.reference = {"blocks": b"\x01\x00"}
+            port.compare(self.work, ["sample"])
+            totals = self.work / "checks/port/compared-sample.bin"
+            for change in ({"skip_blocks": True}, {"blocks": b"\x00"}):
+                self.reference = change
+                self.output.seek(0)
+                self.output.truncate()
+                with self.assertRaisesRegex(port.IncompleteReplay, "coverage"):
+                    port.compare(self.work, ["sample"])
+                self.assertNotIn("in step", self.output.getvalue())
+                self.assertEqual(totals.read_bytes(), b"\x01\x00")
 
     def test_routine_check_needs_fresh_results(self):
         for change in ({"skip_table": True}, {"skip_blocks": True}, {"empty": True},
+                       {"header": "address\tunknown\tname\tcalls\tchecks\tdifferences\twaits\n"},
                        {"skip_report": True}, {"frames": 39}, {"code": 70}):
             with self.subTest(change=change):
                 self.result = {}
@@ -144,6 +162,12 @@ class Replays(unittest.TestCase):
                 self.child.side_effect = window
                 portplay.window(self.work, "sample")
                 self.assertFalse(Path(self.child.call_args.kwargs["cwd"]).exists())
+
+    def test_invalid_card_does_not_exit_the_server(self):
+        self.route.write_text("# frames: 40\n# card: invalid\n")
+        with self.assertRaisesRegex(ValueError, "memory card"):
+            portplay.window(self.work, "sample")
+        self.child.assert_not_called()
 
     def test_standalone_reuses_a_validated_checker(self):
         check, _ = native.names(self.work)

@@ -27,7 +27,9 @@ def main():
     root = args.kit.resolve()/"app" if args.kit else ROOT
     python = root/"runtime/python/python.exe" if args.kit else sys.executable
     csc = Path(os.environ["SystemRoot"])/"Microsoft.NET/Framework64/v4.0.30319/csc.exe"
-    with tempfile.TemporaryDirectory(dir=out) as td:
+    # An interrupted player may still have its trace open on Windows. Preserve
+    # the real test failure if Windows can't remove that file immediately.
+    with tempfile.TemporaryDirectory(dir=out, ignore_cleanup_errors=True) as td:
         tmp = Path(td)
         exe = tmp/"Test.exe"
         subprocess.run([csc,"/nologo","/platform:x64","/target:exe","/main:OpenMKZero.GuiTest","/codepage:65001",
@@ -41,7 +43,9 @@ def main():
             if args.compare:
                 argv += ["--compare"]
         try:
-            subprocess.run(argv,cwd=tmp,env=dict(os.environ,OPENMKZERO_WORK=str(library)),check=True,timeout=1500)
+            # Fresh media installs include the full replay suite and optional pack comparisons.
+            timeout = 90*60 if args.psx else 25*60
+            subprocess.run(argv,cwd=tmp,env=dict(os.environ,OPENMKZERO_WORK=str(library)),check=True,timeout=timeout)
         except (subprocess.CalledProcessError,subprocess.TimeoutExpired):
             log = library/"launcher/last-run.log"
             if args.psx and log.is_file():

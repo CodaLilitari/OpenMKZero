@@ -404,7 +404,12 @@ namespace OpenMKZero {
         }
         void LabPage(Graphics g) {
             Caps(g,"Replay checks",20,gold,52,275,380,36);
-            TextAt(g,"Run All three packs to build a private comparison. Checks leave your memory card untouched.",14,pearl,52,309,682,26);
+            bool ps1=lib.psx=="ready";
+            string guide=lib.comparison?"Compare opens your local picture and sound samples. Checks leave your memory card untouched.":
+                !ps1?"To compare the packs, build the PS1 recompile from your disc on the Play page.":
+                !Packed?"Choose Build all under Enhancements, then run All three packs here.":
+                "Run All three packs to build a private comparison. Checks leave your memory card untouched.";
+            TextAt(g,guide,14,pearl,52,309,682,26);
             Button(g,"compare","Compare",745,284,141,40,false,lib.comparison,true);
             Button(g,"checks","Open reports",897,284,158,40);
             string[] items={"Native port","GPU readback","PS1 recompile","All three packs",
@@ -414,7 +419,6 @@ namespace OpenMKZero {
                 "Check title, Temple and movement","Check stdio and available players",
                 "Compare a walk after every turn","Save a local client configuration"};
             string[] keys={"port.check","gpu","verify","hd","verify64","mcp","port.beside","config"};
-            bool ps1=lib.psx=="ready";
             bool[] enabled={lib.native=="ready",ps1,ps1,ps1 && Packed,lib.n64=="ready",true,lib.native=="ready" && ps1,true};
             Shrine(g,38,347,505,301);
             Shrine(g,561,347,505,301);
@@ -446,7 +450,7 @@ namespace OpenMKZero {
                 for(int i=0;i<7;i++) Crystal(g,W/2+32*(i-3),572,i==active?8:5,i==active);
                 return;
             }
-            TextAt(g,String.IsNullOrEmpty(lib.version)?"OpenMKZero":"v"+lib.version,14,muted,68,207,166,45);
+            TextAt(g,String.IsNullOrEmpty(lib.version)?"OpenMKZero":BuildLabel,14,muted,68,207,166,45);
             Tab(g,0,"Play",290,160,55);
             Tab(g,1,"Enhancements",535,294,127);
             Tab(g,2,"Test lab",792,184,77);

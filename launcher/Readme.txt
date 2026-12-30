@@ -2,7 +2,7 @@ OpenMKZero  |  Windows x64  |  Preview 3
 
 Extract the entire folder. Open "OpenMKZero Launcher.exe" as a normal user.
 Windows 10 or 11 with .NET Framework 4.8 is recommended. The archive includes
-Python, the C compiler and SDL3. Setup and play can run offline.
+Python, Clang for C and C++, and SDL3. Setup and play can run offline.
 
 1. Leave Native port selected and drop your own US PlayStation disc on the
    window: a raw BIN, a single-track MODE2/2352 CUE or a ZIP. Setup verifies
@@ -11,20 +11,23 @@ Python, the C compiler and SDL3. Setup and play can run offline.
    N64 recompile takes a US Z64, V64, N64 or ZIP. Pick the edition first,
    then use Build, or drop its image.
 2. Click Play game, or Play preview for the N64 recompile. Enter is Start.
-   Use the arrows and Z/X/A/S. Escape exits. F11 toggles fullscreen. A
-   gamepad can be connected before launch.
+   On Play, choose Keyboard, select a button and press a key. If the new
+   key is taken, the two assignments swap. Esc cancels the change. Restore
+   defaults resets the selected layout. The launcher saves changes as you
+   go. Both PlayStation players share a layout. The N64 has its own.
+   In game, Escape exits and F11 toggles fullscreen. You can also connect
+   a gamepad before launch.
 3. Optional texture, film and sound packs are under Enhancements, for both
    PlayStation editions. Build all, then switch on just the ones you want.
    Install both images before building to let Best match compare fighter
    poses and effects. If you add the cartridge later, use Build all again.
    No games or packs are bundled.
-4. Options of the native port: Motion shows as many pictures as your
-   screen does (up to 240 a second), 60 or 30 of them, or the console's
-   own. Press 1 (L2) to turn, as on the console. Choose Auto turn to let
-   Sub-Zero turn when you hold back. Skip films goes straight to the game.
-   In the game, Options
-   has two more lines: Levels begins at any level, and Duels is one fight
-   against an opponent of your choice.
+4. The native port uses the turn button by default. Press 1 (L2) to turn.
+   Choose Auto turn to let Sub-Zero turn when you hold back. Use the arrows
+   to move, A/Z to punch, S/X to kick, Q to use items, E to block and
+   3 to run. In-game Options lets you start at any level or pick a duel.
+   Motion follows your display up to 240 Hz, locks to 60 or 30 fps, or
+   shows the original console picture. Skip films goes straight to the menu.
    The 4K preset selects D3D12, 9x, fullscreen, edge refinement, true color
    and expanded 16:9 during gameplay. Return to Original 4:3 if a scene
    looks wrong. The recompile's Native pad option disables memory cards.
@@ -52,9 +55,10 @@ Enhancements > Build all again. Rebuild any player if prompted.
 
 Test lab runs replays from boot without loading the user's memory card.
 Native port plays parts of every level and compares the game's memory with
-what the original did. It takes a few minutes.
-Run All three packs after an upgrade to enable Compare for this version.
-Click Compare to see and hear the differences.
+what the original did. Allow several minutes for the full check.
+For the comparison viewer, build the optional PS1 recompile from the same
+disc. Run All three packs, then click Compare to see and hear the
+differences. Re-run this check after changing packs or upgrading.
 The local comparison page contains pictures and cues from your own game.
 Save config writes openmkzero.mcp.json to the work folder. Enable it only
 in a trusted local client. MCP images can contain original game graphics.

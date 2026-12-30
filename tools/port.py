@@ -624,6 +624,8 @@ def player_alone(work):
 
 def card_for(folder, kind):
     """new: the player makes it, formatted and empty. blank: never formatted. full: another game's files are all over it."""
+    if kind not in ("new", "blank", "full"):
+        raise ValueError(f"Expected a new, blank or full memory card, got {kind!r}")
     path = folder / "card.mcd"
     path.unlink(missing_ok=True)
     if kind == "blank":
@@ -633,8 +635,6 @@ def card_for(folder, kind):
         head = frame(b"MC")
         used = [frame(struct.pack("<IIH", 0x51, 0x2000, 0xffff) + b"BASLUS-00000NOTHING%02d" % n) for n in range(15)]
         path.write_bytes(b"".join([head, *used, *[frame(b"\xff" * 4)] * 20, b"\xff" * 128 * 27, head]).ljust(0x20000, b"\0"))
-    elif kind != "new":
-        raise SystemExit(f"a card is new, blank or full, not {kind}")
     return path
 
 
@@ -722,7 +722,8 @@ def check(work, routes, only=None):
             raise IncompleteReplay(f"{route} is missing routine results or block coverage")
         with table.open(encoding="utf-8", newline="") as stream:
             rows = list(csv.DictReader(stream, delimiter="\t"))
-        if len(rows) != len(expected) or {r.get("name") for r in rows} != expected:
+        if (len(rows) != len(expected) or {r.get("name") for r in rows} != expected
+                or any(not r.get("address") or not r.get("module") for r in rows)):
             raise IncompleteReplay(f"{route} has an incomplete routine table")
         for r in rows:
             have = together.setdefault((r["module"], r["address"], r["name"]), collections.Counter())
@@ -1043,9 +1044,9 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, e
         if same is None and len(a) != len(b):
             raise IncompleteReplay(f"{route} has an unmatched tail. {len(a)} original, {len(b)} native turns")
         if same is None:
-            print(route, "in step for", len(a), "turns")
             if not only and not except_for:
                 remember(work, [folder / "blocks"])
+            print(route, "in step for", len(a), "turns")
             continue
         print(route, "first differs at turn", same, "of", len(a), len(b))
         show = lambda t: f"frame {t[1]}, process {t[2]:08x} pid {t[4]:x} in {t[3]:08x}, memory {t[0]:016x}"

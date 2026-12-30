@@ -9,13 +9,15 @@ using System.Windows.Forms;
 
 namespace OpenMKZero {
     sealed partial class Launcher {
+        int actionMinutes=10;
         void WaitForResult() {
-            DateTime deadline=DateTime.UtcNow.AddMinutes(10);
+            DateTime deadline=DateTime.UtcNow.AddMinutes(actionMinutes);
             while(busy && DateTime.UtcNow<deadline) {
                 Application.DoEvents();
                 Thread.Sleep(50);
             }
-            if(busy || failed) throw new Exception(action+" failed. "+message);
+            if(busy) throw new TimeoutException(action+" still running after "+actionMinutes+" minutes. "+progress);
+            if(failed) throw new Exception(action+" failed. "+message);
             Console.WriteLine(action+"   "+message);
         }
         void TestPress(string key) {
@@ -93,21 +95,31 @@ namespace OpenMKZero {
             cfg.edition="port";
             ClientSize=original;
         }
-        void SendKey(Keys key,int scan) {
-            Message m=Message.Create(Handle,0x100,(IntPtr)(int)key,(IntPtr)(scan<<16));
+        void SendKey(Keys key,int scan,bool repeat=false) {
+            Message m=Message.Create(Handle,0x100,(IntPtr)(int)key,(IntPtr)((scan<<16)|(repeat?1<<30:0)));
             if(!ProcessCmdKey(ref m,key)) throw new Exception("Key escaped the editor");
         }
         void CheckKeyboard(Library state,string output) {
             const string env="OPENMKZERO_KEYS";
+            if(!ValidKeys(DiscKeys,DiscActions.Length) || !ValidKeys(CartKeys,CartActions.Length) ||
+               Positions.Values.Any(code=>String.IsNullOrEmpty(Legend(code))))
+                throw new Exception("A default binding or physical key label is missing");
             TestPress("keyboard");
             TestPress("bind.8"); SendKey(Keys.Space,0x39);
             if(Tool(PlayCommand()).EnvironmentVariables[env]!="30=44") throw new Exception("Rebind turn");
+            SendKey(Keys.Space,0x39,true);
+            if(listening>=0) throw new Exception("Holding the new binding reopened key capture");
             cfg=new Settings(); Adopt(state,true);
             if(Tool(PlayCommand()).EnvironmentVariables[env]!="30=44") throw new Exception("Restore turn binding");
+            TestPress("keys.done"); TestPress("psx");
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!="30=44") throw new Exception("The PS1 players must share bindings");
+            TestPress("port"); TestPress("keyboard");
             TestPress("bind.8"); SendKey(Keys.Z,0x2c);
             string swapped=Tool(PlayCommand()).EnvironmentVariables[env];
             if(!swapped.Contains("29=44") || !swapped.Contains("30=29")) throw new Exception("Swap assigned keys");
             TestPress("bind.8"); SendKey(Keys.F11,0x57); SendKey(Keys.Escape,1);
+            SendKey(Keys.Escape,1,true);
+            if(page!=3) throw new Exception("Holding Escape left the editor after cancelling");
             if(Tool(PlayCommand()).EnvironmentVariables[env]!=swapped) throw new Exception("Cancel changed keys");
             TestPress("keys.reset");
             if(Tool(PlayCommand()).EnvironmentVariables[env]!=null) throw new Exception("Restore original keyboard");
@@ -139,6 +151,8 @@ namespace OpenMKZero {
             Library state=ReadLibrary();
             bool compare=media.Length==3 && media[2]=="--compare";
             if(media.Length==2 || compare) {
+                // A fresh install runs all eleven native routes and builds the asset packs.
+                actionMinutes=30;
                 if(state.psx!="missing" || state.native!="missing" || state.n64!="missing") throw new Exception("Expected a clean test library");
                 Adopt(state,true);
                 View(output,"empty");
@@ -163,6 +177,7 @@ namespace OpenMKZero {
                 if(lib.cart_sounds!=24 || lib.sounds!=428) throw new Exception("Rebuild paired sound pack");
                 if(compare) ComparePacks(output,"paired");
                 TestPress("tab.2"); TestPress("config"); TestPress("mcp"); TestPress("tab.0");
+                if(page!=0) throw new Exception("The install check must return to Play");
                 if(!File.Exists(Path.Combine(lib.work,"openmkzero.mcp.json"))) throw new Exception("Missing client file");
                 state=ReadLibrary();
             }
@@ -171,6 +186,8 @@ namespace OpenMKZero {
             // Point preference writes at an empty test directory, never the installed user's settings.
             state.work=temp;
             Adopt(state,true);
+            string build=File.Exists(Path.Combine(root,"portable.json"))?"v"+state.version:"Source build";
+            if(!Text.EndsWith(build)) throw new Exception("Mislabelled launcher build: "+Text);
             CheckSnowfall(state);
             ScaledControls();
             page=0;cfg=new Settings();

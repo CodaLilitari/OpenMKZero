@@ -9,8 +9,9 @@ using System.Windows.Forms;
 namespace OpenMKZero {
     sealed partial class Launcher {
         static readonly string[] DiscActions = {
-            "Up","Down","Left","Right","Start","Select","L3","R3",
-            "Turn  /  L2","R2","L1","R1","Square","Triangle","Cross","Circle"
+            "Jump  /  Up","Crouch  /  Down","Left","Right","Pause  /  Start","Inventory  /  Select","L3","R3",
+            "Turn  /  L2","Run  /  R2","Use  /  L1","Block  /  R1",
+            "High punch  /  Square","High kick  /  Triangle","Low punch  /  Cross","Low kick  /  Circle"
         };
         static readonly int[] DiscKeys = {82,81,80,79,40,229,6,25,30,32,20,8,4,22,29,27};
         static readonly string[] CartActions = {
@@ -66,6 +67,10 @@ namespace OpenMKZero {
         }
         bool ReadKey(ref Message m,Keys key) {
             if(page!=3) return false;
+            long bits=m.LParam.ToInt64();
+            // One physical press can only start, finish or cancel a binding once.
+            if((bits & (1L<<30))!=0 && (listening>=0 || key==Keys.Space || key==Keys.Enter || key==Keys.Escape))
+                return true;
             if((key & Keys.KeyCode)==Keys.Escape) {
                 if(listening>=0) { listening=-1; message=""; failed=false; }
                 else { page=0; focus="keyboard"; }
@@ -74,8 +79,6 @@ namespace OpenMKZero {
             }
             if(listening<0) return false;
             if((key & Keys.Alt)!=0) return false;
-            long bits=m.LParam.ToInt64();
-            if((bits & (1L<<30))!=0) return true; // ignore repeats from the key that opened the editor
             int code;
             if(!Positions.TryGetValue((int)(bits>>16)&0x1ff,out code)) {
                 Notice("That key is reserved. Press another key, or Esc to cancel.",true);

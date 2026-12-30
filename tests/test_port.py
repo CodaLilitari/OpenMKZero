@@ -89,8 +89,9 @@ class Port(unittest.TestCase):
                 if not 36 <= n < 63:
                     self.assertEqual(total, frame[127], n)
             self.assertEqual([full[n * 128] for n in range(1, 16)], [0x51] * 15)              # every block belongs to a file
-            with self.assertRaises(SystemExit):
+            with self.assertRaisesRegex(ValueError, "memory card"):
                 port.card_for(Path(tmp), "lost")
+            self.assertEqual((Path(tmp) / "card.mcd").read_bytes(), full)
 
     def test_walks(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -143,7 +144,7 @@ class Port(unittest.TestCase):
         self.program("-std=c11", "-I", ROOT / "src/presentation", ROOT / "tests/pace.c")
 
     def test_keyboard_events(self):
-        """Send real SDL key presses and releases through the shared map, without a window."""
+        """Send key presses and releases through SDL and the N64 input handler."""
         sdk = os.getenv("SDL3_DIR")
         if work.WINDOWS and not sdk:
             self.skipTest("Set SDL3_DIR to the SDL3 VC SDK for keyboard tests")
@@ -156,10 +157,13 @@ class Port(unittest.TestCase):
             if dll:
                 shutil.copyfile(dll, folder / dll.name)
             program = folder / ("keyboard" + work.EXE)
+            cart = ROOT / "r4300-recomp"
             subprocess.run([work.compiler(), "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
-                            "-I", ROOT / "src/presentation", *flags, ROOT / "tests/keyboard.c", *link, "-o", program],
+                            "-I", ROOT / "src/presentation", "-I", cart / "frontend", "-I", cart / "runtime",
+                            *flags, ROOT / "tests/keyboard.c", cart / "frontend/r43_sdl.c", *link, "-o", program],
                            cwd=folder, timeout=60, check=True)
-            subprocess.run([program], cwd=folder, timeout=15, check=True)
+            subprocess.run([program], cwd=folder, timeout=15, check=True,
+                           env=dict(os.environ, SDL_VIDEODRIVER="dummy", SDL_RENDER_DRIVER="software"))
 
     def test_settings(self):
         ours, classic = native.settings(), native.settings(pictures="60", turning="helped", classic=True)
