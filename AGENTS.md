@@ -1,6 +1,6 @@
 # Working on OpenMKZero
 
-Keep owner-supplied game media, derivatives, test captures, executables, dependencies, generated game code and build trees in a dedicated external work folder with no Git ancestor. Never stage them or link them into the checkout. Keep user saves separate from tests. Only the six reviewed documentation PNGs named in .gitignore are approved screenshots. Capture just the application output. Never include a desktop, file picker, local path or personal overlay.
+Keep owner-supplied game media, derivatives, test captures, executables, dependencies, generated game code and build trees in a dedicated external work folder with no Git ancestor. Never stage them or link them into the checkout. Keep user saves separate from tests. Only the reviewed documentation PNGs named individually in .gitignore and tools/package.py are approved screenshots. Capture just the application output. Never include a desktop, file picker, local path or personal overlay.
 
 The two toolkit directories are independent Git submodules. Follow their own instructions inside each. Keep game addresses, mapping data and input scripts in this repository. Retain both toolkits' credits. Serialize Git commands per repository and bound external tools with real timeouts.
 
