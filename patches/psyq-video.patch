@@ -252,16 +252,17 @@
          ctx->pending_full_blit = 1;
 --- a/runtime/play.c
 +++ b/runtime/play.c
-@@ -36,6 +36,8 @@
+@@ -36,6 +36,9 @@
  #include "audio_pack.h"
  #include "devices.h"
  #include "gpu_hw.h"
++#include "keymap.h"
 +extern void mkz_presentation_report(psx_gpu_hw_ctx *ctx, FILE *out);
 +extern void mkz_wait_for_picture(psx_gpu_hw_ctx *ctx);
  #include "net.h"
  #include "runner.h"
  
-@@ -167,14 +169,19 @@
+@@ -167,14 +170,19 @@
      return 1;
  }
  
@@ -281,7 +282,7 @@
      script_pokes(&script, frame);
      script_pokes(&script2, frame);
      SDL_LockMutex(lock);
-@@ -248,6 +255,7 @@
+@@ -248,6 +256,7 @@
              psx_pad_sticks[1] = (uint8_t)ry;
          }
      }
@@ -289,7 +290,7 @@
      if (gpu_hw) {
          psx_gpu_hw_submit_frame(gpu_hw);
      } else {
-@@ -674,7 +682,7 @@
+@@ -674,7 +683,7 @@
          }
          else if (!strcmp(argv[i], "--res-scale") && i + 1 < argc) {
              res_scale = (int)number(argv[++i]);
@@ -298,7 +299,18 @@
              if (req_renderer == 0 && res_scale > 1) req_renderer = 1;
          }
          else if (!strcmp(argv[i], "--aspect") && i + 1 < argc) {
-@@ -784,6 +792,8 @@
+@@ -772,6 +781,10 @@
+         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+         return PSX_RUN_ERROR;
+     }
++    if (!mkz_keymap(SDL_getenv("OPENMKZERO_KEYS"))) {
++        fprintf(stderr, "Invalid keyboard bindings\n");
++        return PSX_RUN_USAGE;
++    }
+     const char *vdrv = SDL_GetCurrentVideoDriver();
+     int is_dummy_video = vdrv && (!strcmp(vdrv, "dummy") || !strcmp(vdrv, "offscreen"));
+     int try_gpu = (req_renderer == 1) || (req_renderer == 0 && !is_dummy_video);
+@@ -784,6 +797,8 @@
          return PSX_RUN_ERROR;
      }
      SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
@@ -307,7 +319,7 @@
  
      SDL_Renderer *renderer = NULL;
      if (try_gpu) {
-@@ -810,6 +820,7 @@
+@@ -810,6 +825,7 @@
          }
      }
      if (!gpu_hw) {
@@ -315,7 +327,7 @@
          renderer = SDL_CreateRenderer(window, NULL);
          if (!renderer) {
              fprintf(stderr, "SDL renderer: %s\n", SDL_GetError());
-@@ -838,6 +849,7 @@
+@@ -838,6 +854,7 @@
      }
      refresh_gamepads();
      poll_pad();
@@ -323,7 +335,7 @@
      SDL_Thread *guest = SDL_CreateThread(guest_thread, "guest", NULL);
      if (!guest) {
          fprintf(stderr, "SDL_CreateThread: %s\n", SDL_GetError());
-@@ -878,10 +890,10 @@
+@@ -878,10 +895,10 @@
                  else running = 0;
              }
              else if (event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F11)
@@ -336,7 +348,7 @@
                  update_gpu_title(window);
              } else if (gpu_hw && event.type == SDL_EVENT_KEY_DOWN && event.key.scancode == SDL_SCANCODE_F2) {
                  psx_gpu_hw_set_filter(gpu_hw, !psx_gpu_hw_filter(gpu_hw));
-@@ -976,7 +988,9 @@
+@@ -976,7 +993,9 @@
                          psx_last_run.stop_pc, psx_last_run.message);
              }
          }
@@ -347,7 +359,7 @@
      }
  
      SDL_SetAtomicInt(&want_quit, 1);
-@@ -1019,11 +1033,13 @@
+@@ -1019,11 +1038,13 @@
                      aspects[psx_gpu_hw_aspect_mode(gpu_hw) & 3],
                      psx_gpu_hw_filter(gpu_hw) ? "linear" : "nearest",
                      psx_gpu_hw_dither(gpu_hw) ? "15-bit dither" : "24-bit true color");

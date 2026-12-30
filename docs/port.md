@@ -21,8 +21,8 @@ A build takes about half a minute, because there is no translation step.
 | `--pictures 60` | The same with one picture in between |
 | `--pictures 30` | None in between |
 | `--pictures console` | The game's own picture, with corners cut to whole dots, a moment later than the others, and at the console's exact speed |
-| `--turning helped` (default) | Sub-Zero turns by himself when the way behind him is held for eight frames, or two while running. He still backs away from an opponent in front of him. |
-| `--turning button` | Only the turn button turns him |
+| `--turning button` (default) | Press the turn button (L2, or 1 on the keyboard) to turn around. |
+| `--turning helped` | With **Auto turn** enabled, Sub-Zero turns when you hold back for eight frames, or two while running. He still backs away from an opponent in front of him. |
 | `--level 3` or `--level 3/2` | A new game begins at this level, or at a stage of it: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress |
 | `--no-films` | Skips the films |
 | `--classic` | As on the console: its own picture, only the turn button, its loading times, its menus and its 60 places for processes |

@@ -20,8 +20,9 @@ Python, the C compiler and SDL3. Setup and play can run offline.
    No games or packs are bundled.
 4. Options of the native port: Motion shows as many pictures as your
    screen does (up to 240 a second), 60 or 30 of them, or the console's
-   own. Turning lets Sub-Zero turn around by himself when you hold the way
-   behind him. Skip films goes straight to the game. In the game, Options
+   own. Press 1 (L2) to turn, as on the console. Choose Auto turn to let
+   Sub-Zero turn when you hold back. Skip films goes straight to the game.
+   In the game, Options
    has two more lines: Levels begins at any level, and Duels is one fight
    against an opponent of your choice.
    The 4K preset selects D3D12, 9x, fullscreen, edge refinement, true color

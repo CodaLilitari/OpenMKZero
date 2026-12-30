@@ -4,9 +4,11 @@ from __future__ import annotations
 import contextlib
 import io
 import json
+import os
 from pathlib import Path
 import platform
 import re
+import shutil
 import struct
 import subprocess
 import sys
@@ -18,6 +20,7 @@ import native
 import package
 import port
 import portplay
+import psx
 import work
 from work import ROOT
 
@@ -45,7 +48,10 @@ class Port(unittest.TestCase):
     def test_pinned_routes(self):
         pins = json.loads(port.PINS.read_bytes())
         levels = set()
-        for route, marks in pins.items():
+        for route, pin in pins.items():
+            marks = pin["marks"]
+            self.assertRegex(pin["sha256"], r"^[0-9a-f]{64}$")
+            self.assertEqual(len(marks), pin["turns"] // port.MARK)
             text = (ROOT / "checks/routes" / (route + ".txt")).read_text(encoding="utf-8")
             self.assertRegex(text, r"(?m)^# frames: \d+$")
             self.assertGreaterEqual(len(marks), 7)
@@ -108,9 +114,11 @@ class Port(unittest.TestCase):
             a.write_bytes(whole)
             b.write_bytes(other)
             first, second = port.marks(a), port.marks(b)
-            self.assertEqual(len(first), 2)                     # what is left at the end depends on where the run stopped
-            self.assertEqual(first[0], second[0])
-            self.assertNotEqual(first[1], second[1])
+            self.assertEqual(first["turns"], 2 * port.MARK + 5)
+            self.assertEqual(first["sha256"], work.sha(a))
+            self.assertEqual(len(first["marks"]), 2)
+            self.assertEqual(first["marks"][0], second["marks"][0])
+            self.assertNotEqual(first["marks"][1], second["marks"][1])
 
     def program(self, *how):
         """One that checks a part of the player by itself. It needs no disc."""
@@ -134,9 +142,29 @@ class Port(unittest.TestCase):
         """On a screen with 60, 120 or 240 refreshes a second each picture stays for as long as the others: pace.h"""
         self.program("-std=c11", "-I", ROOT / "src/presentation", ROOT / "tests/pace.c")
 
+    def test_keyboard_events(self):
+        """Send real SDL key presses and releases through the shared map, without a window."""
+        sdk = os.getenv("SDL3_DIR")
+        if work.WINDOWS and not sdk:
+            self.skipTest("Set SDL3_DIR to the SDL3 VC SDK for keyboard tests")
+        if not work.WINDOWS and (not shutil.which("pkg-config") or
+                                 subprocess.call(["pkg-config", "--exists", "sdl3"], timeout=15)):
+            self.skipTest("SDL3 headers not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            flags, link, dll, _ = psx.sdl_flags(folder, Path(sdk) if sdk else None)
+            if dll:
+                shutil.copyfile(dll, folder / dll.name)
+            program = folder / ("keyboard" + work.EXE)
+            subprocess.run([work.compiler(), "-std=c11", "-Wall", "-Wextra", "-Werror", "-O2",
+                            "-I", ROOT / "src/presentation", *flags, ROOT / "tests/keyboard.c", *link, "-o", program],
+                           cwd=folder, timeout=60, check=True)
+            subprocess.run([program], cwd=folder, timeout=15, check=True)
+
     def test_settings(self):
         ours, classic = native.settings(), native.settings(pictures="60", turning="helped", classic=True)
-        self.assertEqual(ours, ["--option", "pictures=screen", "--option", "turning=helped", "--instant-cd", "--option", "extras=on", "--option", "pace=screen"])
+        self.assertEqual(ours, ["--option", "pictures=screen", "--option", "turning=button", "--instant-cd", "--option", "extras=on", "--option", "pace=screen"])
+        self.assertIn("turning=helped", native.settings(turning="helped"))
         self.assertEqual(classic, ["--option", "pictures=console", "--option", "turning=button"])
         self.assertNotIn("pace=screen", native.settings("console"))                            # at the console's own speed
         self.assertEqual(native.settings("30", "button", "3/2", False)[-4:], ["--option", "level=3/2", "--option", "movies=off"])

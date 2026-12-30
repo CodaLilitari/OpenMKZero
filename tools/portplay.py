@@ -205,8 +205,8 @@ class Game:
 def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures=native.PICTURES[0], env=None, pace=None):
     """Plays a route in the real window, as fast as a player sees it, with sound. Returns how evenly the pictures came, and the last one.
     pace: "screen" or "console". Without it, what the launcher does."""
-    script = next((p for p in (ROOT / "checks/routes" / (route + ".txt"), work / "checks/soak" / (route + ".txt")) if p.exists()), None)
-    if script is None:
+    script = port.route_file(work, route)
+    if not script.is_file():
         raise ValueError("There is no such route")
     header = collections.defaultdict(list)
     for key, value in re.findall(r"(?m)^# (\w+): (.+)$", script.read_text(encoding="utf-8")):
@@ -222,6 +222,8 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures=nati
         args = [*psx.player_args(work, player, boot, disc), "--instant-cd", "--input", str(script), "--frames", str(frames), "--title", "OpenMKZero",
                 "--renderer", "gpu", "--res-scale", str(scale), "--report", str(report), "--frame", str(picture)]
         args += [*(["--gpu-driver", driver] if driver else []), *(["--widescreen"] if wide else [])]
+        if "card" in header:
+            args += ["--card", str(port.card_for(Path(folder), header["card"][0]))]
         for option in options.items():
             args += ["--option", "=".join(option)]
         began = time.monotonic()
@@ -230,7 +232,7 @@ def window(work, route, seconds=20, driver="", scale=3, wide=True, pictures=nati
         took = time.monotonic() - began
         if not report.exists() or not picture.exists():
             raise RuntimeError("The window did not open: " + p.stderr[-300:])
-        text = report.read_text(errors="replace")
+        text = port.completed(p, report, frames)
         used = re.search(r"^renderer: (.+)$", text, re.M)
         even = re.search(r"^Pictures: (\d+) shown, ([\d.]+) ms apart, ([\d.]+)% within 3 ms of that, longest ([\d.]+) ms after ([\d.]+) s$", text, re.M)
         result = {"route": route, "frames": frames, "seconds": round(took, 1), "renderer": used[1] if used else "?"}

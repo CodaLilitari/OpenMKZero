@@ -16,9 +16,9 @@ import psx
 from media import prepare_psx
 from work import EXE, PSY, ROOT, WINDOWS, atomic, compiler, digest, files_id, run, save, sha, verified
 
-# How the game is shown and played. The first of each is what the launcher begins with; the last is as it was on the console.
+# The first choice in each list is the launcher's default.
 PICTURES = ("screen", "60", "30", "console")
-TURNING = ("helped", "button")
+TURNING = ("button", "helped")
 
 
 def names(work):
@@ -101,7 +101,20 @@ def build(work, jobs=3, sdl=None, headless=False):
             binaries[dll.name] = psx.bring_sdl(dll, player.parent)
         if WINDOWS:
             psx.shortcut(work, "Play OpenMKZero", player, [*settings(), "--card", psx.CARD])
-    save(work / "play/native.json", {"compiler": info, "binaries": binaries, "sources": identity()})
+    record = {"compiler": info, "binaries": binaries, "sources": identity()}
+    if headless:
+        # A checker rebuild leaves the window on disk. Keep its own compiler
+        # and hashes only if the window still belongs to these sources.
+        try:
+            previous = validate(work, [player])
+            window_cc = previous.get("window_compiler", previous["compiler"])
+            files = [player.name] + (["SDL3.dll"] if WINDOWS else [])
+            binaries.update({name: previous["binaries"][name] for name in files})
+            if window_cc != info:
+                record["window_compiler"] = window_cc
+        except (OSError, KeyError, TypeError, ValueError):
+            pass
+    save(work / "play/native.json", record)
     return check, player
 
 
@@ -109,7 +122,7 @@ def settings(pictures=PICTURES[0], turning=TURNING[0], begin=None, films=True, c
     """What the player is told. classic: as it was on the console. Otherwise the disc answers at once, apart from films, and the options
     have two more lines: any level, and duels. The player's own pictures keep step with the screen."""
     if classic:
-        pictures, turning = PICTURES[-1], TURNING[-1]
+        pictures, turning = "console", "button"
     args = ["--option", "pictures=" + pictures, "--option", "turning=" + turning]
     if not classic:
         args += ["--instant-cd", "--option", "extras=on"]
@@ -137,41 +150,52 @@ def play(work, options, env=None, **how):
 
 def check(work, routes=(), pictures=PICTURES[0]):
     """Plays through parts of every level without a window. The game's memory must be what it was in the original's run after every
-    turn of every process (port.py pin wrote that down). Drawing the pictures must not change it, so they are drawn, too, and for a wide view."""
+    turn of every process. The console picture keeps its original view."""
     player = names(work)[0]
     validate(work, [player])
     pins = json.loads(port.PINS.read_bytes())
+    if not pins:
+        raise ValueError("No reference routes are recorded")
+    routes = list(dict.fromkeys(routes or pins))
     unknown = set(routes) - set(pins)
     if unknown:
         raise ValueError("Nothing is written down for " + ", ".join(sorted(unknown)))
 
     def one(route):
-        folder = work / "checks/native" / route
+        expected = pins[route]
+        if not isinstance(expected, dict) or not {"marks", "turns", "sha256"} <= expected.keys():
+            raise ValueError(f"{route} has no complete reference trace")
+        folder = work / "checks/native" / route.replace(":", "-")
         folder.mkdir(parents=True, exist_ok=True)
         trace = folder / "turns"
-        trace.unlink(missing_ok=True)
-        p = port.start(work, player, route, folder, "pictures=" + pictures, "view=wide", "trace=" + str(trace))
-        found = port.marks(trace) if trace.exists() else []
-        same = sum(1 for _ in itertools.takewhile(lambda x: x[0] == x[1], zip(found, pins[route])))
-        good = same == len(pins[route])
-        print(f"{route}: {'OK ' if good else 'PARTS '} in step with the original for {same * port.MARK} turns" +
-              ("" if good else f", not for {len(pins[route]) * port.MARK}" + (f" (signal {-p.returncode})" if p.returncode < 0 else "")), flush=True)
+        view = [] if pictures == "console" else ["view=wide"]
+        port.replay(work, player, route, folder, "pictures=" + pictures, *view, trace=trace)
+        found = port.marks(trace)
+        good = found == expected
+        if good:
+            print(f"{route}: OK  {found['turns']} verified turns", flush=True)
+        else:
+            pairs = zip(found["marks"], expected["marks"])
+            same = sum(1 for _ in itertools.takewhile(lambda x: x[0] == x[1], pairs))
+            print(f"{route}: PARTS after {same * port.MARK} confirmed turns. "
+                  f"Got {found['turns']} turns, expected {expected['turns']}.", flush=True)
         return good
 
     with concurrent.futures.ThreadPoolExecutor(max(2, (os.cpu_count() or 2) // 2)) as pool:
-        results = list(pool.map(one, routes or pins))
+        results = list(pool.map(one, routes))
     if not all(results):
         raise ValueError("The native port parts from the original")
 
 
 def validate(work, binaries):
     built = json.loads((work / "play/native.json").read_bytes())
-    if built.get("sources") != identity():
+    if not isinstance(built, dict) or not isinstance(built.get("binaries"), dict) or built.get("sources") != identity():
         raise ValueError("The native player does not match its sources, rerun build")
     for path in binaries:
         verified(path, built["binaries"].get(path.name, "rebuild required"))
-    if WINDOWS and "SDL3.dll" in built["binaries"]:
-        verified(work / "play/SDL3.dll", built["binaries"]["SDL3.dll"])
+    if WINDOWS and names(work)[1] in binaries:
+        verified(work / "play/SDL3.dll", built["binaries"].get("SDL3.dll", "rebuild required"))
+    return built
 
 
 def identity():

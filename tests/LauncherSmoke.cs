@@ -93,6 +93,34 @@ namespace OpenMKZero {
             cfg.edition="port";
             ClientSize=original;
         }
+        void SendKey(Keys key,int scan) {
+            Message m=Message.Create(Handle,0x100,(IntPtr)(int)key,(IntPtr)(scan<<16));
+            if(!ProcessCmdKey(ref m,key)) throw new Exception("Key escaped the editor");
+        }
+        void CheckKeyboard(Library state,string output) {
+            const string env="OPENMKZERO_KEYS";
+            TestPress("keyboard");
+            TestPress("bind.8"); SendKey(Keys.Space,0x39);
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!="30=44") throw new Exception("Rebind turn");
+            cfg=new Settings(); Adopt(state,true);
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!="30=44") throw new Exception("Restore turn binding");
+            TestPress("bind.8"); SendKey(Keys.Z,0x2c);
+            string swapped=Tool(PlayCommand()).EnvironmentVariables[env];
+            if(!swapped.Contains("29=44") || !swapped.Contains("30=29")) throw new Exception("Swap assigned keys");
+            TestPress("bind.8"); SendKey(Keys.F11,0x57); SendKey(Keys.Escape,1);
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!=swapped) throw new Exception("Cancel changed keys");
+            TestPress("keys.reset");
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!=null) throw new Exception("Restore original keyboard");
+            View(output,"keyboard");
+            TestPress("keys.done");
+            TestPress("n64"); TestPress("keyboard");
+            TestPress("bind.0"); SendKey(Keys.W,0x11);
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!="82=26") throw new Exception("N64 D-pad up");
+            TestPress("keys.done"); TestPress("port");
+            if(Tool(PlayCommand()).EnvironmentVariables[env]!=null) throw new Exception("N64 bindings leaked to PS1");
+            TestPress("n64"); TestPress("keyboard"); TestPress("keys.reset"); TestPress("keys.done"); TestPress("port");
+            Console.WriteLine("Keyboard assignment, conflict swap, cancel, persistence and defaults OK");
+        }
         void ComparePacks(string output,string name) {
             TestPress("tab.2");
             TestPress("hd");
@@ -134,7 +162,7 @@ namespace OpenMKZero {
                 TestPress("source.auto"); TestPress("pack.sounds");
                 if(lib.cart_sounds!=24 || lib.sounds!=428) throw new Exception("Rebuild paired sound pack");
                 if(compare) ComparePacks(output,"paired");
-                TestPress("tab.2"); TestPress("config"); TestPress("mcp");
+                TestPress("tab.2"); TestPress("config"); TestPress("mcp"); TestPress("tab.0");
                 if(!File.Exists(Path.Combine(lib.work,"openmkzero.mcp.json"))) throw new Exception("Missing client file");
                 state=ReadLibrary();
             }
@@ -156,10 +184,14 @@ namespace OpenMKZero {
             View(output,"launcher");
             string cmd=PlayCommand();
             const string preset=" --packs textures,movies,sounds --fullscreen --edges -- --renderer gpu --gpu-driver direct3d12 --res-scale 9 --widescreen --texture-filter nearest --true-color";
-            if(cmd!="play --pictures screen --turning helped"+preset) throw new Exception("Bad preset flags "+cmd);
+            if(cmd!="play --pictures screen --turning button"+preset) throw new Exception("Bad preset flags "+cmd);
             cfg=new Settings(); Adopt(state,true);
             if(PlayCommand()!=cmd) throw new Exception("Launcher settings did not persist");
+            CheckKeyboard(state,output);
             File.WriteAllText(Path.Combine(output,"gui-play.txt"),cmd);
+            TestPress("turning.helped");
+            cfg=new Settings(); Adopt(state,true);
+            if(PlayCommand()!="play --pictures screen --turning helped"+preset) throw new Exception("Turning preference did not persist");
             TestPress("films"); TestPress("pictures.30"); TestPress("turning.button");
             if(!PlayCommand().StartsWith("play --pictures 30 --turning button --no-films --packs ")) throw new Exception("Bad port flags "+PlayCommand());
             TestPress("psx");

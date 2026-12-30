@@ -16,7 +16,7 @@ ART = ("MoonGate.png", "Frost.png")
 def window_inputs(source):
     """Keep the installed and test executables on exactly the same art and code."""
     return [*(f"/resource:{source / name},OpenMKZero.{name}" for name in ART),
-            source/"Ice.cs", source/"Temple.cs", source/"Menu.cs", source/"Launcher.cs"]
+            source/"Ice.cs", source/"Temple.cs", source/"Menu.cs", source/"Keyboard.cs", source/"Launcher.cs"]
 
 
 def compile_gui(dest, source=SOURCES):

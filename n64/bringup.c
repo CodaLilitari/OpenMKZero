@@ -8,6 +8,7 @@
 #include "display.h"
 #ifdef MKZ_FRONTEND
 #include "r43_sdl.h"
+#include "keymap.h"
 static r43_sdl *video;
 static int live, quit, verified_output;
 static void close_window(void) { r43_sdl_close(video); }
@@ -232,7 +233,7 @@ int main(int argc, char **argv) {
 #ifdef MKZ_FRONTEND
     if (argc == 2) {
         target_frames = 0;
-        fprintf(stderr, "N64 preview (%s). Enter starts, Tab speeds up and mutes, Esc exits.\n",
+        fprintf(stderr, "N64 preview (%s). Press Start, Tab speeds up and mutes, Esc exits.\n",
                 silent ? "audio tasks skipped" : "cartridge audio");
     }
     live = argc == 2;
@@ -243,6 +244,10 @@ int main(int argc, char **argv) {
         return 2;
     }
     atexit(close_window);
+    if (live && !mkz_keymap(SDL_getenv("OPENMKZERO_KEYS"))) {
+        fprintf(stderr, "Invalid keyboard bindings\n");
+        return 2;
+    }
 #endif
     buttons(&board);
     r43 *c = &board.cpu;

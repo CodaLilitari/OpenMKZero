@@ -112,6 +112,7 @@ def build(work, jobs=3, sdl=None, headless=False):
         common += ["-D_CRT_SECURE_NO_WARNINGS"]
     host = ROOT / "n64/bringup.c"
     frontend = N64 / "frontend"
+    keyboard = ROOT / "src/presentation/keymap.h"
     sources = sorted(rt.glob("*.c")) + generated
     headers = files_id(rt.glob("*.h"))
     bank_id = sha(gen / "banks.h")
@@ -120,10 +121,10 @@ def build(work, jobs=3, sdl=None, headless=False):
         translated = gen in source.parents
         flags = common + (["-O1"] if translated else ["-O2", "-Werror"])
         if window:
-            flags += ["-DMKZ_FRONTEND", "-I", str(frontend), *sdl_c]
+            flags += ["-DMKZ_FRONTEND", "-I", str(frontend), "-I", str(keyboard.parent), *sdl_c]
         key = digest(json.dumps([info, flags, headers, sha(source),
                                 (bank_id if source == host else "") +
-                                (sdl_id + sha(frontend / "r43_sdl.h") if window else "")]).encode())
+                                (sdl_id + sha(frontend / "r43_sdl.h") + sha(keyboard) if window else "")]).encode())
         obj = out / (source.parent.name + "-" + source.stem + "-" + key[:16] + ".o")
         if not obj.exists():
             tmp = obj.with_suffix(f".{os.getpid()}.tmp")
@@ -179,7 +180,7 @@ def source_id():
     return files_id([*(N64 / "runtime").glob("*.[ch]"), *(N64 / "vr4300").glob("*.py"),
                      *(N64 / "frontend").glob("*.[ch]"),
                      N64 / "r4300.py", *(ROOT / "n64").glob("*.[ch]"), ROOT / "config/n64-us.json",
-                     Path(__file__)])
+                     ROOT / "src/presentation/keymap.h", Path(__file__)])
 
 
 def ready(work, window):

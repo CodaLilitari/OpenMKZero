@@ -260,6 +260,7 @@ inline s32 whole(s32 fixed) { return fixed >> 8; }
 #include "functions.h"
 
 // ---- the kernel's verbs --------------------------------------------------------------------------------
+bool process_available(void);
 [[noreturn]] void become_at(addr func);
 #define become(routine) become_at(AT(routine))                 // go on in another routine, for good
 #define spawn(pid, routine) spawn_at(pid, AT(routine))         // start a process

@@ -200,7 +200,7 @@ namespace OpenMKZero {
             string k="tab."+index;
             Rectangle r=new Rectangle(center-width/2,207,width,45);
             Add(k,r);
-            bool active=page==index;
+            bool active=page==index || (page==3 && index==0);
             if(active) {
                 Ice.Glow(g,A(136,0x2a54a7),center,229,radius+24,26);
                 for(int side=-1;side<=1;side+=2) {
@@ -292,18 +292,20 @@ namespace OpenMKZero {
             Button(g,"play",call,58,598,297,55,false,!String.IsNullOrEmpty(lib.work),true);
 
             Shrine(g,393,277,673,396);
+            Button(g,"keyboard","Keyboard",764,293,141,34);
             if(Cart) {
                 Caps(g,"Nintendo 64",20,gold,419,291,305,37);
-                Caps(g,"Stereo audio",14,frost,850,291,190,37,2);
+                Caps(g,"Stereo audio",14,frost,911,291,129,37,2);
                 Rule(g,419,338,620);
                 TextAt(g,"Cartridge playback",21,white,419,351,620,36,true,0,Roman);
                 TextAt(g,"The player mixes sound directly from your cartridge. No packs needed.",15,pearl,419,393,622,28);
-                TextAt(g,"The opening starts quietly. Press Enter at the title to begin.",15,pearl,419,424,622,28);
+                int[] keys=LayoutKeys;
+                TextAt(g,"The opening starts quietly. Press "+Legend(keys[4])+" at the title to begin.",15,pearl,419,424,622,28);
                 TextAt(g,"Hold Tab to speed up and mute. Release it to hear the game again.",15,pearl,419,455,622,28);
                 Rule(g,419,506,620);
                 Caps(g,"Keyboard controls",17,gold,419,516,320,32);
-                TextAt(g,"Enter   Start        Z / X   A / B        I J K L   C buttons        Shift   Z trigger",15,pearl,419,552,622,27);
-                TextAt(g,"Arrows   D-pad       Q / E   L / R       Tab   Fast forward       F11   Fullscreen",15,pearl,419,585,622,27);
+                TextAt(g,"Start   "+Legend(keys[4])+"       A / B   "+Legend(keys[7])+" / "+Legend(keys[8])+"       Z trigger   "+Legend(keys[9]),15,pearl,419,552,622,27);
+                TextAt(g,"Choose Keyboard above to set the D-pad, C buttons and other keys.",15,pearl,419,585,622,27);
                 TextAt(g,"Connect a controller before launch to use both sticks.",14,muted,419,624,622,26);
                 return;
             }
@@ -324,7 +326,7 @@ namespace OpenMKZero {
             if(Port) {
                 Row(g,"Motion",y,Pictures.Select(s=>"pictures."+s).ToArray(),new[]{"Screen rate","60 fps","30 fps","As on PS1"},"pictures."+cfg.pictures);
                 y+=step;
-                Row(g,"Turning",y,Turning.Select(s=>"turning."+s).ToArray(),new[]{"By himself","Turn button only"},"turning."+cfg.turning);
+                Row(g,"Turning",y,Turning.Select(s=>"turning."+s).ToArray(),new[]{"Turn button only","Auto turn"},"turning."+cfg.turning);
             } else Row(g,"Color",y,new[]{"true","dither"},new[]{"24-bit true color","Original dithering"},cfg.dither?"dither":"true");
             Rule(g,419,606,621);
             Toggle(g,"fullscreen","Fullscreen",419,626,cfg.fullscreen);
@@ -453,6 +455,7 @@ namespace OpenMKZero {
             Toggle(g,"snow","Snowfall",939,217,cfg.snowfall,true,114);
             if(page==0) PlayPage(g);
             else if(page==1) PacksPage(g);
+            else if(page==3) KeyboardPage(g);
             else LabPage(g);
             Crystal(g,38,713,5.5f,true,failed);
             string line=busy?action+"   /   "+elapsed.Elapsed.ToString(@"mm\:ss")+"     "+progress:

@@ -226,7 +226,7 @@ TABLE(s16, waiting_buttons, 0x80108c28, 16);
 GLOBAL(ptr<s16>, waiting_end, 0x800d80b8);
 
 static void start_buttons(void) {
-    while (waiting_end != &waiting_buttons[0] && free_processes) {
+    while (waiting_end != &waiting_buttons[0] && process_available()) {
         waiting_end.at -= 2;
         const start &s = button_starts[*waiting_end];
         if (s.func && pause_state < 3) spawn_at(s.pid, s.func);

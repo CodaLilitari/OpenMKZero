@@ -39,7 +39,8 @@ namespace OpenMKZero {
     }
     sealed class Settings {
         public string edition = "port", driver = "auto", source = "auto";
-        public string pictures = "screen", turning = "helped";
+        public string pictures = "screen", turning = "button";
+        public int[] disc_keys, cart_keys;
         public int scale = 4;
         public bool snowfall = true;
         public bool knows_port, skip_films;
@@ -63,7 +64,7 @@ namespace OpenMKZero {
         static readonly string[] Drivers = {"auto","direct3d12","vulkan"};
         static readonly string[] Editions = {"port","psx","n64"};
         static readonly string[] Pictures = {"screen","60","30","console"};
-        static readonly string[] Turning = {"helped","button"};
+        static readonly string[] Turning = {"button","helped"};
         static Color C(int rgb) { return Ice.C(rgb); }
         readonly string root, python;
         readonly JavaScriptSerializer json = new JavaScriptSerializer();
@@ -172,6 +173,11 @@ namespace OpenMKZero {
             pi.UseShellExecute=false;
             pi.RedirectStandardOutput=pi.RedirectStandardError=true;
             pi.StandardOutputEncoding=pi.StandardErrorEncoding=Encoding.UTF8;
+            if(args=="play-n64" || args.StartsWith("play ")) {
+                string changes=KeyChanges();
+                if(changes.Length!=0) pi.EnvironmentVariables["OPENMKZERO_KEYS"]=changes;
+                else pi.EnvironmentVariables.Remove("OPENMKZERO_KEYS");
+            }
             return pi;
         }
         Library ReadLibrary() {
@@ -199,6 +205,8 @@ namespace OpenMKZero {
             if(!Editions.Contains(cfg.edition)) cfg.edition="port";
             if(!Pictures.Contains(cfg.pictures)) cfg.pictures=Pictures[0];
             if(!Turning.Contains(cfg.turning)) cfg.turning=Turning[0];
+            if(!ValidKeys(cfg.disc_keys,DiscKeys.Length)) cfg.disc_keys=null;
+            if(!ValidKeys(cfg.cart_keys,CartKeys.Length)) cfg.cart_keys=null;
             if(!Drivers.Contains(cfg.driver)) cfg.driver="auto";
             if(!Sizes.Contains(cfg.scale)) cfg.scale=4;
             if(cfg.source!="psx") cfg.source="auto";
@@ -329,7 +337,9 @@ namespace OpenMKZero {
         void Activate(string key) {
             if(busy || String.IsNullOrEmpty(key)) return;
             message="";failed=false;
-            if(key.StartsWith("tab.")) {page=Int32.Parse(key.Substring(4)); focus=key;}
+            listening=-1;
+            if(key=="keyboard" || key.StartsWith("keys.") || key.StartsWith("bind.")) SelectKey(key);
+            else if(key.StartsWith("tab.")) {page=Int32.Parse(key.Substring(4)); focus=key;}
             else if(key=="snow") { cfg.snowfall=!cfg.snowfall; UpdateMotion(); }
             else if(Editions.Contains(key)) cfg.edition=key;
             else if(key=="browse") Choose();
@@ -390,6 +400,7 @@ namespace OpenMKZero {
         }
 
         string Description() {
+            if(page==3) return Cart?"Cartridge keyboard   /   Tab speeds up playback":"Shared by the native port and the PS1 player";
             if(Selected=="invalid") return "Image verification failed. Move the invalid copy out of the inputs folder before importing again.";
             if(Selected=="missing") return "Choose the edition that matches your US image. Setup builds the player locally.";
             if(Selected=="installed") return "Image verified. Build the player to continue.";
@@ -436,6 +447,7 @@ namespace OpenMKZero {
         }
         protected override bool ProcessCmdKey(ref Message m,Keys keys) {
             if(busy) return base.ProcessCmdKey(ref m,keys);
+            if(ReadKey(ref m,keys)) return true;
             if(keys==Keys.F5) {Activate("refresh");return true;}
             if(keys==(Keys.Control|Keys.D1) || keys==(Keys.Control|Keys.D2) || keys==(Keys.Control|Keys.D3)) {
                 Activate("tab."+((int)(keys & Keys.KeyCode)-(int)Keys.D1)); return true;

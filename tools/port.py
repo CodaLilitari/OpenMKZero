@@ -614,7 +614,12 @@ def player_alone(work):
     if os.getenv("OPENMKZERO_ALONE"):
         return Path(os.environ["OPENMKZERO_ALONE"])
     import native
-    return native.build(work, jobs=2, headless=True)[0]
+    check = native.names(work)[0]
+    try:
+        native.validate(work, [check])
+    except (OSError, ValueError, KeyError, TypeError):
+        return native.build(work, jobs=2, headless=True)[0]
+    return check
 
 
 def card_for(folder, kind):
@@ -633,11 +638,14 @@ def card_for(folder, kind):
     return path
 
 
+def route_file(work, name):
+    script = ROOT / "checks/routes" / (name + ".txt")
+    return script if script.is_file() else work / "checks/soak" / (name + ".txt")
+
+
 def start(work, binary, route, folder, *options, frames=None):
     name, _, count = route.partition(":")
-    script = ROOT / "checks/routes" / (name + ".txt")
-    if not script.exists():
-        script = work / "checks/soak" / (name + ".txt")
+    script = route_file(work, name)
     text = script.read_text(encoding="utf-8")
     header = dict(re.findall(r"^# (\w+): (.+)$", text, re.M))
     header["change"] = " ".join(re.findall(r"^# change: (.+)$", text, re.M))
@@ -653,32 +661,88 @@ def start(work, binary, route, folder, *options, frames=None):
     return subprocess.run(cmd, cwd=folder, capture_output=True, text=True, errors="replace")
 
 
+class IncompleteReplay(ValueError):
+    """The run cannot establish either agreement or divergence."""
+
+
+def completed(process, report, frames):
+    text = report.read_text(errors="replace") if report.is_file() else ""
+    end = re.search(r"^virtual time: \d+ cycles, (\d+) frames$", text, re.M)
+    # Both players report a frame-budget stop as exit 6, even on success.
+    if process.returncode != 6 or not text.startswith("stop: budget used up at ") or not end or int(end[1]) != frames:
+        detail = (process.stderr or "").strip()[-300:] or " ".join(text.splitlines()[:2]) or "no report"
+        raise IncompleteReplay(f"{report.parent.name} expected {frames} frames, exit {process.returncode}. {detail}")
+    return text
+
+
+def replay(work, binary, route, folder, *options, trace=None):
+    """Require a fresh, complete run. Diagnostic dumps from start() may stop early."""
+    name, _, count = route.partition(":")
+    if not count:
+        limit = re.search(r"^# frames: (\d+)$", route_file(work, name).read_text(encoding="utf-8"), re.M)
+        count = limit[1] if limit else ""
+    if not count.isdecimal() or int(count) <= 0:
+        raise ValueError(f"Missing or invalid frame budget for {route}")
+    frames = int(count)
+    report = folder / "report.txt"
+    report.unlink(missing_ok=True)
+    if trace is not None:
+        trace.unlink(missing_ok=True)
+        options = (*options, f"trace={trace}")
+    process = start(work, binary, route, folder, *options, frames=frames)
+    try:
+        text = completed(process, report, frames)
+        if trace is not None:
+            size = trace.stat().st_size if trace.is_file() else 0
+            if not size or size % LINE.size:
+                raise IncompleteReplay(f"Missing or truncated {trace.name} ({size} bytes)")
+    except IncompleteReplay as exc:
+        raise IncompleteReplay(f"{route} incomplete. {exc}") from exc
+    return process, text
+
+
 def check(work, routes, only=None):
     """Every routine the routes reach, its original and its native version on the same memory."""
     binary = build(work, quiet=True)
     together, bad = {}, 0
+    summary = work / "checks/port/check.json"
+    summary.unlink(missing_ok=True)
+    expected = {name for name, _, _ in definitions().values()}
     for route in routes:
         folder = work / "checks/port" / route.replace(":", "-")
         folder.mkdir(parents=True, exist_ok=True)
-        options = ["port=check", f"port-report={folder / 'routines.tsv'}"] + ([f"only={only}"] if only else [])
-        p = start(work, binary, route, folder, *options)
+        table, blocks = folder / "routines.tsv", folder / "routines.tsv.blocks"
+        table.unlink(missing_ok=True)
+        blocks.unlink(missing_ok=True)
+        options = ["port=check", f"port-report={table}"] + ([f"only={only}"] if only else [])
+        p, text = replay(work, binary, route, folder, *options)
         (folder / "differences.txt").write_text(p.stderr, encoding="utf-8")
-        print(route, (folder / "report.txt").read_text(errors="replace").splitlines()[0] if (folder / "report.txt").exists() else p.stderr[-300:])
-        rows = list(csv.DictReader((folder / "routines.tsv").open(), delimiter="\t"))
+        print(route, text.splitlines()[0])
+        if not table.is_file() or not blocks.is_file() or not blocks.stat().st_size:
+            raise IncompleteReplay(f"{route} is missing routine results or block coverage")
+        with table.open(encoding="utf-8", newline="") as stream:
+            rows = list(csv.DictReader(stream, delimiter="\t"))
+        if len(rows) != len(expected) or {r.get("name") for r in rows} != expected:
+            raise IncompleteReplay(f"{route} has an incomplete routine table")
         for r in rows:
             have = together.setdefault((r["module"], r["address"], r["name"]), collections.Counter())
             for k in ("calls", "checks", "differences", "waits"):
+                if not (r.get(k) or "").isdecimal():
+                    raise IncompleteReplay(f"{route} has an invalid {k} count for {r['name']}")
                 have[k] += int(r[k])
         print(f"  {sum(int(r['calls']) for r in rows)} calls, {sum(int(r['checks']) for r in rows)} compared, "
               f"{sum(1 for r in rows if int(r['differences']))} routines differ")
-        remember(work, [folder / "routines.tsv.blocks"])
-        if "differs" in p.stderr:
+        if "differs" in p.stderr or any(int(r["differences"]) for r in rows):
             bad += 1
             print("\n".join(p.stderr.splitlines()[:60]))
+        else:
+            remember(work, [blocks])
     never = [n for (_, _, n), c in together.items() if not c["calls"]]
     print(f"{len(together) - len(never)} of {len(together)} native routines were called, "
           f"{sum(1 for c in together.values() if c['checks'])} compared, {sum(1 for c in together.values() if c['differences'])} differ")
-    save(work / "checks/port/check.json", {n: dict(c) for (_, _, n), c in together.items()})
+    if not any(c["checks"] for c in together.values()):
+        raise IncompleteReplay("No routine was compared")
+    save(summary, {n: dict(c) for (_, _, n), c in together.items()})
     return bad
 
 
@@ -686,8 +750,7 @@ LINE = struct.Struct("<QIIII")
 
 
 def turns(path):
-    data = path.read_bytes()
-    return list(LINE.iter_unpack(data[:len(data) - len(data) % LINE.size]))          # a crash cuts the last one short
+    return list(LINE.iter_unpack(path.read_bytes()))
 
 
 def names_at():
@@ -896,7 +959,10 @@ def remember(work, paths):
     total = work / "checks/port" / f"compared-{name}.bin"
     have = bytearray(total.read_bytes() if total.exists() else bytes(len(blocks)))
     for path in paths:
-        for i, b in enumerate(path.read_bytes()[:len(blocks)]):
+        mask = path.read_bytes() if path.is_file() else b""
+        if len(mask) < len(blocks):
+            raise IncompleteReplay(f"Missing or truncated block coverage in {path.name}")
+        for i, b in enumerate(mask[:len(blocks)]):
             have[i] |= b
     total.write_bytes(have)
 
@@ -952,40 +1018,35 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, e
     """The same input to the original and to the port. The game's memory must agree after every turn. The port is the checker
     with its native routines, or the player that has nothing else (alone)."""
     binary = build(work, quiet=True)
-    good = True
     for route in routes:
         folder = work / "checks/port" / route.replace(":", "-")
         folder.mkdir(parents=True, exist_ok=True)
         traces = {label: folder / (label + ".turns") for label in ("original", "native")}
+        (folder / "blocks").unlink(missing_ok=True)
 
         def run(label):
             options = [f"blocks={folder / 'blocks'}", "port=off"] if label == "original" else [*extra] if alone else ["port=on"]
             options += [f"except={except_for}"] if except_for and label == "native" else []
             options += [f"only={only}"] if only and label == "native" else []
             (folder / label).mkdir(exist_ok=True)
-            return start(work, alone if alone and label == "native" else binary, route, folder / label, *options, f"trace={traces[label]}")
+            return replay(work, alone if alone and label == "native" else binary, route, folder / label, *options, trace=traces[label])
 
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             runs = dict(zip(traces, pool.map(run, traces)))
-        for label, p in runs.items():
+        for label, (_, report) in runs.items():
             traces[label] = turns(traces[label])
             if not quiet:
-                report = folder / label / "report.txt"
-                first = report.read_text(errors="replace").splitlines()[:2] if report.exists() else [p.stderr[-300:]]
+                first = report.splitlines()[:2]
                 print(f"  {label}: {len(traces[label])} turns; {' '.join(x.strip() for x in first)}")
-            if p.returncode < 0:
-                print(f"  {label}: it crashed (signal {-p.returncode})")
         a, b = traces["original"], traces["native"]
         same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
-        report = folder / "original/report.txt"
-        gave_up = report.exists() and report.read_text(errors="replace").startswith("stop: error") and len(b) >= len(a)
-        if same is None and (abs(len(a) - len(b)) <= 40 or gave_up):
-            print(route, "in step for", min(len(a), len(b)), "turns" + (", then the original gives up" if gave_up else ""))
+        if same is None and len(a) != len(b):
+            raise IncompleteReplay(f"{route} has an unmatched tail. {len(a)} original, {len(b)} native turns")
+        if same is None:
+            print(route, "in step for", len(a), "turns")
             if not only and not except_for:
                 remember(work, [folder / "blocks"])
             continue
-        good = False
-        same = min(len(a), len(b)) if same is None else same
         print(route, "first differs at turn", same, "of", len(a), len(b))
         show = lambda t: f"frame {t[1]}, process {t[2]:08x} pid {t[4]:x} in {t[3]:08x}, memory {t[0]:016x}"
         for i in range(max(0, same - 1), min(len(a), len(b), same + 1)):
@@ -993,7 +1054,7 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, e
         if not quiet and same < min(len(a), len(b)):
             difference(work, binary, route, folder, same, except_for, only, alone)
         return same
-    return None if good else -1
+    return None
 
 
 PINS = ROOT / "checks/native.json"
@@ -1001,22 +1062,27 @@ MARK = 5000                                                     # turns
 
 
 def marks(trace):
-    """The digest of a run after every so many turns. What the last ones do depends on when it was stopped."""
+    """Periodic checkpoints locate a divergence. The full digest covers even the last partial interval."""
     data = trace.read_bytes()
+    if not data or len(data) % LINE.size:
+        raise IncompleteReplay(f"Empty or truncated trace in {trace.name}")
     whole = hashlib.sha256()
     found = []
-    for i in range(len(data) // (MARK * LINE.size)):
-        whole.update(data[i * MARK * LINE.size:(i + 1) * MARK * LINE.size])
+    step = MARK * LINE.size
+    for end in range(step, len(data) + 1, step):
+        whole.update(data[end - step:end])
         found.append(whole.hexdigest()[:16])
-    return found
+    whole.update(data[len(found) * step:])
+    return {"turns": len(data) // LINE.size, "sha256": whole.hexdigest(), "marks": found}
 
 
 def pin(work, routes):
     """Writes down what the original does on these routes, for a check that needs no original: openmkzero.py check-native."""
     pins = json.loads(PINS.read_bytes()) if PINS.exists() else {}
     for route in routes:
-        if compare(work, [route]) is None:
-            pins[route] = marks(work / "checks/port" / route / "original.turns")
+        if compare(work, [route]) is not None:
+            raise ValueError(f"Cannot pin a divergent route: {route}")
+        pins[route] = marks(work / "checks/port" / route.replace(":", "-") / "original.turns")
     atomic(PINS, "{\n" + ",\n".join(f'  "{r}": {json.dumps(m)}' for r, m in sorted(pins.items())) + "\n}\n")
 
 
@@ -1035,7 +1101,12 @@ def soak(work, levels, seeds, frames):
         for place in [p for level in levels for p in STAGES.get(level, level).split()]:
             name = f"soak_{place.replace('/', '_')}_{seed}"
             wander(name, place, frames, seed, roams=True, folder=folder)
-            if compare(work, [name], quiet=True) is None:
+            try:
+                matched = compare(work, [name], quiet=True) is None
+            except IncompleteReplay as exc:
+                print(exc)
+                matched = False
+            if matched:
                 (folder / (name + ".txt")).unlink()
                 for made in (work / "checks/port" / name).rglob("*.turns"):
                     made.unlink()
