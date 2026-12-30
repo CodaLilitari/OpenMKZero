@@ -80,13 +80,15 @@ In **Enhancements**, select **Build all** and turn on the packs you want. **Disc
 | Movies | Reconstructs film frames at 3× during playback. |
 | Sounds | Oversamples one-shot effects at 4× while retaining pitch control, loops and music timing. |
 
-For a local comparison, choose **Test lab → All three packs → Run**, then **Compare**. Drag the divider over matching frames and listen to the sound pairs. The report stays in `checks/enhanced/compare.html` in your work folder. Run the comparison again whenever you change the packs.
+The native player can use these packs as soon as you build them. The optional comparison viewer also needs the [PS1 reference player](#optional-fallback-players). Once both are ready, choose **Test lab → All three packs → Run**, then **Compare**. Drag the divider over matching frames and listen to the sound pairs. The report stays in `checks/enhanced/compare.html` in your work folder. Run the comparison again whenever you change the packs.
 
 [How the recipes work](docs/enhancements.md) · [Comparing the two editions](docs/assets.md) · [Temple at 2560 × 1440](docs/screenshots/temple.png) · [Another film frame](docs/screenshots/cinema.png)
 
 ## Optional fallback players
 
 The PlayStation and Nintendo 64 recompilations are optional fallbacks. Each builds locally from the matching US image. The PlayStation player also provides the reference for testing the native code. **Preview 3** includes these two players. Its Nintendo 64 preview is silent. Rebuild the cartridge player from the current source for stereo playback.
+
+On the `red/native-port` branch, select **Play → PS1 recompile → Build player** to add the reference player from the same disc. You can also run `python -B tools/openmkzero.py build --recomp` from the native checkout. Return to **Native port** to play with your usual settings.
 
 **[Download Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) · [Preview 3 source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-source.zip)
 
