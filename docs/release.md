@@ -1,6 +1,6 @@
 # Building a release on Windows
 
-Users of the [Windows kit](../README.md) do not need this procedure. Maintainers can rebuild it from the reviewed Git tree with initialized submodules. Only the specified toolkit commits are read. The runtime package excludes screenshots, game images, game-derived builds, reports, saved settings and asset packs. The source archive includes both toolkits, notices, tests and the six documentation images.
+Users of the [Windows kit](../README.md) do not need this procedure. Maintainers can rebuild it from the reviewed Git tree with initialized submodules. Only the specified toolkit commits are read. The runtime package excludes screenshots, game images, game-derived builds, reports, saved settings and asset packs. The source archive includes both toolkits, notices, tests and the reviewed documentation images listed in [the packaging script](../tools/package.py).
 
 ## Inputs
 

@@ -1,77 +1,120 @@
 # OpenMKZero
 
-**[Download Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-source.zip)
+**OpenMKZero is a native Windows port of *Mortal Kombat Mythologies: Sub-Zero*, written in C++ with SDL3.** Bring your own US PlayStation disc image. It supplies the levels, characters, music and films.
 
-OpenMKZero is a native port of *Mortal Kombat Mythologies: Sub-Zero* for PC. The PlayStation game's 1,663 routines are rewritten in C++, and the player contains no recompiled code. **Bring your own US disc.** The launcher builds the player on your computer, and it reads everything the game shows and plays from the disc.
+[![Sub-Zero throws a side kick beside a burning brazier in the Fire Temple, in widescreen with enhanced textures](docs/screenshots/native-fire.png)](docs/screenshots/native-fire.png)
 
-- **As many pictures a second as your screen shows**, from 60 to 240, geometry that does not wobble, and a widescreen view that shows more of each level
-- Sub-Zero can turn around by himself, without the turn button
-- **Levels** and **Duels** in the options: start anywhere, or fight one of 17 opponents
-- Loading takes a moment, not seconds
-- Texture, film and sound packs made from your own disc
+**[Build the native player](#build-from-source)** · [How it works](docs/port.md) · [Graphics comparisons](#graphics-comparisons) · [Test results](docs/verification.md#the-native-port) · [Roadmap](docs/roadmap.md)
 
-Each of these can be switched off, and [`--classic`](docs/port.md#play-it) plays the game as it was on the console. Two recompiled players are there as options: one for the same PlayStation disc, one for the Nintendo 64 cartridge.
+Build from this checkout to play the native port. The current **Preview 3** Windows download predates the native player.
 
-> **The native port is newer than the download above.** Preview 3 has the two recompiled players only. Until the next preview, [build the port from source](#build-from-source).
-
-On the recorded test routes the port holds the same game memory as the original after every step and mixes the same sound. The routes cover every level, and one of them goes through the end of each to the last gate in a single run, helped along. **No full playthrough has been verified**, by hand or by replay. See [how it is checked](docs/port.md#how-it-is-checked), [the results](docs/verification.md#the-native-port) and [what comes next](docs/roadmap.md).
-
-[The native port](docs/port.md) · [Roadmap](docs/roadmap.md) · [Replay results](docs/verification.md) · [Windows front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/README.md) · [Tracker manifest](.recomp.json)
-
-Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-ps1) and [Nintendo 64](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-n64). The two listings share one project. The board's **Released** status means a public build is available.
-
-![The launcher with the ice dragon and the moonlit temple, the native port selected above the two recompiles, and its picture and control options](docs/screenshots/launcher.png)
+The game runs its original 30 Hz logic. The renderer can show extra frames up to 240 Hz, keep the scenery steady and expand the view to 16:9. Start anywhere with **Levels** or pick one of 17 opponents in **Duels**. Scripted checks cover all eight levels, including an assisted run to the final gate. **A full unassisted playthrough remains unverified.**
 
 ## Play on Windows
 
-1. Extract the entire Windows ZIP and open **OpenMKZero Launcher.exe**. The kit includes the compiler, Python and SDL3. Setup works offline on Windows x64 with .NET Framework 4.8. Allow around 2 GB free for all players and the optional packs. From a source checkout, run `python -B tools/openmkzero.py launcher` instead.
-2. Leave **Native port** selected and drop a US PlayStation BIN, CUE or ZIP onto the window. The launcher checks the image and builds the player, which takes about a minute. **PS1 recompile** uses the same disc. **N64 recompile** takes a US Z64, V64, N64 or ZIP. You can add either of them at any time.
-3. Choose **Play game**. Press Enter for Start. Escape quits. Saves go to a virtual memory card.
-4. For a high-end GPU, try **4K preset**. It selects 9× rendering, widescreen gameplay, fullscreen, true color, edge refinement and Direct3D 12. Choose 6× for 2560×1440 or select Vulkan. Menus and films keep their 4:3 framing.
+1. Follow the [source setup](#build-from-source). Run `python -B tools/openmkzero.py launcher` from the checkout.
+2. Choose **Native port**. If you haven’t installed your disc yet, drop your US BIN, single-track CUE or ZIP onto the window. The launcher checks the image and builds the player locally.
+3. Select **Play game**. Use **Enter** to start, the arrows to move, **1** (L2) to turn, and **Z / X / A / S** for Cross, Circle, Square and Triangle. **F11** toggles fullscreen. **Esc** exits.
 
-| Native port option | Choices |
+[![The Play page with Native port and Turn button only selected, Keyboard and the 4K preset](docs/screenshots/launcher.png)](docs/screenshots/launcher.png)
+
+### Keyboard and turning
+
+**Turn button only** is the default on a fresh setup. Backing up keeps Sub-Zero facing the same way until you press Turn. Choose **Auto turn** if you want holding back to turn him when there’s no opponent in front of him. Your existing choice carries over.
+
+To change any binding, open **Play → Keyboard**, select a button and press the new key. For example, choose **Turn / L2** and press **Space**. The new key replaces the old one. If another button already uses the key, the two assignments swap. **Esc** cancels a pending change. **Restore defaults** resets the selected layout.
+
+The launcher saves changes automatically. The two PlayStation players share a layout and the Nintendo 64 player has its own. Launch through the GUI to use saved keys. Direct shortcuts use the [default keys](#controls-and-direct-launch). Gamepads and recorded inputs keep their original controls.
+
+[![Keyboard editor showing the current key for each PlayStation controller button](docs/screenshots/keyboard.png)](docs/screenshots/keyboard.png)
+
+| Setting | What it changes |
 | --- | --- |
-| Motion | The game makes 30 pictures a second, and the port draws others in between. **Screen rate** draws as many as the screen shows, from 60 to 240 a second in all. **60 fps** draws one in between, and **30 fps** none. **As on PS1** shows the console's picture at the console's exact speed. |
-| Turning | **By himself** turns Sub-Zero when you hold the way behind him. **Turn button only** is the original control. |
-| Skip films | Goes straight to the menu and from level to level |
+| Motion | **Screen rate** follows the display up to 240 Hz. **60 fps** adds one frame between each pair of original frames. **30 fps** uses the game’s original frame count. **As on PS1** uses the console’s picture and speed. |
+| Turning | **Turn button only** corresponds to `--turning button`. **Auto turn** corresponds to `--turning helped`. |
+| Skip films | Goes straight to the menu and skips the films between levels. |
+| 4K preset | Selects Direct3D 12, 9× internal scale, fullscreen, true color, widescreen and edge filtering. |
 
-The launcher keeps files under `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before starting it to choose a different dedicated folder. **Work folder** opens the active location.
+Use **Ctrl+1**, **Ctrl+2** or **Ctrl+3** for Play, Enhancements or Test lab. Tab and the arrow keys move focus. Enter or Space activates the selected control. F5 refreshes the library.
 
-### Upgrading to Preview 3
+The launcher uses `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before launch to use a different dedicated folder outside any checkout. Back up `play\OpenMKZero.mcd` before moving saves. Both disc players use the same memory card.
 
-Extract the new ZIP to a separate folder and keep using your existing work folder. Back up `play/OpenMKZero.mcd` before moving saves. The native port and the PS1 recompile use the same memory card. Preview 2 settings and packs carry over. If you are coming from Preview 1, use **Enhancements → Build all** to pick up the newer recipes. Rebuild either player if the launcher prompts you.
+## Graphics comparisons
 
-The **Compare** button needs a report from the current version. Once all three packs are built, choose **Test lab → All three packs → Run** to refresh it. Your comparison stays on your computer.
+Each pair shows the same frame of the same replay. Open either image at full size to inspect the details.
 
-Use **Ctrl+1**, **Ctrl+2** or **Ctrl+3** to open Play, Enhancements or Test lab. Tab and the arrow keys move focus. Enter or Space selects a control. F5 refreshes the library.
+**Wind Temple** · Widescreen reveals the pillar to the left of the lightning and more of the sky beyond the windmill. Both views use the same texture pack.
+
+| Original 4:3 view | Expanded 16:9 view |
+| --- | --- |
+| [![Wind Temple with lightning at the left edge](docs/screenshots/wind-43.png)](docs/screenshots/wind-43.png) | [![The same jump platform with the extra pillar visible on the left](docs/screenshots/wind-wide.png)](docs/screenshots/wind-wide.png) |
+
+**Water Temple** · Look at the edges of Sub-Zero’s raised leg, the brickwork and the grating. Both captures are 1280 × 720.
+
+| Disc textures | Texture pack and edge filter |
+| --- | --- |
+| [![High kick in the Water Temple using disc textures](docs/screenshots/water-base.png)](docs/screenshots/water-base.png) | [![Same kick with texture replacements and edge filtering](docs/screenshots/water-hd.png)](docs/screenshots/water-hd.png) |
+
+**Opening film** · The optional movie pack reconstructs the image at three times the original width and height. Playback follows the disc’s audio and video clocks.
+
+| Disc frame · 320 × 240 | Movie pack · 960 × 720 |
+| --- | --- |
+| [![The gold seal on the book in the opening film](docs/screenshots/film-original.png)](docs/screenshots/film-original.png) | [![The same seal and light reflections with the movie pack enabled](docs/screenshots/film-enhanced.png)](docs/screenshots/film-enhanced.png) |
+
+**The Bridge** · [Open the 3840 × 2160 capture](docs/screenshots/bridge-4k.png) to see the native renderer at 9× internal scale with widescreen, true color, the texture pack and edge filtering. The character sprites still reflect the resolution of the original artwork.
+
+[![Sub-Zero kicks a mounted opponent against the orange sky on the Bridge](docs/screenshots/bridge-4k.png)](docs/screenshots/bridge-4k.png)
+
+<details>
+<summary>How these frames were captured</summary>
+
+The native Windows player rendered these scenes with Direct3D 12. We saved the game output as PNGs. The gameplay shots use 3× internal scale except for the Bridge. The enhanced captures use packs built locally from the verified US media.
+
+| Scene | Replay in `checks/routes` | Frame |
+| --- | --- | ---: |
+| Fire | `fire_4` | 956 |
+| Wind | `wind_9` | 716 |
+| Water | `water_2` | 970 |
+| Opening film | `films` | 2,130 |
+| Bridge | `bridge_9` | 764 |
+
+</details>
 
 ## Optional enhancements
 
-Open **Enhancements**, click **Build all** and switch on the packs you want. **Best match** compares fighter poses and one-shot sounds if both editions are installed. The packs work with the native port and with the PS1 recompile. The verified US pair supplies 258 cartridge poses and [24 cartridge cues](docs/sound-sources.md) for them. **Disc only** builds the whole set from PlayStation data. If you install a cartridge later, click **Build all** again. The original images remain unchanged.
+In **Enhancements**, select **Build all** and turn on the packs you want. **Disc only** works with the PlayStation image alone. If you also have the US Nintendo 64 cartridge image, **Best match** checks both editions for matching poses and sound effects. The verified pair contributes 258 cartridge poses and [24 sound cues](docs/sound-sources.md). Rebuild the packs if you add the cartridge later. The source images stay unchanged.
 
-| Fighters and scenery | Cinematics | Voices and effects |
-| --- | --- | --- |
-| 2× and 4× texture replacements, with automatic fallback for unmatched tiles | 3× reconstruction during playback, following the original video and audio clocks | 4× oversampled one-shot cues, preserving pitch control, loops and music playback |
+| Pack | What it does |
+| --- | --- |
+| Textures | Replaces matching fighter and scenery tiles at 2× or 4×. Unmatched tiles keep the original artwork. |
+| Movies | Reconstructs film frames at 3× during playback. |
+| Sounds | Oversamples one-shot effects at 4× while retaining pitch control, loops and music timing. |
 
-[![PlayStation Temple scene with widescreen and all three packs at 2560 by 1440](docs/screenshots/temple.png)](docs/screenshots/temple.png)
+The native player can use these packs as soon as you build them. The optional comparison viewer also needs the [PS1 reference player](#optional-fallback-players). Once both are ready, choose **Test lab → All three packs → Run**, then **Compare**. Drag the divider over matching frames and listen to the sound pairs. The report stays in `checks/enhanced/compare.html` in your work folder. Run the comparison again whenever you change the packs.
+
+[How the recipes work](docs/enhancements.md) · [Comparing the two editions](docs/assets.md) · [Temple at 2560 × 1440](docs/screenshots/temple.png) · [Another film frame](docs/screenshots/cinema.png)
 
 | Local packs | Test lab |
 | --- | --- |
 | [![Enabled texture, movie and sound packs](docs/screenshots/enhancements.png)](docs/screenshots/enhancements.png) | [![Input replays, graphics tests and MCP tools](docs/screenshots/test-lab.png)](docs/screenshots/test-lab.png) |
 | [Restored cinematic, 960×720](docs/screenshots/cinema.png) | [Nintendo 64 preview, 320×240](docs/screenshots/n64.png) |
 
-To compare results, go to **Test lab → All three packs → Run**. After the replay, choose **Compare**. Drag the divider across the Temple, fighter poses and cinematic, or listen to matched sound pairs. This private report stays in `checks/enhanced/compare.html`. Run the check again after a pack change.
+## Optional fallback players
 
-Read [how the recipes select and process material](docs/enhancements.md) or [set up the local testing MCP](docs/agent.md). No game image, asset pack, generated game code or prebuilt game is distributed.
+The PlayStation and Nintendo 64 recompilations are optional fallbacks. Each builds locally from the matching US image. The PlayStation player also provides the reference for testing the native code. **Preview 3** includes these two players. Its Nintendo 64 preview is silent. Rebuild the cartridge player from the current source for stereo playback.
 
-## The recompiled players
+Select **Play → PS1 recompile → Build player** to add the reference player from the same disc. You can also run `python -B tools/openmkzero.py build --recomp` from the native checkout. Return to **Native port** to play with your usual settings.
 
-Both were made first, and the port was written and is still checked against the PlayStation one. They translate the program from your own image to C and compile it, so their first build takes several minutes.
+**[Download Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) · [Preview 3 source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-source.zip)
 
 | Player | Made with | Verified boundary |
 | --- | --- | --- |
 | PS1 recompile | [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp/tree/9768e420671e3415d8ab076cc3177f7234740beb) and [a local BIOS correction](patches/psyq-bios.patch) | Startup, menu, mission, Temple, combat and damage by its own replays, and the port's routes through every level. A separate native controller mode runs with SIO0 switched off. |
 | N64 recompile | [r4300-recomp](r4300-recomp/) | Post-boot entry, title, level loading, Temple combat and digital input. Native software display-list rendering, cartridge sound tasks and SDL3 stereo playback. [Audio checks and limits](docs/verification.md#cartridge-sound). The Preview 3 download still has its earlier silent version. |
+
+Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-ps1) and [Nintendo 64](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-n64). The two listings share one project. The board's **Released** status means a public build is available.
+
+[Front-end profile](frontends/README.md) · [Tracker manifest](.recomp.json) · [Local testing MCP](docs/agent.md) · [Preservation research](docs/research.md)
 
 ## Controls and direct launch
 
@@ -87,11 +130,12 @@ Press Enter for Start. Use the arrow keys or a gamepad D-pad. Escape quits and F
 
 | Control | PlayStation | Nintendo 64 |
 | --- | --- | --- |
-| Z, X | Cross, Circle | A, B |
-| A, S | Square, Triangle | — |
-| Q, E | L1, R1 | L, R |
-| 1, 3 | L2, R2 | — |
-| Right Shift | Select | — |
+| Z, X | Low punch (Cross), low kick (Circle) | A, B |
+| A, S | High punch (Square), high kick (Triangle) | — |
+| Q, E | Use (L1), block (R1) | L, R |
+| 1, 3 | Turn (L2), run (R2) | — |
+| C, V | L3, R3 | — |
+| Right Shift | Inventory (Select) | — |
 | Left Shift | — | Z trigger |
 | I, J, K, L | — | C up, left, down, right |
 
@@ -99,9 +143,9 @@ On the N64 preview the left stick also acts as a D-pad and the right stick as C 
 
 ## Build from source
 
-Use Python 3.10 or newer and Clang, which compiles the recompiled players' C11 and the port's C++17. The port uses no C++ library. The verified hosts are 64-bit Windows with Clang 20.1.8, Microsoft C build tools and SDL 3.4.2 for the recompiled players, and Linux with Clang 18 for all of them. The portable release uses LLVM-MinGW 23.1.8. Set `CC` to the compiler executable if necessary. All commands below start in the source root. The Windows ZIP also has `OpenMKZero CLI.cmd` as a substitute for `python -B tools/openmkzero.py`.
+Use Python 3.10 or newer and Clang, which compiles the recompiled players' C11 and the port's C++17. The port uses no C++ library. We tested the native window on 64-bit Windows with Clang 20.1.8, Microsoft C++ build tools and SDL 3.4.2. The Linux checker also runs under Clang 18 and 21. The portable release uses LLVM-MinGW 23.1.8. Set `CC` to the compiler executable if necessary. All commands below start in the source root.
 
-The self-contained source ZIP includes both toolkits. A Git checkout needs the submodules instead.
+Run the following in the native source checkout to initialize the pinned toolkits. The Preview 3 source ZIP predates the port.
 
 ```powershell
 git submodule update --init --recursive
@@ -144,6 +188,7 @@ The N64 path accepts US Rev 0 NMYE in Z64, V64 or N64 byte order, including a ZI
 ```powershell
 python -B -m unittest discover -s tests -v
 python -B tools/openmkzero.py check-native
+python -B tools/openmkzero.py check-native --pictures console
 python -B tools/openmkzero.py check
 python -B tools/openmkzero.py check-gpu --driver both
 python -B tools/openmkzero.py check-n64

@@ -24,7 +24,12 @@ NOTICES = ("LICENSE", "LICENSE-ADDENDUM.md", "NOTICE")
 FORBIDDEN = {".bin",".cue",".chd",".zip",".iso",".z64",".v64",".n64",".ovr",".str",".ram",".mcd",
              ".txp",".mkz",".htm",
              ".sav",".sra",".ppm",".bmp",".tim",".wav",".mp3",".srm",".dll",".exe",".o",".obj",".pyc"}
-SCREENS = {"launcher.png","enhancements.png","test-lab.png","temple.png","cinema.png","n64.png"}
+SCREENS = {
+    "launcher.png", "enhancements.png", "test-lab.png", "temple.png",
+    "cinema.png", "n64.png", "native-fire.png", "wind-43.png",
+    "wind-wide.png", "water-base.png", "water-hd.png", "bridge-4k.png",
+    "film-original.png", "film-enhanced.png", "keyboard.png",
+}
 # Original illustrations. The renderer embeds these in the executable.
 ARTWORK = {
     "launcher/MoonGate.png": "bb9c006656ed8c4bef35282b645b9da190249be2328409ea6324ea3a1462233d",
