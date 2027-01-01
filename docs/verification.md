@@ -224,6 +224,31 @@ On 30 December 2026 the native Linux checker with Clang 21 matched the recorded 
 - On Windows the launcher built all three players from a clean library, tested both pack combinations and returned to Play. The keyboard editor received simulated presses for all 16 disc bindings and 14 cartridge bindings. At 30 fps all nine default and rebound input pairs matched in their traces and final images. At display rate two top-edge pixels varied in a running scene even between runs with identical original keys. The process traces still matched.
 - A full unassisted playthrough and physical controller testing remain open.
 
+## Windows Preview 4 release checks
+
+We built the [Windows kit and complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.4) from [59471af](https://github.com/CodaLilitari/OpenMKZero/commit/59471afc8447cef93aca64cc52325ef52fc6326d). All 63 tests passed from the extracted source. Both archives and the [checksum file](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-SHA256SUMS.txt) matched their public downloads byte for byte. We checked the Windows ZIP against the committed files and the three pinned dependencies. The kit built all three players offline with system Python and Clang off the search path.
+
+### Fresh install and upgrade
+
+The launcher installed the native port first, added the PS1 reference player, built all three packs from the disc alone, then installed the cartridge and repeated the comparisons. **Best match** selected 24 of 428 sound cues from the cartridge. Switching to **Disc only** brought that count to zero. The test switched back, checked the local MCP connection and returned to Play. The Play, Enhancements and Test lab captures with the 4K preset matched the documentation outside the version label.
+
+We also upgraded a disposable Preview 3 library. Preview 4 recognized both images, requested fresh builds and kept the original packs. A card with one Wind-stage save matched byte for byte before and after rebuilding all three players and starting both disc players. The Vulkan, 6×, widescreen and edge settings carried over. The old comparison was unavailable until a new run completed.
+
+### Player checks
+
+The [Windows front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) installed a single-track CUE and a Z64 in a separate library. Its three launch commands selected the intended players. The verification runs left the shared 128 KiB test card unchanged.
+
+| Check | Result |
+| --- | --- |
+| Native port | All 11 pinned routes matched in both screen and console modes. Each mode covered 98,461 frames and 861,220 process turns, through the last turn of each route. The reserve-slot test delivered one Turn input at frame 780 in Water. |
+| Native rendering | Direct3D 12 reproduced the RGB pixels of all eight [gameplay and film captures](../README.md#graphics-comparisons). Vulkan also reproduced the 3840 × 2160 Bridge capture. |
+| PS1 reference | The two controller paths each reached frame 5,020 with matching headless and SDL3 images within that path. The reference run also passed its fresh-card check. |
+| Pack comparison | The optional PS1 player gave the same pixels with Direct3D 12 and Vulkan in all six comparisons. The Temple frames were 3840 × 2160. The film frames were 320 × 240 and 960 × 720. Sound tests recorded 25 replacements in 3,701,120 sample frames. |
+| N64 | The cartridge replay reached combat at frame 2,100. At frame 1,540 the SDL3 and headless movement runs agreed on the image and stereo data. SDL accepted all 2,880 buffers through the dummy audio driver. |
+| Local MCP | Native start, step, look and stop passed. PS1 start, state, step, capture and stop passed. Both cartridge smoke calls passed. |
+
+These scripted runs include assisted routes. We have yet to verify an unassisted playthrough, physical controller behavior or listening quality on this build.
+
 ## Windows Preview 3 release checks
 
 The [Windows kit and complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) were built from [d233278](https://github.com/CodaLilitari/OpenMKZero/commit/d233278fc59151cfccb65ec698ab34c1dacd6b0e). Anonymous downloads of both archives and the [checksum file](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) matched the local SHA-256 values. The complete source ZIP passed 34 synthetic tests, including a check against mismatched launcher and release versions.

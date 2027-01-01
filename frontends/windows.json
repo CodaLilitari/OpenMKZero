@@ -1,10 +1,10 @@
 {
   "format": "OpenMKZero front end 1",
-  "release": "v0.1.0-preview.3",
-  "download": "https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip",
-  "package": "OpenMKZero-v0.1.0-preview.3-windows-x64.zip",
-  "sha256": "26a47b3cd5d0e54d516a236ec5ec0300cb423c7de4fa5eeea0c220b011b6fdff",
-  "directory": "OpenMKZero-v0.1.0-preview.3",
+  "release": "v0.1.0-preview.4",
+  "download": "https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-windows-x64.zip",
+  "package": "OpenMKZero-v0.1.0-preview.4-windows-x64.zip",
+  "sha256": "f394ce33b09b3d36990c988fd76f6df7baba952802a2919a240dc4bc964fd672",
+  "directory": "OpenMKZero-v0.1.0-preview.4",
   "system": "Windows",
   "architecture": "x86_64",
   "gui": "OpenMKZero Launcher.exe",
@@ -29,6 +29,22 @@
       "setup": ["setup", "--psx", "{image}", "--build"],
       "launch": ["play"],
       "save": "play/OpenMKZero.mcd",
+      "verify": ["check-native"],
+      "graphics": ["SDL3", "Direct3D 12", "Vulkan"],
+      "audio": true,
+      "readyKey": "native"
+    },
+    {
+      "system": "PS1",
+      "serial": "SLUS-00476",
+      "region": "USA",
+      "sha1": "bf5803d35aa7f55dc60bebbac645fc0d4e99c978",
+      "size": 538586832,
+      "canonical": "BIN MODE2/2352",
+      "input": ["bin", "cue", "zip"],
+      "setup": ["setup", "--psx", "{image}", "--build", "--recomp"],
+      "launch": ["play", "--recomp"],
+      "save": "play/OpenMKZero.mcd",
       "verify": ["check", "--pad", "reference"],
       "graphics": ["SDL3", "Direct3D 12", "Vulkan"],
       "audio": true,
@@ -46,7 +62,7 @@
       "launch": ["play-n64"],
       "verify": ["check-n64"],
       "graphics": ["SDL3"],
-      "audio": false,
+      "audio": true,
       "readyKey": "n64"
     }
   ]

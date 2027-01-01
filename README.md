@@ -74,6 +74,8 @@ Each pair shows the same frame of the same replay. Open either image at full siz
 
 The native Windows player rendered these scenes with Direct3D 12. We saved the game output as PNGs. The gameplay shots use 3× internal scale except for the Bridge. The enhanced captures use packs built locally from the verified US media.
 
+For the gameplay shots, start at the stage in the script’s `level` header, disable films and replay the recorded button presses with `--option clock=still`. Omit the `health` and `change` settings used by the automated checks. They change the Bridge health bar and the player’s position in Wind. For the opening film, start at boot with films enabled.
+
 | Scene | Replay in `checks/routes` | Frame |
 | --- | --- | ---: |
 | Fire | `fire_4` | 956 |

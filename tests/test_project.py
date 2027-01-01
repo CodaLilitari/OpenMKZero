@@ -125,13 +125,28 @@ class MediaTests(unittest.TestCase):
         self.assertRegex(profile["sha256"], r"^[0-9a-f]{64}$")
         self.assertEqual(profile["command"][-3:], ["app/tools/openmkzero.py", "--work", "{work}"])
         self.assertEqual(profile["status"], ["status"])
-        self.assertEqual([item["system"] for item in profile["editions"]], manifest["system"])
-        for key, item in zip(("psx", "n64"), profile["editions"], strict=True):
+        self.assertEqual(profile["directory"], "OpenMKZero-" + profile["release"])
+        editions = profile["editions"]
+        self.assertEqual(list(dict.fromkeys(item["system"] for item in editions)), manifest["system"])
+        expected = [
+            ("native", "psx", ["play"], ["check-native"]),
+            ("psx", "psx", ["play", "--recomp"], ["check", "--pad", "reference"]),
+            ("n64", "n64", ["play-n64"], ["check-n64"]),
+        ]
+        for (key, media, launch, verify), item in zip(expected, editions, strict=True):
             self.assertEqual(item["readyKey"], key)
+            self.assertEqual(item["system"], "PS1" if media == "psx" else "N64")
             for field in ("serial", "sha1", "size"):
-                self.assertEqual(item[field], work.MEDIA[key][field])
-            self.assertEqual(item["setup"], ["setup", "--" + key, "{image}", "--build"])
-            self.assertEqual(item["launch"], ["play" if key == "psx" else "play-n64"])
+                self.assertEqual(item[field], work.MEDIA[media][field])
+            setup = ["setup", "--" + media, "{image}", "--build"]
+            if key == "psx":
+                setup.append("--recomp")
+            self.assertEqual(item["setup"], setup)
+            self.assertEqual(item["launch"], launch)
+            self.assertEqual(item["verify"], verify)
+            self.assertIs(item["audio"], True)
+            if media == "psx":
+                self.assertEqual(item["save"], "play/OpenMKZero.mcd")
 
 
 class Comparisons(unittest.TestCase):
