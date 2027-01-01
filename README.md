@@ -10,7 +10,9 @@
 
 [Graphics comparisons](#graphics-comparisons) · [Build from source](#build-from-source) · [How it works](docs/port.md) · [Test results](docs/verification.md#the-native-port) · [Roadmap](docs/roadmap.md)
 
-The game runs its original 30 Hz logic. The renderer can show extra frames up to 240 Hz, keep the scenery steady and expand the view to 16:9. Start anywhere with **Levels** or pick one of 17 opponents in **Duels**. Scripted checks cover all eight levels, including an assisted run to the final gate. **A full unassisted playthrough remains unverified.**
+The game runs its original 30 Hz logic. The renderer can show extra frames up to 240 Hz, keep the scenery steady and expand the view to 16:9. Start anywhere with **Levels** or pick one of 17 opponents in **Duels**.
+
+**The current source build has cleared all eight levels on Medium without losing a life.** The [recorded playthrough](docs/verification.md#unassisted-playthrough) starts at New Game, uses the original Turn button, defeats giant Shinnok and plays the bonus ending. It also caught a missed landing in Fire. The fix and replay commands are newer than Preview 4.
 
 ## Play on Windows
 
@@ -193,6 +195,8 @@ The N64 path accepts US Rev 0 NMYE in Z64, V64 or N64 byte order, including a ZI
 python -B -m unittest discover -s tests -v
 python -B tools/openmkzero.py check-native
 python -B tools/openmkzero.py check-native --pictures console
+python -B tools/openmkzero.py check-native unassisted
+python -B tools/openmkzero.py mcp --playthrough
 python -B tools/openmkzero.py check
 python -B tools/openmkzero.py check-gpu --driver both
 python -B tools/openmkzero.py check-n64
@@ -202,7 +206,9 @@ python -B tools/openmkzero.py check-packs --driver both --scale 9
 python -B tools/openmkzero.py mcp --smoke
 ```
 
-The unit tests use synthetic data. `check-native` plays eleven routes through all levels with the native port and compares the game's memory with what the original did. `check` and the GPU and pack checks use the PS1 recompile. The replay checks require the corresponding local builds. The GPU comparison needs both drivers or select just `direct3d12` or `vulkan`. The asset comparison requires both verified editions. The checks leave reports and images under `<work>\checks`. They start fresh and avoid your save file. The tools reject binaries that disagree with their build receipts.
+The unit tests use synthetic data. `check-native` runs twelve shorter checks, including the Fire landing. Add `unassisted` for the full game and compare every recorded process turn with the original. To replay the same buttons through the local test server and verify the ending, use [`mcp --playthrough`](docs/agent.md#replay-the-full-game). Both full runs take several minutes.
+
+`check` and the GPU and pack checks use the PS1 recompile. The replay checks require the corresponding local builds. The GPU comparison needs both drivers or select just `direct3d12` or `vulkan`. The asset comparison requires both verified editions. The checks leave reports and images under `<work>\checks`. They start fresh and avoid your save file. The tools reject binaries that disagree with their build receipts.
 
 The [verification notes](docs/verification.md) describe what has run and what is still experimental. The [asset comparison](docs/assets.md) records evidence for choosing between editions. See [the research log](docs/research.md) for Absolute Zero and prototype evidence, or [the packaging guide](docs/release.md) for the offline distribution.
 

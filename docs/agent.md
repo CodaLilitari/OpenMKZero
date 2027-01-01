@@ -28,16 +28,20 @@ The [server](../tools/mkzero_mcp.py) speaks line-delimited JSON-RPC over [MCP st
 
 | Name | Arguments | Result |
 | --- | --- | --- |
-| `port_start` | `place` is `new` or a level and stage such as `3/2`. `safe` keeps Sub-Zero alive. | A new run that has gone through the menus, where everybody is, and a PNG |
+| `port_start` | `place` is `new` or a level and stage such as `3/2`. Set `films` to play disc movies or `safe` to keep Sub-Zero alive. Both default to false. | A new run that has gone through the menus, where everybody is, and a PNG |
 | `port_step` | `frames` from 1 through 3600, optional `buttons` list and `picture` | Where everybody is after that. An empty list releases all buttons. |
-| `port_look` | `around` | Where everybody is and a PNG, without stepping. `around` adds the floors, ropes, levers, deadly places and things to take near Sub-Zero. |
+| `port_look` | `around` | Where everybody is and a PNG, without stepping. `around` adds nearby floors, ropes, interaction points, hazards and pickups, plus inventory IDs and the `opened` and `at_lock` bit masks. |
 | `port_save` | `name` | Keeps the buttons pressed so far as a route in the work folder |
 | `port_window` | `route`, `seconds` from 5 through 60, `driver`, `scale` from 1 through 9, `wide`, `pictures` | Plays a route in a real window at normal speed and with sound. A route that specifies `# card: new`, `blank` or `full` gets its own temporary memory card. Closing the replay discards it. Returns the renderer in use, how evenly the pictures came, how long they took to draw, how many were ready for the refresh of the screen they were made for and what held the others up (on Windows), how often the sound ran dry, how many of the triangles had their exact corners (all of them should), and the last picture. |
 | `port_stop` | None | Closes the paused run |
 
 Start the server with `OPENMKZERO_REFRESH=144` in its environment to see what the player does on a screen with 144 refreshes a second. Any other number works, too.
 
-`hero` and `opponents` give the place (x grows to the right, y downwards), the health (166 is full) and what each is doing. The same steps always lead to the same place.
+`hero` and `opponents` give the place (x grows to the right, y downwards), the health (166 is full) and what each is doing. The hero also reports `power` and `on_rope`. Opponents include visible stone spirits, the stone giant, the large guards and the Bridge machine. The same steps always lead to the same place when the starting options match.
+
+For a fresh run with films, use `{"name":"port_start","arguments":{"place":"new","safe":false,"films":true}}`. The server presses Start through the opening menus. No memory card is attached. In play, `difficulty` 2 is Medium, `lives` counts spare lives and `credits` counts continues. Choose No at each save prompt. The timing of a route recorded with films differs from one recorded without them.
+
+In Earth and the Fortress, `around.blades` gives the pivot of each nearby swinging blade, its animation frame and whether it is in a low pose. A low pose can hit you if you cross the blade's path. On the Bridge, watch `around.spots` for spikes and crushers. In the last hall, `amulet_taken` records the theft and `escape` goes from 0 to 1 to 2 as you enter the gate and it closes. The ending reports `at: "ending"` and `bonus` tells you whether the extra films will play.
 
 | Buttons | What they do in play |
 | --- | --- |
@@ -45,6 +49,7 @@ Start the server with `OPENMKZERO_REFRESH=144` in its environment to see what th
 | `up`, `down` | Jump, crouch |
 | `l2` | Turn |
 | `l1` | Use or take what is there |
+| `l1` + `triangle`, `l1` + `cross` | Ride a Prison or Fortress lift up or down while standing on it |
 | `square`, `cross`, `triangle`, `circle` | High punch, low punch, high kick, low kick |
 | `r1` | Block |
 | `down`, then the way he faces, then `cross`, a few frames each | Throw ice |
@@ -57,6 +62,18 @@ python -B tools/port.py compare NAME
 ```
 
 [portplay.py](../tools/portplay.py) does the same from Python, without the MCP.
+
+### Replay the full game
+
+From a source build with the US disc installed, run
+
+```powershell
+python -B tools/openmkzero.py mcp --playthrough
+```
+
+This launches a private stdio server, checks its status and starts one fresh game with films enabled. The client sends the [recorded buttons](../checks/routes/unassisted.txt) in order, including neutral time between presses. It samples each level, checks both spare lives and the continue, and follows all five hits on the final giant through the bonus ending and return to the title. The local receipt in `checks/mcp-playthrough.json` contains the input and player hashes, sampled states and PNG hashes. No memory card or previous game session is used.
+
+For a quick test of the moving floor, use `python -B tools/openmkzero.py check-native fire_platform`. To compare the full game's memory trace against the reference, use `python -B tools/openmkzero.py check-native unassisted`. See [what the runs establish](verification.md#unassisted-playthrough).
 
 ### The recompiled players
 

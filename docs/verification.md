@@ -4,6 +4,45 @@ The native port comes first here. It is compared with the PS1 recompile, which h
 
 ## The native port
 
+### Unassisted playthrough
+
+On 1 January 2027, the Windows native checker completed [`unassisted`](../checks/routes/unassisted.txt) on **Medium** with both spare lives and the continue intact. It went from New Game through all eight levels, defeated giant Shinnok and returned to the title after the credits and bonus films. This result applies to the source after the Fire fix. Preview 4 predates it.
+
+Practice used separate checkpoints to work out the route. The verification session started fresh over MCP stdio, with `place=new`, `safe=false`, `films=true` and no memory card. After the opening Start presses the client sent only ordinary controller input, including the manual Turn button. It declined each save prompt. There were no restores, memory edits, level starts, passwords, automatic turns or health overrides. The native test clock and short loading times make the run repeatable. This was an accelerated headless test.
+
+The server saved exactly the controller file it was asked to play, including all 2,342 button holds and the neutral time to frame 216,288. The 3,237 gameplay observations over MCP and a separate replay with 71,227 native health readings agreed on the low point of 109 out of 166. The native log first recorded it in Fire at frame 90,463. Sub-Zero reached the final gate at full health. The test captured 205 pictures directly from the game. Captures, including disc footage, stay in the private test library.
+
+| Frame | Check |
+| ---: | --- |
+| 2,101 | Temple, first room, full health and zero experience |
+| 20,961 / 37,586 / 55,056 | Wind, Earth and Water |
+| 81,066 / 86,229 | Fire and the landing on moving floor 16 |
+| 104,196 / 128,376 | Prison and Bridge |
+| 148,904 / 151,800 | Four Vitality potions after the hidden detour, then the Fortress |
+| 186,912 / 189,736 | Sareena intervenes against Quan Chi, then Sub-Zero takes Shinnok's amulet |
+| 190,112–190,940 | Five blasts and four refills take the giant from 498 health through 398, 298, 198 and 98 to zero |
+| 191,358 / 191,608 | The portal closes and the game selects the bonus ending |
+| 201,008 / 208,908 / 216,288 | Credits, bonus footage and the Start menu |
+
+A second fresh MCP run took the standard exit. At frame 190,112 it turned and ran through the gate, leaving the giant on 498 health. The portal closed at 190,199. The bonus flag stayed off, and the title returned by 207,603. Both routes kept the starting lives and continue through the gate. After the films, [`show_ending`](../port/levels.cpp) clears those counters and calls [`lose_life`](../port/lives.cpp) to show Game Over and return to the menu. This accounts for the brief `no credit left` state after the credits.
+
+On Linux the standalone native checker and the original PlayStation program running in the comparison tool agreed on all **1,727,123 process turns** for the bonus route and **1,721,929** for the standard exit. The last image matched its reference in both cases. The two routes share their first 2,300 button holds and 1,718,756 process turns. The digests below identify the bonus route, including the 2,123 turns after the last periodic checkpoint.
+
+| SHA-256 | Digest |
+| --- | --- |
+| Button file, LF line endings | `73cb50f74fe1acca17e8ef6f74d79267d14d138e8e32534f7781e2a11327beae` |
+| Entire process trace | `c9fd9e2b40b098d20dccd88791555293c16725bad3e1cb5f093be2fc7bb2d36e` |
+
+The Windows MCP replay produced the same states and PNG hashes at all 22 checkpoints with Clang 20.1.8 and with the kit's Clang 23.1.8. All 79 synthetic tests passed with the SDL3 SDK installed. The twelve shorter Windows routes matched all 885,554 recorded turns.
+
+The full Windows `screen` replay with a wide view and Linux `console` replay both matched the bonus route's turn digest. Their final title images differed only at the two spinning dragons beside Start. A separate 92-frame Windows title check found all nine poses in both modes. The same images appeared four input frames earlier in `screen` mode, consistent with the [two presentation paths](../port/picture.cpp). This headless menu check does not measure physical input latency.
+
+The first practice comparison diverged at frame 86,229. On floor 16 the game combines moving-floor type `0x77` with edge and ceiling flags to make `0x8877`. The native collision check compared the entire value, lost the floor's upward motion and caught Sub-Zero on the edge. Reading the low byte restores the landing. The [short regression](../checks/routes/fire_platform.txt) starts at Fire 5/3 and reproduces the missed landing on the old build at frame 1,658, turn index 23,827. The corrected run agrees with the original for all 24,334 turns. The four intermediate marks alone would have missed this difference.
+
+Two issues affected inspection over MCP. Reading an unaligned list of blade indices in Earth interrupted an earlier attempt. The reader now requests aligned words and selects the requested bytes. On the Bridge, one spike zone also changes the drawing order. The inspector now checks the trap list even when that event is present. A separate check of the loaded Bridge found all ten spike zones and three crushers in range of their respective coordinates. Both fixes have synthetic tests.
+
+### Earlier native checks
+
 The US disc, Linux and Clang 18 unless a line says otherwise. [The port's notes](port.md#how-it-is-checked) explain the commands. A turn is one process's share of one picture, and the game's memory is compared after each of them.
 
 | Check | Result |
@@ -37,6 +76,10 @@ if (-not $env:OPENMKZERO_WORK) { $env:OPENMKZERO_WORK = Join-Path $HOME 'OpenMKZ
 python -B -m unittest discover -s tests
 python -B tools/openmkzero.py check-native
 python -B tools/openmkzero.py check-native --pictures console
+python -B tools/openmkzero.py check-native fire_platform
+python -B tools/openmkzero.py check-native unassisted
+python -B tools/openmkzero.py check-native unassisted --pictures console
+python -B tools/openmkzero.py mcp --playthrough
 python -B tests/reserve_buttons.py --work $env:OPENMKZERO_WORK
 python -B tools/port.py compare --alone temple_2 water_4 crowded_7
 ```
@@ -61,7 +104,7 @@ When pictures are handed over as soon as they are ready, as with `--pictures con
 
 What all of this does not show:
 
-- **A full playthrough.** Nobody has played from the first room to the end. Many routes move Sub-Zero to other places, and most keep him alive.
+- **A real-time playthrough by a person.** The [full input replay](#unassisted-playthrough) checks the native game headlessly. The older `whole` route uses assists.
 - **Other computers.** One PC with one screen was tried. Screens with 60, 144 or 240 Hz or a variable rate were not, and neither were weaker graphics cards.
 - **A physical controller, or sound by ear.**
 - **The original's own mistakes.** The port keeps them. On some random walks that put Sub-Zero outside his stage, the original stops with a bad memory access, and the comparison ends there. It can also stop when all 60 places for processes are taken. For that one the finished player [has more places](port.md#additions-stay-out-of-the-game).
@@ -222,7 +265,7 @@ On 30 December 2026 the native Linux checker with Clang 21 matched the recorded 
 - All eleven pinned routes matched in both display modes on Windows and Linux. A deliberately changed input near the end of the Temple route passed the old intermediate checkpoints and diverged after 38,991 turns. The full digest caught it. Invalid retries failed without reusing earlier comparisons.
 - In the Water stage a turn at frame 780 went through using the reserve process slots. The standalone comparison preserved the verified window player and SDL3. Windowed MCP checks used disposable cards, including blank and full cards.
 - On Windows the launcher built all three players from a clean library, tested both pack combinations and returned to Play. The keyboard editor received simulated presses for all 16 disc bindings and 14 cartridge bindings. At 30 fps all nine default and rebound input pairs matched in their traces and final images. At display rate two top-edge pixels varied in a running scene even between runs with identical original keys. The process traces still matched.
-- A full unassisted playthrough and physical controller testing remain open.
+- The [unassisted playthrough](#unassisted-playthrough) followed this review. Physical controller testing remains open.
 
 ## Windows Preview 4 release checks
 
@@ -247,7 +290,7 @@ The [Windows front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/
 | N64 | The cartridge replay reached combat at frame 2,100. At frame 1,540 the SDL3 and headless movement runs agreed on the image and stereo data. SDL accepted all 2,880 buffers through the dummy audio driver. |
 | Local MCP | Native start, step, look and stop passed. PS1 start, state, step, capture and stop passed. Both cartridge smoke calls passed. |
 
-These scripted runs include assisted routes. We have yet to verify an unassisted playthrough, physical controller behavior or listening quality on this build.
+These Preview 4 checks include assisted routes. The [unassisted playthrough](#unassisted-playthrough) used the later source build. Physical controller behavior and listening quality remain unverified.
 
 ## Windows Preview 3 release checks
 
@@ -280,7 +323,6 @@ A separate Windows session checked the animation timer during first focus, page 
 
 ## Next evidence to collect
 
-1. Play the native port through on a Windows PC, with a controller and Direct3D 12. [The roadmap](roadmap.md#next) has the list.
-2. Record a route that goes from one level to the next by ordinary input alone, without moving Sub-Zero.
-3. Extend the two live pose checks to more rooms and costumes. Keep substitutions optional and check both editions independently.
-4. Compare the N64 mix with a hardware capture and check later levels for new RSP operations. Test physical gamepads separately.
+1. Play the native port through in real time on a Windows PC with a physical controller and Direct3D 12. [The roadmap](roadmap.md#next) has the list.
+2. Extend the two live pose checks to more rooms and costumes. Keep substitutions optional and check both editions independently.
+3. Compare the N64 mix with a hardware capture and check later levels for new RSP operations. Test physical gamepads separately.

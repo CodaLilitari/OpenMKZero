@@ -54,10 +54,30 @@ class Port(unittest.TestCase):
             self.assertEqual(len(marks), pin["turns"] // port.MARK)
             text = (ROOT / "checks/routes" / (route + ".txt")).read_text(encoding="utf-8")
             self.assertRegex(text, r"(?m)^# frames: \d+$")
-            self.assertGreaterEqual(len(marks), 7)
+            if route == "fire_platform":
+                # The missed landing is at turn index 23,827, beyond all four periodic marks.
+                self.assertEqual(pin["turns"], 24334)
+            else:
+                self.assertGreaterEqual(len(marks), 7)
             self.assertTrue(all(re.fullmatch("[0-9a-f]{16}", m) for m in marks))
             levels.add(route.partition("_")[0])
         self.assertLessEqual(set(port.LEVELS), levels)
+
+    def test_unassisted_route_only_uses_the_pad(self):
+        lines = (ROOT / "checks/routes/unassisted.txt").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(lines[:2], ["# US PlayStation: played step by step.", "# frames: 216288"])
+        self.assertEqual(lines[2:30], [f"{f} start 6" for f in range(1, 1622, 60)])
+        end = 0
+        for row in lines[2:]:
+            first, chord, frames = row.split()
+            buttons = chord.split("+")
+            self.assertLessEqual(set(buttons), set(portplay.BUTTONS) - {"l3", "r3"})
+            self.assertEqual(len(buttons), len(set(buttons)))
+            self.assertFalse({"up", "down"} <= set(buttons) or {"left", "right"} <= set(buttons))
+            self.assertGreaterEqual(int(first), end)
+            self.assertGreater(int(frames), 0)
+            end = int(first) + int(frames)
+        self.assertEqual(end, 191348)                          # the ending and bonus films play without input
 
     def test_routes(self):
         for path in sorted((ROOT / "checks/routes").glob("*.txt")):
@@ -197,6 +217,8 @@ class Memory:
         struct.pack_into("<" + kind, self.ram, address & 0x1fffff, *values)
 
     def peek(self, address, count=1):
+        if address & 3 or not 1 <= count <= 1024:
+            raise ValueError("peek needs an aligned address and 1 to 1024 words")
         return list(struct.unpack_from(f"<{count}I", self.ram, address & 0x1fffff))
 
     def script(self):
@@ -206,7 +228,7 @@ class Memory:
 class Stepping(unittest.TestCase):
     def game(self):
         game = portplay.Game.__new__(portplay.Game)
-        game.agent, game.place, game.safe = Memory(), "3/2", True
+        game.agent, game.place, game.safe, game.films = Memory(), "3/2", True, False
         return game
 
     def test_addresses(self):
@@ -215,6 +237,8 @@ class Stepping(unittest.TestCase):
         there = {name: int(address, 16) for name, address in re.findall(r"^GLOBAL\(.+?, (\w+), (0x[0-9a-f]{8})\);", text, re.M)}
         for name, address in (("level", portplay.LEVEL), ("stage", portplay.STAGE), ("game_mode", portplay.MODE), ("hero_waits", portplay.WAITS),
                               ("hero", portplay.HERO), ("first_process", portplay.FIRST_PROCESS), ("lives", portplay.LIVES), ("points", portplay.POINTS),
+                              ("difficulty", portplay.DIFFICULTY), ("credits", portplay.CREDITS), ("opened", portplay.OPENED), ("at_lock", portplay.AT_LOCK),
+                              ("meshes", portplay.MESHES), ("mesh_count", portplay.MESH_COUNT),
                               ("floors", portplay.FLOORS), ("floor_count", portplay.FLOOR_COUNT), ("ropes", portplay.ROPES),
                               ("rope_count", portplay.ROPE_COUNT), ("places", portplay.SPOTS), ("place_count", portplay.SPOT_COUNT)):
             self.assertEqual(there[name], address, name)
@@ -224,6 +248,9 @@ class Stepping(unittest.TestCase):
             number = int(name.partition("=")[2] or number + 1)
             numbers.add(number)
         self.assertEqual(numbers, set(portplay.WHO))
+        for level, address in portplay.FINDS.items():
+            source = (port.PORT / (portplay.LEVELS[level].lower() + ".cpp")).read_text(encoding="utf-8")
+            self.assertIn(f"FINDS = {address:#x}", source)
 
     def test_look(self):
         game = self.game()
@@ -252,7 +279,203 @@ class Stepping(unittest.TestCase):
         self.assertEqual((seen["at"], seen["level"], seen["stage"], seen["can_act"]), ("play", "Earth", 2, True))
         self.assertEqual((seen["hero"]["x"], seen["hero"]["y"], seen["hero"]["health"]), (-300, -50, 166))
         self.assertEqual([(one["who"], one["x"]) for one in seen["opponents"]], [("Scorpion", 200)])
-        self.assertEqual(seen["around"], {"floors": [[[-500, 0], [-300, 5]]], "ropes": [], "spots": [], "things": []})
+        self.assertEqual(seen["around"], {"floors": [[[-500, 0], [-300, 5]]], "ropes": [], "spots": [], "things": [], "blades": []})
+
+    def test_earth_spirits_and_large_foes(self):
+        game = self.game()
+        ram = game.agent
+        spirit, giant, effect = 0x80100000, 0x80100420, 0x80100840
+        face, body = 0x80110000, 0x80110200
+        for address, value in ((portplay.MODE, portplay.PLAY), (portplay.LEVEL, 3), (portplay.STAGE, 3),
+                               (portplay.HERO, 0x80100c60), (portplay.FIRST_PROCESS, spirit), (spirit, giant), (giant, effect)):
+            ram.write(address, "I", value)
+        for proc, pid, obj in ((spirit, 0x52, face), (giant, 0xffff, body), (effect, 0xffff, body)):
+            ram.write(proc + 0x3d8, "H", pid)
+            ram.write(proc + 0x3e0, "I", obj)
+        ram.write(face + 0x78, "H", 25)
+        ram.write(spirit + 0x354, "H", 166)
+        ram.write(face + 0x64, "I", 0x2002)
+        ram.write(face + 0x2c, "2i", 5845 << 8, 3844 << 8)
+        faces = lambda: game.look()["opponents"]
+        self.assertEqual([(o["who"], o["x"], o["y"], o["translucent"]) for o in faces()],
+                         [("stone spirit", 5845, 3844, True)])
+        ram.write(face + 0x64, "I", 0x2022)                 # underground, cannot be struck
+        self.assertEqual(faces(), [])
+        ram.write(face + 0x64, "I", 2)
+        ram.write(face + 0x78, "H", 0)                      # reused process number
+        self.assertEqual(faces(), [])
+        ram.write(0x800d8088, "I", body)
+        ram.write(giant + 0x354, "H", 80)
+        for level, active, pointer, who, name in ((3, 0x800d7670, 0x800d7e1c, 30, "stone giant"),
+                                                  (8, 0x800d7674, 0x800d7fbc, 31, "spear guard")):
+            ram.write(portplay.LEVEL, "I", level)
+            ram.write(body + 0x78, "H", who)
+            ram.write(pointer, "I", giant)
+            self.assertEqual(faces(), [])
+            ram.write(active, "I", 1)
+            self.assertEqual([(o["who"], o["health"]) for o in faces()], [(name, 80)])
+            ram.write(active, "I", 0)
+
+        # The Bridge machine uses the level's own process pointer and a different
+        # object from the three guards. Effects can still refer to its object.
+        ram.write(0x800d8088, "I", 0)
+        ram.write(0x800d81f4, "I", body)
+        ram.write(0x80136a70, "I", giant)
+        ram.write(giant + 0x3d8, "H", 0x15)
+        ram.write(giant + 0x354, "H", 75)
+        ram.write(body + 0x78, "H", 34)
+        ram.write(0x800d7eee, "2B", 0, 1)
+        self.assertEqual(faces(), [])
+        ram.write(0x800d7eee, "B", 1)
+        self.assertEqual([(o["who"], o["health"]) for o in faces()], [("machine", 75)])
+        ram.write(portplay.LEVEL, "I", 4)
+        self.assertEqual(faces(), [])
+
+    def test_unaligned_list_crosses_word_batches(self):
+        game = self.game()
+        data = bytes(range(256)) * 17
+        game.agent.ram[:len(data)] = data
+        for offset in range(4):
+            self.assertEqual(game.memory(0x80000000 + offset, 4097), data[offset:offset + 4097])
+
+    def test_swinging_blades_follow_the_active_list(self):
+        game = self.game()
+        ram = game.agent
+        hero, body, process, meshes = 0x80100000, 0x80110000, 0x80100420, 0x80120000
+        for address, value in ((portplay.MODE, portplay.PLAY), (portplay.HERO, hero), (portplay.FIRST_PROCESS, hero),
+                               (hero, process), (hero + 0x3e0, body), (0x800d8070, meshes), (0x800d7620, 5)):
+            ram.write(address, "I", value)
+        ram.write(hero + 0x3d8, "H", 1)
+        ram.write(body + 0x2c, "2i", 14190 << 8, -4032 << 8)
+        for n, x, frame in ((1, 14016, 29), (2, 13632, 16), (3, 1728, 9)):
+            ram.write(meshes + n * 0x48 + 0x2c, "2i", x, -4428)
+            ram.write(meshes + n * 0x48 + 0x44, "i", frame)
+        blades = lambda: game.look(around=True)["around"]["blades"]
+        for level, table in ((9, 0x80135b74), (3, 0x8013a0bc)):
+            ram.write(portplay.LEVEL, "I", level)
+            ram.write(table, "6h", 5, 1, 2, 3, -1, 5)
+            self.assertEqual(blades(), [])                      # no swing_blades here yet
+            ram.write(process + 0x414, "I", table)
+            self.assertEqual(blades(), [{"x": 14016, "y": -4428, "frame": 29, "low": True},
+                                        {"x": 13632, "y": -4428, "frame": 16, "low": False}])
+        ram.write(portplay.LEVEL, "I", 2)
+        self.assertEqual(blades(), [])
+
+    def test_temple_scroll_and_rope(self):
+        game = self.game()
+        memory = game.agent
+        at = lambda address, kind="i": struct.unpack_from("<" + kind, memory.ram, address & 0x1fffff)[0]
+        rope, spots = 0x80110000, 0x80120000
+        memory.write(portplay.ROPES, "I", rope)
+        memory.write(portplay.ROPE_COUNT, "i", 1)
+        memory.write(rope, "4i2h", -3456, -3991, 0, 2, 0, 1)
+        memory.write(rope + 0x38, "8h", 0, 0, 0, 0, 0, 5783, 0, 0)
+        memory.write(portplay.SPOTS, "I", spots)
+        memory.write(portplay.SPOT_COUNT, "i", 3)
+        for n, kind in enumerate((0x180, 0x100, 0x8180)):
+            memory.write(spots + 60 * n, "6iI", -7916, 1765, 0, 283, 372, 1, kind)
+        see = lambda x, y: game.around(at, {"x": x, "y": y}, None)
+        self.assertEqual(see(-7806, 1759)["spots"], [
+            {"what": "lever", "x": -7916, "y": 1765, "wide": 283, "high": 372}])
+        self.assertEqual(see(-7806, 1759)["ropes"], [])
+        for y in (1923, 0, -3162):
+            self.assertEqual(see(-3443, y)["ropes"], [[[-3456, -3991], [-3456, 1792]]])
+        self.assertEqual(see(-3456, -5200)["ropes"], [])
+        memory.write(rope + 0x12, "h", 0)
+        self.assertEqual(see(-3456, 0)["ropes"], [])
+
+    def test_fire_levers_do_not_truncate_the_list_of_finds(self):
+        game = self.game()
+        ram = game.agent
+        hero, body, process = 0x80100000, 0x80110000, 0x80100420
+        for address, value in ((portplay.MODE, portplay.PLAY), (portplay.LEVEL, 5), (portplay.HERO, hero),
+                               (portplay.FIRST_PROCESS, hero), (hero, process), (hero + 0x3e0, body)):
+            ram.write(address, "I", value)
+        ram.write(hero + 0x3d8, "H", 1)
+        ram.write(body + 0x2c, "2i", 9408 << 8, -484 << 8)
+        ram.write(process + 0x3d8, "H", 0x19)
+        first = portplay.FINDS[5]
+        ram.write(first + 2 * 48, "12i", 9394 << 8, -443 << 8, 0, 4, 0, 0, 0, 32, 32, 0, 0, 0)
+        for count in (19, 0, 1, 2):  # before reaching for a lever, then each lever's number in a0
+            ram.write(process + 0x3f4, "2I", count, first)
+            self.assertEqual(game.look(around=True)["around"]["things"], [[9394, -443]])
+        ram.write(process + 0x3f8, "I", portplay.FINDS[3])
+        self.assertEqual(game.look(around=True)["around"]["things"], [])
+
+    def test_fortress_crystal_stays_where_it_appeared(self):
+        game = self.game()
+        ram = game.agent
+        # At Kia's defeat the visible crystal stays at -21 while the table
+        # follows her to -280. A herb on the same floor has different flags.
+        first = portplay.FINDS[9]
+        herb, crystal, file = 0x800e8640, 0x800e81e0, 0x80179d7c
+        ram.write(first, "12i", -280 << 8, -1294 << 8, 0, 6, 0, 1, *([0] * 6))
+        ram.write(0x800f9310, "I", herb)
+        ram.write(herb, "I", crystal)
+        for address, x, flags in ((herb, 120, 0x1040), (crystal, -21, 0x40)):
+            ram.write(address + 0x2c, "2i", x << 8, -1277 << 8)
+            ram.write(address + 0x5c, "h", 6)
+            ram.write(address + 0x64, "I", 0x2002)
+            ram.write(address + 0x8c, "H", flags)
+            ram.write(address + 0x98, "I", file)
+        at = lambda address, *_: {portplay.LEVEL: 9, 0x800d82f4: file}.get(address, 0)
+        things = lambda: game.around(at, {"x": -145, "y": -1344}, (first, 1))["things"]
+        self.assertEqual(things(), [[-21, -1294]])
+        ram.write(crystal + 0x64, "I", 0x2022)
+        self.assertEqual(things(), [])
+        ram.write(crystal + 0x64, "I", 0x2002)
+        ram.write(first + 44, "i", 1)
+        self.assertEqual(things(), [])
+
+    def test_spots_are_decoded_by_level(self):
+        game = self.game()
+        ram = game.agent
+        at = lambda address, kind="i": struct.unpack_from("<" + kind, ram.ram, address & 0x1fffff)[0]
+        spots = 0x80120000
+        ram.write(portplay.SPOTS, "I", spots)
+        ram.write(portplay.SPOT_COUNT, "i", 1)
+        for level, kind, expected in ((3, 0x80, []), (3, 0x20, ["deadly"]), (3, 0x2000, ["lock"]),
+                                      (1, 0x8130, ["lock"]), (2, 0x80a0, ["lock"]), (2, 0xc0a0, []),
+                                      (5, 0x8030, []), (5, 0x8040, ["heat"]), (8, 0x8090, ["lock"])):
+            ram.write(portplay.LEVEL, "i", level)
+            ram.write(spots, "6iI", 200, 0, 0, 50, 80, 1, kind)
+            visible = game.around(at, {"x": 0, "y": 0}, None)["spots"]
+            self.assertEqual([s["what"] for s in visible], expected, (level, kind))
+
+    def test_bridge_traps_use_their_own_lists_even_without_an_event(self):
+        game = self.game()
+        ram = game.agent
+        at = lambda address, kind="i": struct.unpack_from("<" + kind, ram.ram, address & 0x1fffff)[0]
+        spots = 0x80120000
+        ram.write(portplay.LEVEL, "i", 8)
+        ram.write(portplay.SPOTS, "I", spots)
+        ram.write(portplay.SPOT_COUNT, "i", 4)
+        ram.write(0x801369b0, "13h", *([1] * 10 + [2] * 3))
+        for i, (x, y, w, h) in enumerate(((100, 0, 10, 10), (240, 14, 125, 170), (510, 216, 176, 250), (650, 9, 20, 20))):
+            ram.write(spots + i * 0x3c, "6iI", x, y, 0, w, h, 0, 0)
+        see = lambda x: game.around(at, {"x": x, "y": 0}, None)["spots"]
+        self.assertEqual(see(200), [
+            {"what": "spikes", "x": 240, "y": 14, "wide": 125, "high": 170},
+            {"what": "crusher", "x": 510, "y": 216, "wide": 176, "high": 250},
+        ])
+        # The first Bridge spike zone also sets the drawing order (event 1).
+        ram.write(portplay.BRIDGE_TRAPS, "h", 0)
+        ram.write(spots, "6iI", 6397, -3090, 0, 125, 170, 1, 0x8010)
+        self.assertEqual(game.around(at, {"x": 6397, "y": -3090}, None)["spots"], [
+            {"what": "spikes", "x": 6397, "y": -3090, "wide": 125, "high": 170},
+        ])
+        self.assertFalse(see(2500))
+        ram.write(portplay.LEVEL, "i", 4)
+        self.assertFalse(see(200))
+
+    def test_pickups_use_world_coordinates_and_ignore_hidden_or_taken_items(self):
+        game = self.game()
+        finds = 0x80110000
+        for n, (what, taken) in enumerate(((0, 0), (0x8000, 0), (0, 1))):
+            game.agent.write(finds + n * 48, "12i", 1843721, -126720, 362240, 4, 1, what, 0, 0, 0, 0, 0, taken)
+        see = lambda x: game.around(lambda *args: 0, {"x": x, "y": -495}, (finds, 3))
+        self.assertEqual(see(7200)["things"], [[7202, -495]])
+        self.assertEqual(see(5200)["things"], [])
 
     def test_route(self):
         text = self.game().route()
@@ -261,6 +484,67 @@ class Stepping(unittest.TestCase):
         for name in ("temple_2", "../elsewhere", "Upper", ""):
             with self.assertRaises(ValueError):
                 self.game().save(name)
+        game = self.game()
+        game.place, game.films, game.safe = None, True, False
+        self.assertEqual(game.route().splitlines()[1:], ["# frames: 500", "60 start 6", "120 up+cross 30"])
+
+    def test_new_game_observations(self):
+        game = self.game()
+        ram, hero, process, obj = game.agent, 0x80100000, 0x80100420, 0x80110000
+        for loc, value in ((portplay.MODE, 2), (portplay.LEVEL, 1), (portplay.DIFFICULTY, 2), (portplay.CREDITS, 1),
+                           (portplay.AT_LOCK, 2), (portplay.OPENED, 1), (portplay.FIRST_PROCESS, hero), (portplay.HERO, hero),
+                           (hero, process), (hero + 0x3e0, obj)):
+            ram.write(loc, "I", value)
+        ram.write(hero + 0x3d8, "H", 1)
+        ram.write(hero + 0x354, "HH", 166, 134)
+        ram.write(hero + 0x3b0, "h", 1)
+        ram.write(obj + 0x2c, "2i", 7131 << 8, -536 << 8)
+        ram.write(portplay.THINGS, "10i", 4, 4, 1, *([-1] * 7))
+        ram.write(process + 0x3d8, "H", 0x15)
+        ram.write(process + 0x3f0, "III", 0, 6, portplay.FINDS[1])
+        ram.write(portplay.FINDS[1], "12i", 1843721, -126720, 362240, 4, 1, *([0] * 7))
+        seen = game.look(around=True)
+        self.assertEqual((seen["difficulty"], seen["credits"], seen["inventory"]), (2, 1, [4, 4, 1]))
+        self.assertEqual((seen["at_lock"], seen["opened"], seen["hero"]["power"], seen["hero"]["on_rope"]), (2, 1, 134, True))
+        self.assertEqual(seen["around"]["things"], [[7202, -495]])
+        ram.write(process + 0x3f4, "I", 0xffffffff)
+        self.assertEqual(game.look(around=True)["around"]["things"], [])
+        ram.write(portplay.MODE, "H", 26)
+        ram.write(portplay.LEVEL, "i", 11)
+        self.assertEqual(game.look()["at"], "ending")
+        self.assertFalse(game.look()["bonus"])
+        ram.write(0x800d826e, "B", 1)
+        self.assertTrue(game.look()["bonus"])
+        ram.write(portplay.MODE, "H", 1)                        # the title menu keeps level 11
+        self.assertEqual(game.look()["at"], "menu")
+        self.assertNotIn("bonus", game.look())
+
+    def test_shinnok_and_his_shield_are_one_opponent(self):
+        game = self.game()
+        ram = game.agent
+        boss, arm, body, shield, giant = 0x80100000, 0x80100420, 0x80110000, 0x80110200, 0x80110400
+        for loc, value in ((portplay.MODE, 2), (portplay.LEVEL, 9), (portplay.STAGE, 9), (portplay.HERO, 0x80100840),
+                           (portplay.FIRST_PROCESS, boss), (boss, arm), (portplay.GIANT_OBJ, giant)):
+            ram.write(loc, "I", value)
+        for process, obj, pid, health, tag in ((boss, body, 2, 498, 0), (arm, shield, 3, 166, 0x40)):
+            ram.write(process + 0x3d8, "H", pid)
+            ram.write(process + 0x3e0, "I", obj)
+            ram.write(process + 0x354, "H", health)
+            ram.write(obj + 0x78, "H", 29)
+            ram.write(obj + 0x72, "H", tag)
+        seen = game.look()
+        self.assertEqual([(o["who"], o["health"]) for o in seen["opponents"]], [("Shinnok", 498)])
+        self.assertFalse(seen["amulet_taken"])
+        ram.write(0x800d7ad6, "h", 1)
+        ram.write(boss + 0x3d8, "H", 0x57)
+        self.assertEqual(game.look()["opponents"][0]["who"], "Shinnok")   # transformation in progress
+        ram.write(boss + 0x3e0, "I", giant)
+        ram.write(giant + 0x78, "H", 29)
+        ram.write(0x80135d98, "h", 2)
+        seen = game.look()
+        self.assertTrue(seen["amulet_taken"])
+        self.assertEqual(seen["escape"], 2)
+        self.assertEqual([o["who"] for o in seen["opponents"]], ["giant Shinnok"])
 
 
 if __name__ == "__main__":

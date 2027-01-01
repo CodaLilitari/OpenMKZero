@@ -225,7 +225,8 @@ PORT(80035c4c) s32 meet_floor(platform *g, obj *o, proc *p, s32 n) {
         o->grip = 0;
         return 1;
     }
-    s32 slack = g->kind == 0x77 ? g->slack : 0, left = first_x(g), right = last_x(g);
+    // The low byte marks a moving floor. Its edge and ceiling flags can still be set.
+    s32 slack = (g->kind & 0xff) == 0x77 ? g->slack : 0, left = first_x(g), right = last_x(g);
     s32 x = o->x >> 8, y = o->y >> 8, z = o->z >> 8, was_y = o->was_y >> 8, height = o->height * 2;
     if (!o->grip) {
         draw_in(g, o, x, y, z);
@@ -337,6 +338,7 @@ PORT(800351b4) s32 meet_wall(wall *w, obj *o, proc *p) {
     return 1;
 }
 
+TRY_WHEN(wall_between, wall_count <= 200)                      // the size of wall_there, as in room_beside
 PORT(80035074) s32 wall_between(obj *a, obj *b) {
     for (s32 n = 0; n < wall_count; n++) {
         if (!wall_there[n]) continue;

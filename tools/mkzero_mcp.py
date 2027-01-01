@@ -61,12 +61,12 @@ def tool(name, description, inputs=None):
 TOOLS = [
     tool("status", "Inspect the installed US players, pack counts and paused session. Does not build or import media."),
     tool("port_start", "Start the native port fresh, replacing any paused run, and go through its menus until Sub-Zero can act. "
-         "place is level/stage: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress. safe keeps him alive. Returns where everybody is and a PNG. No memory card.",
-         schema({"place":choice(["new",*portplay.PLACES]), "safe":yes_or_no()})),
+         "place is level/stage: 0 Temple, 1 Wind, 2 Water, 3 Earth, 4 Prison, 5 Fire, 8 Bridge, 9 Fortress. safe keeps him alive. films enables disc movies. Both default to false. Returns where everybody is and a PNG. No memory card.",
+         schema({"place":choice(["new",*portplay.PLACES]), "safe":yes_or_no(), "films":yes_or_no()})),
     tool("port_step", "Hold a button chord in the native port for 1 to 3600 frames, 60 to a second. Omit buttons to release everything. "
          "r2 runs, l2 turns, l1 uses things, r1 blocks, square and cross punch, triangle and circle kick. Returns where everybody is then, and a PNG if picture is true.",
          schema({"frames":integer(1,3600), "buttons":buttons(BUTTONS), "picture":yes_or_no()}, ["frames"])),
-    tool("port_look", "Where everybody is in the native port, and a PNG. No frame advance. around adds the floors, ropes, levers, deadly places and things to take near Sub-Zero.",
+    tool("port_look", "Where everybody is in the native port, and a PNG. No frame advance. around adds nearby floors, ropes, levers, hazards and pickups, inventory IDs and lock bits.",
          schema({"around":yes_or_no()})),
     tool("port_save", "Keep the buttons pressed so far as a route in the work folder. tools/port.py compare NAME plays it beside the original, and port_window shows it.",
          schema({"name":{"type":"string", "pattern":"^"+portplay.NAME+"$"}}, ["name"])),
@@ -264,7 +264,7 @@ class Session:
         if name=="port_start":
             self.close()
             place = args.get("place","new")
-            self.port = portplay.Game(self.work, None if place=="new" else place, args.get("safe",False))
+            self.port = portplay.Game(self.work, None if place=="new" else place, args.get("safe",False), args.get("films",False))
             try:
                 return self.port.begin(),frame_png(self.port.shot())[0]
             except Exception:
@@ -374,14 +374,32 @@ def smoke(work):
                   ("psx_stop",{})]
     if local["n64"]=="ready":
         calls += [("n64_replay",{"scene":"boot"}), ("n64_play",{"start":"boot","holds":[{"frames":1}]})]
+    receipts = run_client(work, calls, "smoke", 300, rejected=1)
+    for row in receipts:
+        name, state = row["tool"], row["state"]
+        if name=="port_start":
+            began = state
+        if name in ("port_step","port_look") and (state["frame"]!=began["frame"]+30 or state["buttons"]!=["right"] or
+                                                  state["hero"]["x"]<=began["hero"]["x"]):
+            raise ValueError("Sub-Zero did not walk to the right")
+        if name in ("psx_step","psx_capture") and (state["frame"]!=3658 or state["buttons"]!=["right","triangle"]):
+            raise ValueError("Expected an eight-frame button chord")
+        if name=="n64_play" and state["sha256_ppm"]!=CART["boot"]["sha256_ppm"]:
+            raise ValueError("Unexpected cartridge input frame")
+        print(name,"OK",state.get("frame",state.get("frames","")),flush=True)
+    save(work/"checks/mcp.json",dict(protocol="2025-06-18",tools=list(INPUTS),rejected_invalid=True,results=receipts))
+
+
+def run_client(work, calls, client_name, timeout, rejected=None):
+    """Send a sequence over a single stdio connection. Only smoke expects one rejected request."""
     items = [{"id":1, "method":"initialize", "params":{"protocolVersion":"2025-06-18","capabilities":{},
-              "clientInfo":{"name":"smoke","version":library.VERSION}}},
+              "clientInfo":{"name":client_name,"version":library.VERSION}}},
              {"method":"notifications/initialized"}, {"id":2,"method":"tools/list"}]
-    items.extend({"id":idx, "method":"tools/call", "params":{"name":name,"arguments":args}}
-                 for idx,(name,args) in enumerate(calls,3))
+    items.extend({"id":idx, "method":"tools/call", "params":{"name":tool_name,"arguments":args}}
+                 for idx,(tool_name,args) in enumerate(calls,3))
     data = "".join(json.dumps(dict(row,jsonrpc="2.0"))+"\n" for row in items)
     cmd = client(work)
-    test = subprocess.run([cmd["command"],*cmd["args"]], input=data.encode(), timeout=300,
+    test = subprocess.run([cmd["command"],*cmd["args"]], input=data.encode(), timeout=timeout,
                           cwd=work if work.is_dir() else ROOT, capture_output=True)
     if test.returncode:
         raise ValueError("MCP process failed: "+test.stderr[-400:].decode(errors="replace"))
@@ -394,9 +412,9 @@ def smoke(work):
     for idx,((name,_),reply) in enumerate(zip(calls,messages[2:])):
         response = reply["result"]
         text = response["content"][0]["text"]
-        if response.get("isError")!=(idx==1):
+        if response.get("isError")!=(idx==rejected):
             raise ValueError("Unexpected "+name+" result: "+text[:256])
-        if idx==1:
+        if idx==rejected:
             if "Out of range" not in text:
                 raise ValueError("Invalid hold was not rejected before input")
             continue
@@ -407,18 +425,95 @@ def smoke(work):
             if picture["mimeType"]!="image/png" or not image.startswith(b"\x89PNG\r\n\x1a\n"):
                 raise ValueError("Invalid MCP frame")
             state["sha256_png"] = digest(image)
-        if name in ("psx_step","psx_capture") and (state["frame"]!=3658 or state["buttons"]!=["right","triangle"]):
-            raise ValueError("Expected an eight-frame button chord")
-        if name=="port_start":
-            began = state
-        if name in ("port_step","port_look") and (state["frame"]!=began["frame"]+30 or state["buttons"]!=["right"] or
-                                                  state["hero"]["x"]<=began["hero"]["x"]):
-            raise ValueError("Sub-Zero did not walk to the right")
-        if name=="n64_play" and state["sha256_ppm"]!=CART["boot"]["sha256_ppm"]:
-            raise ValueError("Unexpected cartridge input frame")
         receipts.append(dict(tool=name,state=state))
-        print(name,"OK",state.get("frame",state.get("frames","")),flush=True)
-    save(work/"checks/mcp.json",dict(protocol="2025-06-18",tools=list(INPUTS),rejected_invalid=True,results=receipts))
+    return receipts
+
+
+# A recorded controller run. The first part is Game.begin pressing Start at the title.
+LEVEL_STARTS = {2101:"Temple", 20961:"Wind", 37586:"Earth", 55056:"Water", 81066:"Fire",
+                104196:"Prison", 128376:"Bridge", 151800:"Fortress"}
+FINAL_PICTURES = (189736, 190112, 190208, 190374, 190542, 190742, 190940, 191358, 191608, 208908, 216288)
+
+
+def playthrough_calls(text):
+    """The pad is the only control. Split holds for inspection without advancing an extra frame."""
+    lines = text.splitlines()
+    finish = FINAL_PICTURES[-1]
+    if (lines[:2] != ["# US PlayStation: played step by step.", f"# frames: {finish}"] or
+            lines[2:30] != [f"{f} start 6" for f in range(1, 1622, 60)]):
+        raise ValueError("Expected the recorded New Game route")
+    calls = [("status",{}), ("port_start",dict(place="new",safe=False,films=True))]
+    frame = min(LEVEL_STARTS)
+    pictures = iter(sorted([*LEVEL_STARTS, 86259, 148904, 174816, *FINAL_PICTURES]))
+    picture = next(pictures)
+
+    def hold(end, keys):
+        nonlocal frame, picture
+        while frame < end:
+            if frame == picture:
+                calls.append(("port_look",{"around":True}))
+                picture = next(pictures)
+            stop = min(end, picture, frame + 600)
+            calls.append(("port_step",dict(frames=stop-frame, buttons=keys)))
+            frame = stop
+
+    for row in lines[30:]:
+        start, chord, duration = row.split()
+        keys = chord.split("+")
+        if (not set(keys) <= set(BUTTONS) or len(set(keys)) != len(keys) or {"left","right"} <= set(keys) or
+                {"up","down"} <= set(keys) or int(duration) <= 0 or not frame <= int(start) <= finish-int(duration)):
+            raise ValueError("Invalid controller input: " + row)
+        hold(int(start), [])
+        hold(int(start)+int(duration), keys)
+    hold(finish, [])
+    return [*calls, ("port_look",{"around":True}), ("port_stop",{})]
+
+
+def playthrough(work):
+    player = native.names(work)[0]
+    build = native.validate(work, [player])
+    route = (ROOT / "checks/routes/unassisted.txt").read_bytes()
+    calls = playthrough_calls(route.decode("utf-8"))
+    print("Playing through all eight levels over MCP. This takes several minutes.", flush=True)
+    rows = run_client(work, calls, "playthrough", 7200)
+    pictures = check_playthrough(calls, rows)
+    path = work / "checks/mcp-playthrough.json"
+    save(path, dict(route=digest(route), player=build["binaries"][player.name], calls=len(calls), pictures=pictures))
+    print("New Game through the bonus ending and back to the title. Saved",path)
+
+
+def check_playthrough(calls, rows):
+    frame = min(LEVEL_STARTS)
+    pictures = {}
+    for (name, args), row in zip(calls, rows, strict=True):
+        state = row["state"]
+        if name=="status":
+            if state.get("session") is not None:
+                raise ValueError("Expected an idle test server")
+            continue
+        if name=="port_stop":
+            if not state.get("stopped"):
+                raise ValueError("The test session did not close")
+            continue
+        frame += args.get("frames", 0)
+        if state.get("frame") != frame or (name=="port_step" and set(state["buttons"]) != set(args["buttons"])):
+            raise ValueError(f"Unexpected frame or buttons at {frame}")
+        if "hero" in state and (state["difficulty"] != 2 or state["lives"] != 2 or state["credits"] != 1 or state["hero"]["health"] <= 0):
+            raise ValueError(f"Changed difficulty, lost life or used credit at {frame}")
+        if name=="port_look":
+            pictures[frame] = state
+    for at, level in LEVEL_STARTS.items():
+        if pictures.get(at,{}).get("level") != level or "hero" not in pictures[at]:
+            raise ValueError(f"Expected {level} at frame {at}")
+    start = pictures[min(LEVEL_STARTS)]
+    if start.get("stage") != 1 or start.get("experience") != 0 or start["hero"]["health"] != 166:
+        raise ValueError("Expected a fresh start in the Temple")
+    amulet, *hits, gate, ending, bonus, title = (pictures.get(f,{}) for f in FINAL_PICTURES)
+    health = [next((foe["health"] for foe in state.get("opponents",[]) if foe["who"]=="giant Shinnok"), None) for state in hits]
+    if (not amulet.get("amulet_taken") or health != [498,398,298,198,98,0] or gate.get("escape") != 2 or
+            not all(s.get("at")=="ending" and s.get("bonus") for s in (ending, bonus)) or title.get("at") != "menu"):
+        raise ValueError("The run did not complete the giant fight, bonus films and return to the title")
+    return pictures
 
 
 def main(work, args):
@@ -428,6 +523,8 @@ def main(work, args):
         print("Saved",path)
     elif args.smoke:
         smoke(work)
+    elif args.playthrough:
+        playthrough(work)
     else:
         serve(work)
     return 0

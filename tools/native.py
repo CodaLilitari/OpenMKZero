@@ -154,9 +154,10 @@ def check(work, routes=(), pictures=PICTURES[0]):
     player = names(work)[0]
     validate(work, [player])
     pins = json.loads(port.PINS.read_bytes())
-    if not pins:
+    # The entire game takes much longer than all the short checks together.
+    routes = list(dict.fromkeys(routes)) if routes else [r for r in pins if r != "unassisted"]
+    if not routes:
         raise ValueError("No reference routes are recorded")
-    routes = list(dict.fromkeys(routes or pins))
     unknown = set(routes) - set(pins)
     if unknown:
         raise ValueError("Nothing is written down for " + ", ".join(sorted(unknown)))

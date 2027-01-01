@@ -106,7 +106,9 @@ All comparisons need the owner's disc. Reports stay in the work folder.
 
 | Command | What it does | Needs the recompile |
 | --- | --- | --- |
-| `openmkzero.py check-native` | Plays eleven routes with the native player and compares the game's memory with what the original did. The default draws a wide view with interpolated frames. Use `--pictures console` to check the original projection. Each route must match the recorded turn count and the digest of its entire trace. There is a route in every level, and `whole` goes through the end of each of them to the last gate in a single run. [checks/native.json](../checks/native.json) holds the digests. | No |
+| `openmkzero.py check-native` | Plays twelve shorter routes across all eight levels, including the assisted `whole` and the moving floor in `fire_platform`. Each must match the recorded turn count and the digest of its entire trace in [checks/native.json](../checks/native.json). The default uses a wide view with interpolated frames. Use `--pictures console` for the original projection. | No |
+| `openmkzero.py check-native unassisted` | Compares the full controller run, from boot through the bonus ending and back to the title. This longer route runs only when named. | No |
+| `openmkzero.py mcp --playthrough` | Replays the same buttons over stdio with films on and a fresh New Game. Checks the first room, all eight levels, the amulet, the giant's health, the gate and the ending. [How to repeat it](agent.md#replay-the-full-game). | No |
 | `openmkzero.py check-native --beside ROUTE` | The same with the original running at the same time | Yes |
 | `port.py compare ROUTE` | Both versions with the same input. The memory must agree after every turn of every process. `--alone` takes the finished player instead of the checker. | Yes |
 | `port.py soak LEVEL --seeds 1-9` | Compares random walks that turn up all over a level, with random difficulty, experience and things, and with every special move. It keeps those on which the versions part. | Yes |

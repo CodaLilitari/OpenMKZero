@@ -748,10 +748,28 @@ def check(work, routes, only=None):
 
 
 LINE = struct.Struct("<QIIII")
+MARK = 5000                                                     # turns
 
 
-def turns(path):
-    return list(LINE.iter_unpack(path.read_bytes()))
+def turn_at(path, index):
+    with path.open("rb") as f:
+        f.seek(index * LINE.size)
+        return LINE.unpack(f.read(LINE.size))
+
+
+def first_difference(original, native):
+    """Compare validated traces in blocks. A full game has millions of turns.
+    An unmatched tail with no differing turn is checked by the caller."""
+    with original.open("rb") as a, native.open("rb") as b:
+        base = 0
+        while True:
+            left, right = a.read(MARK * LINE.size), b.read(MARK * LINE.size)
+            if left != right:
+                pairs = zip(LINE.iter_unpack(left), LINE.iter_unpack(right))
+                return next((base + n for n, (x, y) in enumerate(pairs) if x != y), None)
+            if not left:
+                return None
+            base += MARK
 
 
 def names_at():
@@ -1034,47 +1052,49 @@ def compare(work, routes, except_for=None, only=None, quiet=False, alone=None, e
 
         with concurrent.futures.ThreadPoolExecutor(2) as pool:
             runs = dict(zip(traces, pool.map(run, traces)))
+        counts = {label: path.stat().st_size // LINE.size for label, path in traces.items()}
         for label, (_, report) in runs.items():
-            traces[label] = turns(traces[label])
             if not quiet:
                 first = report.splitlines()[:2]
-                print(f"  {label}: {len(traces[label])} turns; {' '.join(x.strip() for x in first)}")
-        a, b = traces["original"], traces["native"]
-        same = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), None)
-        if same is None and len(a) != len(b):
-            raise IncompleteReplay(f"{route} has an unmatched tail. {len(a)} original, {len(b)} native turns")
+                print(f"  {label}: {counts[label]} turns; {' '.join(x.strip() for x in first)}")
+        a, b = counts["original"], counts["native"]
+        same = first_difference(traces["original"], traces["native"])
+        if same is None and a != b:
+            raise IncompleteReplay(f"{route} has an unmatched tail. {a} original, {b} native turns")
         if same is None:
             if not only and not except_for:
                 remember(work, [folder / "blocks"])
-            print(route, "in step for", len(a), "turns")
+            print(route, "in step for", a, "turns")
             continue
-        print(route, "first differs at turn", same, "of", len(a), len(b))
+        print(route, "first differs at turn", same, "of", a, b)
         show = lambda t: f"frame {t[1]}, process {t[2]:08x} pid {t[4]:x} in {t[3]:08x}, memory {t[0]:016x}"
-        for i in range(max(0, same - 1), min(len(a), len(b), same + 1)):
-            print("    original", show(a[i])); print("    native  ", show(b[i]))
-        if not quiet and same < min(len(a), len(b)):
+        for i in range(max(0, same - 1), same + 1):
+            print("    original", show(turn_at(traces["original"], i)))
+            print("    native  ", show(turn_at(traces["native"], i)))
+        if not quiet:
             difference(work, binary, route, folder, same, except_for, only, alone)
         return same
     return None
 
 
 PINS = ROOT / "checks/native.json"
-MARK = 5000                                                     # turns
 
 
 def marks(trace):
     """Periodic checkpoints locate a divergence. The full digest covers even the last partial interval."""
-    data = trace.read_bytes()
-    if not data or len(data) % LINE.size:
-        raise IncompleteReplay(f"Empty or truncated trace in {trace.name}")
     whole = hashlib.sha256()
     found = []
     step = MARK * LINE.size
-    for end in range(step, len(data) + 1, step):
-        whole.update(data[end - step:end])
-        found.append(whole.hexdigest()[:16])
-    whole.update(data[len(found) * step:])
-    return {"turns": len(data) // LINE.size, "sha256": whole.hexdigest(), "marks": found}
+    size = 0
+    with trace.open("rb") as f:
+        for block in iter(lambda: f.read(step), b""):
+            size += len(block)
+            whole.update(block)
+            if len(block) == step:
+                found.append(whole.hexdigest()[:16])
+    if not size or size % LINE.size:
+        raise IncompleteReplay(f"Empty or truncated trace in {trace.name}")
+    return {"turns": size // LINE.size, "sha256": whole.hexdigest(), "marks": found}
 
 
 def pin(work, routes):
@@ -1149,7 +1169,8 @@ def find(work, route):
     whole = compare(work, [route], quiet=True)
     if whole is None:
         return
-    route = route.partition(":")[0] + f":{turns(work / 'checks/port' / route.replace(':', '-') / 'original.turns')[whole][1] + 3}"
+    trace = work / "checks/port" / route.replace(":", "-") / "original.turns"
+    route = route.partition(":")[0] + f":{turn_at(trace, whole)[1] + 3}"
     kernel = {n for n, _, f in definitions().values() if f == "process.cpp"}
     suspects = [n for n in names if n not in kernel]
     while len(suspects) > 1:

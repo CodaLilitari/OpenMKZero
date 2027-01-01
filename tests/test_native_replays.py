@@ -108,6 +108,19 @@ class Replays(unittest.TestCase):
                     port.check(self.work, ["sample"])
                 self.remember.assert_not_called()
 
+    def test_compare_on_either_side_of_a_trace_block(self):
+        trace = TURN * (port.MARK+3)
+        self.reference = {"trace": trace}
+        for at in (0, port.MARK-1, port.MARK, port.MARK+2):
+            with self.subTest(at=at):
+                offset = at*port.LINE.size
+                self.result = {"trace": trace[:offset]+b"x"+trace[offset+1:]}
+                self.assertEqual(port.compare(self.work, ["sample"], quiet=True), at)
+                self.remember.assert_not_called()
+        self.result = {"trace": trace[:-port.LINE.size]}
+        with self.assertRaisesRegex(port.IncompleteReplay, "unmatched tail"):
+            port.compare(self.work, ["sample"], quiet=True)
+
     def test_table_difference_without_stderr(self):
         self.result = {"differences": 1}
         self.assertNotEqual(port.check(self.work, ["sample"]), 0)
@@ -133,6 +146,18 @@ class Replays(unittest.TestCase):
         self.pins.write_text("{}")
         with self.assertRaises(ValueError):
             native.check(self.work)
+
+    def test_playthrough_is_an_explicit_long_check(self):
+        port.pin(self.work, ["sample", "unassisted"])
+        self.child.reset_mock()
+        native.check(self.work)
+        self.assertEqual(self.child.call_count, 1)
+        self.assertIn(str(self.route), self.child.call_args.args[0])
+        native.check(self.work, ["unassisted"])
+        args = self.child.call_args.args[0]
+        self.assertIn(str(work.ROOT / "checks/routes/unassisted.txt"), args)
+        self.assertNotIn("--card", args)
+        self.assertFalse(any(item.startswith(("health=", "level=", "movies=", "change=")) for item in args))
 
     def test_console_uses_console_view(self):
         port.pin(self.work, ["sample"])

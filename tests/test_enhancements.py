@@ -197,6 +197,59 @@ class Protocol(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.session.call("port_look",{})
 
+    def test_full_run_is_one_session_of_pad_input(self):
+        text=(mcp.ROOT/"checks/routes/unassisted.txt").read_text(encoding="utf-8")
+        calls=mcp.playthrough_calls(text)
+        self.assertEqual(calls[:2],[("status",{}),("port_start",dict(place="new",safe=False,films=True))])
+        self.assertEqual(calls[-1],("port_stop",{}))
+        frame=2101
+        looks=[]
+        for name,args in calls[2:-1]:
+            self.assertIn(name,("port_step","port_look"))
+            mcp.validate(args,mcp.INPUTS[name])
+            if name=="port_step":
+                frame+=args["frames"]
+            else:
+                looks.append(frame)
+        self.assertEqual(frame,216288)
+        self.assertIn(37586,looks)
+        self.assertIn(191358,looks)
+        self.assertEqual(looks[-1],frame)
+        for extra in ("# health: keep","# level: 9/9","5000 poke 0x80000000=0x00000000","2107 left+right 9"):
+            with self.assertRaises(ValueError):
+                mcp.playthrough_calls(text.replace("2107 right+r2 200",extra))
+
+    def test_playthrough_receipt_requires_the_actual_ending(self):
+        # Condensed responses at the required frames, with one sample during each fight.
+        frames = {f: {"level": level} for f, level in mcp.LEVEL_STARTS.items()}
+        frames[2101].update(experience=0, stage=1)
+        frames[189736] = {"amulet_taken": True}
+        for f, hp in zip((190112, 190208, 190374, 190542, 190742, 190940), (498, 398, 298, 198, 98, 0)):
+            frames[f] = {"opponents": [{"who": "giant Shinnok", "health": hp}]}
+        frames[191358] = {"escape": 2}
+        frames[191608] = {"at": "ending", "bonus": True}
+        frames[208908] = {"at": "ending", "bonus": True}
+        frames[216288] = {"at": "menu"}
+        calls, rows = [], []
+        previous = 2101
+        for at, state in frames.items():
+            state.update(frame=at, buttons=[])
+            if at < 191608:
+                state.update(hero={"health":166}, difficulty=2, lives=2, credits=1)
+            calls.extend([("port_step",dict(frames=at-previous, buttons=[])), ("port_look",{})])
+            rows.extend([{"state":state}, {"state":state}])
+            previous = at
+        self.assertEqual(mcp.check_playthrough(calls,rows),frames)
+        for at, field, bad in ((2101,"experience",900), (81066,"lives",1), (104196,"difficulty",1),
+                               (128376,"credits",0), (151800,"level","Bridge"), (189736,"amulet_taken",False),
+                               (190940,"opponents",[]), (191358,"escape",1), (208908,"bonus",False), (216288,"at","ending")):
+            with self.subTest(at=at,field=field):
+                original = frames[at][field]
+                frames[at][field] = bad
+                with self.assertRaises(ValueError):
+                    mcp.check_playthrough(calls,rows)
+                frames[at][field] = original
+
     def test_pad_sequence(self):
         end,route=mcp.n64_route("boot",[{"frames":10},{"frames":5,"buttons":["a","right"]}])
         self.assertEqual((end,route),(15,"0 10 0000\n10 15 8100\n"))
