@@ -8,7 +8,7 @@ The aim is the best way to play *Mythologies: Sub-Zero* on a PC: a native port t
 2. **The port can be checked.** One tool compares single routines, single calls, whole runs and random walks with the original ([how](port.md#how-it-is-checked)). An [MCP server](agent.md) lets an agent play it step by step and keep what it did as a test.
 3. **The whole game is native.** All 1,663 routines are written in C++. The player has no recompiled code in it.
 4. **The first improvements.** As many pictures as the screen shows, up to 240 a second, exact geometry, a wide view that draws the neighboring rooms, short loading times, the turning help, the level list, the duels, and room for more to happen at once than the original can take.
-5. **The launcher has three editions**, with the native port first.
+5. **Preview 4** puts the native port first, with two optional players, cartridge audio, rebindable keys and a choice of manual or automatic turning. New profiles use the original Turn button.
 
 ## Next
 
@@ -16,7 +16,6 @@ These need a person at a PC.
 
 1. Play the port from the first Temple room to the end, and note the level and place of whatever looks, sounds or feels wrong. No replay does that yet.
 2. Try a physical controller, listen to the sound, and run the port on other computers. So far it has run on [one Windows PC](verification.md#in-step-with-the-screen) with a fast graphics card and a 120 Hz screen. `port_window` of the [test MCP](agent.md#the-native-port) measures how evenly the pictures come.
-3. Review the `red/native-port` branch and merge it. Then make the next preview with the port in it and update the [front-end profile](../frontends/README.md) as [the release guide](release.md#the-next-preview) says.
 
 ## Later
 

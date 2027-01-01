@@ -4,16 +4,18 @@
 
 [![Sub-Zero throws a side kick beside a burning brazier in the Fire Temple, in widescreen with enhanced textures](docs/screenshots/native-fire.png)](docs/screenshots/native-fire.png)
 
-**[Build the native player](#build-from-source)** · [How it works](docs/port.md) · [Graphics comparisons](#graphics-comparisons) · [Test results](docs/verification.md#the-native-port) · [Roadmap](docs/roadmap.md)
+**[Download Preview 4 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.4) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-SHA256SUMS.txt) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-source.zip)
 
-Build from this checkout to play the native port. The current **Preview 3** Windows download predates the native player.
+**Preview 4 is the first Windows kit with the native player.** It includes the launcher, Python, Clang and SDL3. You can set up and play offline. The game and enhancement packs stay on your computer.
+
+[Graphics comparisons](#graphics-comparisons) · [Build from source](#build-from-source) · [How it works](docs/port.md) · [Test results](docs/verification.md#the-native-port) · [Roadmap](docs/roadmap.md)
 
 The game runs its original 30 Hz logic. The renderer can show extra frames up to 240 Hz, keep the scenery steady and expand the view to 16:9. Start anywhere with **Levels** or pick one of 17 opponents in **Duels**. Scripted checks cover all eight levels, including an assisted run to the final gate. **A full unassisted playthrough remains unverified.**
 
 ## Play on Windows
 
-1. Follow the [source setup](#build-from-source). Run `python -B tools/openmkzero.py launcher` from the checkout.
-2. Choose **Native port**. If you haven’t installed your disc yet, drop your US BIN, single-track CUE or ZIP onto the window. The launcher checks the image and builds the player locally.
+1. Extract the entire Windows ZIP into a new folder. Open **OpenMKZero Launcher.exe**. We recommend 64-bit Windows 10 or 11 with .NET Framework 4.8.
+2. Leave **Native port** selected. Drop your US PlayStation BIN, single-track CUE or ZIP on the window. The launcher verifies the image and builds the player locally. If the disc is already installed, select **Build player** when prompted.
 3. Select **Play game**. Use **Enter** to start, the arrows to move, **1** (L2) to turn, and **Z / X / A / S** for Cross, Circle, Square and Triangle. **F11** toggles fullscreen. **Esc** exits.
 
 [![The Play page with Native port and Turn button only selected, Keyboard and the 4K preset](docs/screenshots/launcher.png)](docs/screenshots/launcher.png)
@@ -38,6 +40,8 @@ The launcher saves changes automatically. The two PlayStation players share a la
 Use **Ctrl+1**, **Ctrl+2** or **Ctrl+3** for Play, Enhancements or Test lab. Tab and the arrow keys move focus. Enter or Space activates the selected control. F5 refreshes the library.
 
 The launcher uses `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before launch to use a different dedicated folder outside any checkout. Back up `play\OpenMKZero.mcd` before moving saves. Both disc players use the same memory card.
+
+**Upgrading from an earlier preview?** Keep your work folder and back up the memory card. Extract Preview 4 separately, open its launcher and build the native player from your installed disc. Rebuild other players when prompted. If you use the optional comparison viewer, run its check again after upgrading.
 
 ## Graphics comparisons
 
@@ -101,16 +105,14 @@ The native player can use these packs as soon as you build them. The optional co
 
 ## Optional fallback players
 
-The PlayStation and Nintendo 64 recompilations are optional fallbacks. Each builds locally from the matching US image. The PlayStation player also provides the reference for testing the native code. **Preview 3** includes these two players. Its Nintendo 64 preview is silent. Rebuild the cartridge player from the current source for stereo playback.
+The PlayStation and Nintendo 64 recompilations are optional fallbacks in the same Windows kit. The PlayStation player also provides the reference for testing the native code. For the Nintendo 64 player, choose **N64 recompile** and drop in your US Z64, V64, N64 or ZIP. It plays stereo audio from the cartridge and works without a disc.
 
 Select **Play → PS1 recompile → Build player** to add the reference player from the same disc. You can also run `python -B tools/openmkzero.py build --recomp` from the native checkout. Return to **Native port** to play with your usual settings.
-
-**[Download Preview 3 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) · [Preview 3 source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-source.zip)
 
 | Player | Made with | Verified boundary |
 | --- | --- | --- |
 | PS1 recompile | [psyq-recomp](https://github.com/CodaLilitari/psyq-recomp/tree/9768e420671e3415d8ab076cc3177f7234740beb) and [a local BIOS correction](patches/psyq-bios.patch) | Startup, menu, mission, Temple, combat and damage by its own replays, and the port's routes through every level. A separate native controller mode runs with SIO0 switched off. |
-| N64 recompile | [r4300-recomp](r4300-recomp/) | Post-boot entry, title, level loading, Temple combat and digital input. Native software display-list rendering, cartridge sound tasks and SDL3 stereo playback. [Audio checks and limits](docs/verification.md#cartridge-sound). The Preview 3 download still has its earlier silent version. |
+| N64 recompile | [r4300-recomp](r4300-recomp/) | Post-boot entry, title, level loading, Temple combat and digital input. Native software display-list rendering, cartridge sound tasks and SDL3 stereo playback. [Audio checks and limits](docs/verification.md#cartridge-sound). |
 
 Follow OpenMKZero on recomp.board for [PlayStation](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-ps1) and [Nintendo 64](https://recomp.fyi/game/mortal-kombat-mythologies-sub-zero-n64). The two listings share one project. The board's **Released** status means a public build is available.
 
@@ -145,7 +147,7 @@ On the N64 preview the left stick also acts as a D-pad and the right stick as C 
 
 Use Python 3.10 or newer and Clang, which compiles the recompiled players' C11 and the port's C++17. The port uses no C++ library. We tested the native window on 64-bit Windows with Clang 20.1.8, Microsoft C++ build tools and SDL 3.4.2. The Linux checker also runs under Clang 18 and 21. The portable release uses LLVM-MinGW 23.1.8. Set `CC` to the compiler executable if necessary. All commands below start in the source root.
 
-Run the following in the native source checkout to initialize the pinned toolkits. The Preview 3 source ZIP predates the port.
+The complete source ZIP linked above includes both toolkits. If you cloned the Git repository, initialize the pinned submodules from the source root.
 
 ```powershell
 git submodule update --init --recursive

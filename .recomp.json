@@ -21,5 +21,5 @@
     {"label": "Replay results", "url": "https://github.com/CodaLilitari/OpenMKZero/blob/main/docs/verification.md"}
   ],
   "tags": ["SDL3", "widescreen"],
-  "notes": "The port has all of the game's routines and runs without recompiled code: 60 to 240 fps, widescreen, level select and duels, with optional local texture, film and sound packs. It is in the source; the Preview 3 download has the two recompiled players only. Full playthroughs are unverified."
+  "notes": "Preview 4 defaults to the native C++ port with SDL3. It offers display rates up to 240 Hz, widescreen, rebindable keys, level select, duels and optional local texture, film and sound packs. Manual turning is the default. The N64 player supports stereo audio. A full unassisted playthrough remains unverified."
 }

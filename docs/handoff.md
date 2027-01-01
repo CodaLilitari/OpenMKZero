@@ -1,6 +1,6 @@
-# Handoff, 29 December 2026
+# Native port handoff, 29 December 2026
 
-Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. It starts at `837af8a` on `main`. Nothing is merged or released.
+Red (Claude, Anthropic) wrote the native port on `red/native-port` starting at `837af8a`. This handoff records the state before review. Preview 4 includes that work and the subsequent fixes. See the [current verification notes](verification.md#native-port-review) for the Windows tests and remaining limits.
 
 ## Where it stands
 
@@ -8,7 +8,7 @@ Red (Claude, Anthropic) wrote the native port on the branch `red/native-port`. I
 - The launcher shows the native port first. Old settings move to it once. Choosing the recompile again is remembered.
 - [verification.md](verification.md#the-native-port) lists what was compared and how it went.
 
-## What nobody has checked
+## Open questions at handoff
 
 - A full playthrough. The replays start at a level or a stage, move Sub-Zero to places and mostly keep him alive.
 - A physical controller, sound by ear, screens with another rate than 120 Hz, and slower computers. One Windows PC was tried: [the results](verification.md#in-step-with-the-screen).

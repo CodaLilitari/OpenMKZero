@@ -20,7 +20,7 @@ Run from a clean, committed checkout. Choose a new output directory each time. F
 
 ```powershell
 python -B -m unittest discover -s tests -v
-python -B tools/package.py --out E:\out\preview-3 `
+python -B tools/package.py --out E:\out\preview-4 `
   --python E:\deps\python-3.13.15-embed-amd64.zip `
   --compiler E:\deps\llvm-mingw-20261215-ucrt-x86_64.zip `
   --sdl E:\deps\SDL3-devel-3.4.2-VC.zip
@@ -31,8 +31,8 @@ While it assembles the kit, the packager builds the whole native port once with 
 Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing library that has all three players and complete packs.
 
 ```powershell
-python -B tests/gui_smoke.py --work E:\checks\preview-3 `
-  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.3 `
+python -B tests/gui_smoke.py --work E:\checks\preview-4 `
+  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.4 `
   --psx E:\media\disc.bin --n64 E:\media\cart.z64 --compare
 ```
 
@@ -40,14 +40,12 @@ The `--compare` option tests the disc alone, adds the cartridge, rebuilds, check
 
 Use the released CLI in a separate work folder to run `check-native` and the full [replay matrix](verification.md). Review screenshots directly. Check that both release assets match the published SHA-256 file after download. Pin the verified Windows ZIP in the [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) on `main` after publication. The tag records the source used to build that ZIP.
 
-## The next preview
+## Publishing a preview
 
-Preview 3 is from before the native port. In the first release that has it, a few things change for other programs:
-
-- `setup --psx IMAGE --build` and `play` build and start the native port. With `--recomp` they mean the PS1 recompile.
-- `status` has a new field `native` beside `psx` and `n64`. In the [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) the PS1 edition's `readyKey` becomes `native` and its `verify` becomes `["check-native"]`. The recompile can be a third edition there, with `readyKey` `psx`, `["setup", "--psx", "{image}", "--build", "--recomp"]`, `["play", "--recomp"]` and `["check", "--pad", "reference"]`.
-- Version numbers stand in `config/release.json`, `launcher/Launcher.cs` and `launcher/Launcher.manifest`. A unit test compares them.
-- The README's download links and the note that the port is newer than the download.
+1. Keep the version in `config/release.json`, `launcher/Launcher.cs`, `launcher/Launcher.manifest` and the heading in `launcher/Readme.txt` in sync. Update the README, tracker notes and release links.
+2. Publish the verified kit, complete source ZIP and checksum file from the same tagged commit. Download each public asset and compare its bytes with the local file.
+3. Update the [front-end profile on main](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) with the verified Windows download and its SHA-256. Keep the tag fixed. A tagged source archive may still pin the previous kit.
+4. Exercise every edition using the profile’s command arrays in a clean library. Since Preview 4, `setup --psx IMAGE --build`, `play` and `check-native` select the native player. Use `--recomp` for setup or launch of the PS1 reference player and `check --pad reference` for its replay.
 
 ## Rebuilding the optional shader
 

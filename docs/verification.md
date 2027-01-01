@@ -1,4 +1,4 @@
-# Verified scope on 29 December 2026
+# Verified scope
 
 The native port comes first here. It is compared with the PS1 recompile, which has tests of its own below. The N64 recompile provides a second rendition of the same scenes and a separate test of its compiler. Use [the commands in the README](../README.md) to regenerate all results. Captures, logs and binaries remain external.
 
@@ -215,6 +215,15 @@ The [5,020-frame input sequence](../checks/temple.txt) was also run without `--u
 
 Both runs reached 2,842,470,266 cycles, 807 HUD frames, 25 sound replacements and zero failed texture uploads. The final PNG SHA-256 was `6cf8817ea530744a9cefa73345a890afffa7f2b63c15e76b4dbf8bae90f5f620` for both. Elapsed time includes startup, capture and shutdown. These individual observations do not measure per-frame latency, physical monitor scanout, speaker quality or sustained performance in later rooms.
 
+## Native port review
+
+On 30 December 2026 the native Linux checker with Clang 21 matched the recorded Windows reference for all 130 scripts in console mode. The scripts covered 740,221 frames and 6,267,460 process turns. Each run had to reach the requested frame with the same trace length and complete SHA-256 digest. All four resulting memory cards matched. Of the 130 scripts, 125 use health protection or other state changes.
+
+- All eleven pinned routes matched in both display modes on Windows and Linux. A deliberately changed input near the end of the Temple route passed the old intermediate checkpoints and diverged after 38,991 turns. The full digest caught it. Invalid retries failed without reusing earlier comparisons.
+- In the Water stage a turn at frame 780 went through using the reserve process slots. The standalone comparison preserved the verified window player and SDL3. Windowed MCP checks used disposable cards, including blank and full cards.
+- On Windows the launcher built all three players from a clean library, tested both pack combinations and returned to Play. The keyboard editor received simulated presses for all 16 disc bindings and 14 cartridge bindings. At 30 fps all nine default and rebound input pairs matched in their traces and final images. At display rate two top-edge pixels varied in a running scene even between runs with identical original keys. The process traces still matched.
+- A full unassisted playthrough and physical controller testing remain open.
+
 ## Windows Preview 3 release checks
 
 The [Windows kit and complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.3) were built from [d233278](https://github.com/CodaLilitari/OpenMKZero/commit/d233278fc59151cfccb65ec698ab34c1dacd6b0e). Anonymous downloads of both archives and the [checksum file](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.3/OpenMKZero-v0.1.0-preview.3-SHA256SUMS.txt) matched the local SHA-256 values. The complete source ZIP passed 34 synthetic tests, including a check against mismatched launcher and release versions.
@@ -227,7 +236,7 @@ The 4× reports shared six listening examples. The paired report added three, an
 
 ### Windows front-end profile
 
-The [Preview 3 profile](../frontends/windows.json) installed a CUE and Z64 into a second disposable library with spaces in its path. Both editions passed repeat setup and reported ready. An 80-frame PlayStation boot created a 128 KiB card. Its SHA-256 stayed unchanged through these checks.
+The [Preview 3 profile](https://github.com/CodaLilitari/OpenMKZero/blob/241116e0e0a3c58d9cf674efb95ddc77fa87bee8/frontends/windows.json) installed a CUE and Z64 into a second disposable library with spaces in its path. Both editions passed repeat setup and reported ready. An 80-frame PlayStation boot created a 128 KiB card. Its SHA-256 stayed unchanged through these checks.
 
 | Check | Result |
 | --- | --- |

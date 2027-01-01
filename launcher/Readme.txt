@@ -1,12 +1,12 @@
-OpenMKZero  |  Windows x64  |  Preview 3
+OpenMKZero  |  Windows x64  |  Preview 4
 
 Extract the entire folder. Open "OpenMKZero Launcher.exe" as a normal user.
 Windows 10 or 11 with .NET Framework 4.8 is recommended. The archive includes
 Python, Clang for C and C++, and SDL3. Setup and play can run offline.
 
 1. Leave Native port selected and drop your own US PlayStation disc on the
-   window: a raw BIN, a single-track MODE2/2352 CUE or a ZIP. Setup verifies
-   the image and builds the player locally. This takes about a minute.
+   window as a raw BIN, single-track MODE2/2352 CUE or ZIP. Setup verifies
+   the image and builds the player locally. Allow a few minutes.
    Two more editions are optional. PS1 recompile is for the same disc.
    N64 recompile takes a US Z64, V64, N64 or ZIP. Pick the edition first,
    then use Build, or drop its image.
