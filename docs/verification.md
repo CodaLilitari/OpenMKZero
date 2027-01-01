@@ -6,7 +6,7 @@ The native port comes first here. It is compared with the PS1 recompile, which h
 
 ### Unassisted playthrough
 
-On 1 January 2027, the Windows native checker completed [`unassisted`](../checks/routes/unassisted.txt) on **Medium** with both spare lives and the continue intact. It went from New Game through all eight levels, defeated giant Shinnok and returned to the title after the credits and bonus films. This result applies to the source after the Fire fix. Preview 4 predates it.
+On 1 January 2027, the Windows native checker completed two full unassisted playthroughs on **Medium**. Each started at New Game and cleared all eight levels with both spare lives and the continue intact. One took the standard exit. The [`unassisted`](../checks/routes/unassisted.txt) route defeated giant Shinnok and returned to the title after the credits and bonus films. Preview 5 includes the Fire fix used in both runs.
 
 Practice used separate checkpoints to work out the route. The verification session started fresh over MCP stdio, with `place=new`, `safe=false`, `films=true` and no memory card. After the opening Start presses the client sent only ordinary controller input, including the manual Turn button. It declined each save prompt. There were no restores, memory edits, level starts, passwords, automatic turns or health overrides. The native test clock and short loading times make the run repeatable. This was an accelerated headless test.
 
@@ -24,7 +24,7 @@ The server saved exactly the controller file it was asked to play, including all
 | 191,358 / 191,608 | The portal closes and the game selects the bonus ending |
 | 201,008 / 208,908 / 216,288 | Credits, bonus footage and the Start menu |
 
-A second fresh MCP run took the standard exit. At frame 190,112 it turned and ran through the gate, leaving the giant on 498 health. The portal closed at 190,199. The bonus flag stayed off, and the title returned by 207,603. Both routes kept the starting lives and continue through the gate. After the films, [`show_ending`](../port/levels.cpp) clears those counters and calls [`lose_life`](../port/lives.cpp) to show Game Over and return to the menu. This accounts for the brief `no credit left` state after the credits.
+For the **standard ending**, follow the same inputs up to frame 190,112. Hold `l2` for 6 frames, then `right+r2` for 81 frames. Release all buttons and wait through frame 207,603. The portal closed at 190,199 with the giant still on 498 health. The bonus flag stayed off and the game returned to the title. After the films, [`show_ending`](../port/levels.cpp) clears the counters and calls [`lose_life`](../port/lives.cpp) to show Game Over and return to the menu. This accounts for the brief `no credit left` state after the credits.
 
 On Linux the standalone native checker and the original PlayStation program running in the comparison tool agreed on all **1,727,123 process turns** for the bonus route and **1,721,929** for the standard exit. The last image matched its reference in both cases. The two routes share their first 2,300 button holds and 1,718,756 process turns. The digests below identify the bonus route, including the 2,123 turns after the last periodic checkpoint.
 

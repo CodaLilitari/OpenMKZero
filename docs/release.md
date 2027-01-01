@@ -20,7 +20,7 @@ Run from a clean, committed checkout. Choose a new output directory each time. F
 
 ```powershell
 python -B -m unittest discover -s tests -v
-python -B tools/package.py --out E:\out\preview-4 `
+python -B tools/package.py --out E:\out\preview-5 `
   --python E:\deps\python-3.13.15-embed-amd64.zip `
   --compiler E:\deps\llvm-mingw-20261215-ucrt-x86_64.zip `
   --sdl E:\deps\SDL3-devel-3.4.2-VC.zip
@@ -31,8 +31,8 @@ While it assembles the kit, the packager builds the whole native port once with 
 Extract the archived Windows kit before testing. A UI test exercises the real WinForms handlers and settings, using an external folder for screenshots. With `--kit` and both images it performs new installs, builds all packs and runs the MCP check in a disposable library. Without them it tests the controls with an existing library that has all three players and complete packs.
 
 ```powershell
-python -B tests/gui_smoke.py --work E:\checks\preview-4 `
-  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.4 `
+python -B tests/gui_smoke.py --work E:\checks\preview-5 `
+  --kit E:\out\extracted\OpenMKZero-v0.1.0-preview.5 `
   --psx E:\media\disc.bin --n64 E:\media\cart.z64 --compare
 ```
 

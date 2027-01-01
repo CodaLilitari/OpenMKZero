@@ -14,7 +14,7 @@ using System.Windows.Forms;
 [assembly: AssemblyProduct("OpenMKZero")]
 [assembly: AssemblyTitle("OpenMKZero Launcher")]
 [assembly: AssemblyCopyright("Copyright 2026 Andrei Kiralv")]
-[assembly: AssemblyVersion("0.1.0.4")]
+[assembly: AssemblyVersion("0.1.0.5")]
 
 namespace OpenMKZero {
     sealed class Library {

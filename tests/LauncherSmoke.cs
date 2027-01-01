@@ -151,7 +151,7 @@ namespace OpenMKZero {
             Library state=ReadLibrary();
             bool compare=media.Length==3 && media[2]=="--compare";
             if(media.Length==2 || compare) {
-                // A fresh install runs all eleven native routes and builds the asset packs.
+                // A fresh install runs the default native routes and builds the asset packs.
                 actionMinutes=30;
                 if(state.psx!="missing" || state.native!="missing" || state.n64!="missing") throw new Exception("Expected a clean test library");
                 Adopt(state,true);

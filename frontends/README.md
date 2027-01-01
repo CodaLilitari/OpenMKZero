@@ -15,7 +15,7 @@ For third-party launchers, fetch [windows.json from main](https://raw.githubuser
 
 The image hashes and sizes refer to the canonical raw BIN or big-endian Z64. A ZIP can contain one matching image. A PlayStation CUE must name a single sibling MODE2/2352 BIN. The cartridge reader also accepts byte-swapped and little-endian dumps. No separate BIOS is needed.
 
-For example, to start the native player with Preview 4, run these from the extracted kit folder in PowerShell. Replace both paths with yours.
+To start the native player with Preview 5, run these from the extracted kit folder in PowerShell. Replace both paths with yours.
 
 ```powershell
 $work = 'E:\Games\OpenMKZero library'

@@ -1,4 +1,4 @@
-OpenMKZero  |  Windows x64  |  Preview 4
+OpenMKZero  |  Windows x64  |  Preview 5
 
 Extract the entire folder. Open "OpenMKZero Launcher.exe" as a normal user.
 Windows 10 or 11 with .NET Framework 4.8 is recommended. The archive includes
@@ -34,7 +34,12 @@ Python, Clang for C and C++, and SDL3. Setup and play can run offline.
 5. Nintendo 64 plays stereo sound from the cartridge. The opening starts
    quietly. Press Enter at the title. Hold Tab for muted fast-forward.
    The optional (silent) shortcut skips sound tasks for comparison.
-   No full playthrough of any edition is verified.
+
+The native port completed two full unassisted playthroughs on Medium.
+Both controller replays started at New Game and cleared all eight levels
+without a death or continue. One took the standard exit. The other defeated
+giant Shinnok and played the bonus footage. Both returned to the title.
+Preview 5 fixes a missed landing on a rising platform in Fire.
 
 The two dragon seals mark the active page. Blue stones mark enabled
 options. Snowfall at the upper right remembers your choice. The snow
@@ -54,8 +59,10 @@ launcher starts with the native port once. From Preview 1, choose
 Enhancements > Build all again. Rebuild any player if prompted.
 
 Test lab runs replays from boot without loading the user's memory card.
-Native port plays parts of every level and compares the game's memory with
-what the original did. Allow several minutes for the full check.
+The native check plays twelve shorter routes across all eight levels.
+To replay the complete bonus route, open PowerShell in this folder and run
+& ".\OpenMKZero CLI.cmd" mcp --playthrough
+Allow several minutes. The test runs without a game window.
 For the comparison viewer, build the optional PS1 recompile from the same
 disc. Run All three packs, then click Compare to see and hear the
 differences. Re-run this check after changing packs or upgrading.

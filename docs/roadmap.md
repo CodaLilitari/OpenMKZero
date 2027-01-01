@@ -9,7 +9,7 @@ The aim is the best way to play *Mythologies: Sub-Zero* on a PC: a native port t
 3. **The whole game is native.** All 1,663 routines are written in C++. The player has no recompiled code in it.
 4. **The first improvements.** As many pictures as the screen shows, up to 240 a second, exact geometry, a wide view that draws the neighboring rooms, short loading times, the turning help, the level list, the duels, and room for more to happen at once than the original can take.
 5. **Preview 4** puts the native port first, with two optional players, cartridge audio, rebindable keys and a choice of manual or automatic turning. New profiles use the original Turn button.
-6. **A complete controller replay** takes the native game from New Game through the bonus ending without a death, level skips or health assistance. The [verification notes](verification.md#unassisted-playthrough) cover the Fire fix and how to repeat the run.
+6. **Preview 5** fixes a missed landing in Fire. Two unassisted controller runs took the native game from New Game through the standard and bonus endings without a death. The [verification notes](verification.md#unassisted-playthrough) cover both routes and the new replay checks.
 
 ## Next
 

@@ -21,5 +21,5 @@
     {"label": "Replay results", "url": "https://github.com/CodaLilitari/OpenMKZero/blob/main/docs/verification.md"}
   ],
   "tags": ["SDL3", "widescreen"],
-  "notes": "Preview 4 defaults to the native C++ port with SDL3. It offers display rates up to 240 Hz, widescreen, rebindable keys, level select, duels and optional local texture, film and sound packs. Manual turning is the default. The N64 player supports stereo audio. A full unassisted playthrough remains unverified."
+  "notes": "Preview 5 fixes a rising platform in Fire. The native C++ and SDL3 port completed two full unassisted playthroughs on Medium, reaching the standard and bonus endings without a death or continue. Manual turning is the default. Options include widescreen, up to 240 Hz, rebindable keys, level select, duels and local texture, film and sound packs. The N64 player supports stereo audio."
 }

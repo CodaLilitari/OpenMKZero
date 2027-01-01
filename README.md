@@ -4,17 +4,22 @@
 
 [![Sub-Zero throws a side kick beside a burning brazier in the Fire Temple, in widescreen with enhanced textures](docs/screenshots/native-fire.png)](docs/screenshots/native-fire.png)
 
-**[Download Preview 4 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.4) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-SHA256SUMS.txt) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-source.zip)
+**[Download Preview 5 for Windows x64](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.5/OpenMKZero-v0.1.0-preview.5-windows-x64.zip)** · [Release notes](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.5) · [SHA-256 checksums](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.5/OpenMKZero-v0.1.0-preview.5-SHA256SUMS.txt) · [Complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.5/OpenMKZero-v0.1.0-preview.5-source.zip)
 
-**Preview 4 is the first Windows kit with the native player.** It includes the launcher, Python, Clang and SDL3. You can set up and play offline. The game and enhancement packs stay on your computer.
+**The native port completed two full unassisted playthroughs, one for each ending.** Both [recorded controller runs](docs/verification.md#unassisted-playthrough) started at New Game on Medium, used the original Turn button and cleared all eight levels without losing a life or using a continue.
+
+- **Standard ending** — Sub-Zero escaped through the gate while giant Shinnok was still standing.
+- **Bonus ending** — Sub-Zero defeated giant Shinnok, then the game played the credits and bonus footage.
+
+Both runs returned to the title screen. We played them through the local MCP test server, then replayed the inputs against the original PlayStation program. Every recorded process turn matched. Preview 5 fixes a missed landing on a rising platform in Fire that the playthrough uncovered.
 
 [Graphics comparisons](#graphics-comparisons) · [Build from source](#build-from-source) · [How it works](docs/port.md) · [Test results](docs/verification.md#the-native-port) · [Roadmap](docs/roadmap.md)
 
 The game runs its original 30 Hz logic. The renderer can show extra frames up to 240 Hz, keep the scenery steady and expand the view to 16:9. Start anywhere with **Levels** or pick one of 17 opponents in **Duels**.
 
-**The current source build has cleared all eight levels on Medium without losing a life.** The [recorded playthrough](docs/verification.md#unassisted-playthrough) starts at New Game, uses the original Turn button, defeats giant Shinnok and plays the bonus ending. It also caught a missed landing in Fire. The fix and replay commands are newer than Preview 4.
-
 ## Play on Windows
+
+The kit includes the launcher, Python, Clang and SDL3. You can set up and play offline. The game and enhancement packs stay on your computer.
 
 1. Extract the entire Windows ZIP into a new folder. Open **OpenMKZero Launcher.exe**. We recommend 64-bit Windows 10 or 11 with .NET Framework 4.8.
 2. Leave **Native port** selected. Drop your US PlayStation BIN, single-track CUE or ZIP on the window. The launcher verifies the image and builds the player locally. If the disc is already installed, select **Build player** when prompted.
@@ -43,7 +48,7 @@ Use **Ctrl+1**, **Ctrl+2** or **Ctrl+3** for Play, Enhancements or Test lab. Tab
 
 The launcher uses `%USERPROFILE%\OpenMKZero-work` by default. Set `OPENMKZERO_WORK` before launch to use a different dedicated folder outside any checkout. Back up `play\OpenMKZero.mcd` before moving saves. Both disc players use the same memory card.
 
-**Upgrading from an earlier preview?** Keep your work folder and back up the memory card. Extract Preview 4 separately, open its launcher and build the native player from your installed disc. Rebuild other players when prompted. If you use the optional comparison viewer, run its check again after upgrading.
+**Upgrading from an earlier preview?** Keep your work folder and back up the memory card. Extract Preview 5 separately, open its launcher and rebuild the native player from your installed disc to pick up the Fire fix. Rebuild other players when prompted. If you use the optional comparison viewer, run its check again after upgrading.
 
 ## Graphics comparisons
 
@@ -206,7 +211,7 @@ python -B tools/openmkzero.py check-packs --driver both --scale 9
 python -B tools/openmkzero.py mcp --smoke
 ```
 
-The unit tests use synthetic data. `check-native` runs twelve shorter checks, including the Fire landing. Add `unassisted` for the full game and compare every recorded process turn with the original. To replay the same buttons through the local test server and verify the ending, use [`mcp --playthrough`](docs/agent.md#replay-the-full-game). Both full runs take several minutes.
+The unit tests use synthetic data. `check-native` runs twelve shorter checks, including the Fire landing. Add `unassisted` to compare the full bonus route with the original at every recorded process turn. To replay those buttons through the local test server and verify the bonus ending, use [`mcp --playthrough`](docs/agent.md#replay-the-full-game). Each full check takes several minutes. The [verification notes](docs/verification.md#unassisted-playthrough) also describe the inputs for the standard exit.
 
 `check` and the GPU and pack checks use the PS1 recompile. The replay checks require the corresponding local builds. The GPU comparison needs both drivers or select just `direct3d12` or `vulkan`. The asset comparison requires both verified editions. The checks leave reports and images under `<work>\checks`. They start fresh and avoid your save file. The tools reject binaries that disagree with their build receipts.
 
