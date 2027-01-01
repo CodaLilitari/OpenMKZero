@@ -267,6 +267,26 @@ On 30 December 2026 the native Linux checker with Clang 21 matched the recorded 
 - On Windows the launcher built all three players from a clean library, tested both pack combinations and returned to Play. The keyboard editor received simulated presses for all 16 disc bindings and 14 cartridge bindings. At 30 fps all nine default and rebound input pairs matched in their traces and final images. At display rate two top-edge pixels varied in a running scene even between runs with identical original keys. The process traces still matched.
 - The [unassisted playthrough](#unassisted-playthrough) followed this review. Physical controller testing remains open.
 
+## Windows Preview 5 release checks
+
+We built [Preview 5](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.5) from [e6f4963](https://github.com/CodaLilitari/OpenMKZero/commit/e6f496366aff98612b81b0fc3d36f20459c85b95). All 79 tests passed in the checkout and again from the complete source ZIP. We downloaded both public ZIPs and the [checksum file](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.5/OpenMKZero-v0.1.0-preview.5-SHA256SUMS.txt) without signing in. Each matched the local file byte for byte.
+
+The kit’s build log counts 1,705 native routines and zero placeholders. The [symbol table](../symbols/us.tsv) identifies 1,607 game routines, 56 sound routines and 42 library functions. The coverage figure of 1,663 above counts game and sound routines.
+
+A clean install of the Windows kit repeated [both unassisted playthroughs](#unassisted-playthrough). The standard route used the alternate exit inputs documented above. The bonus route used the bundled button file.
+
+| Native ending | Local MCP replay | Complete trace against the original PlayStation program |
+| --- | --- | --- |
+| Standard | All 3,585 states, the start image and 18 captures matched the recording | 1,721,929 turns matched in console mode |
+| Bonus | All 22 checkpoints and their images matched the recording | 1,727,123 turns matched in widescreen with screen-rate pictures |
+
+These were accelerated tests. The following shorter checks include separate level starts and assisted fixtures.
+
+- **Install and upgrade.** The [front-end profile](https://github.com/CodaLilitari/OpenMKZero/blob/main/frontends/windows.json) built all three players offline and launched the correct editions. A copy of a Preview 4 library needed only a native rebuild. Its Wind save, settings and three packs stayed byte-identical after both disc players started.
+- **Native port.** All twelve shorter routes matched 885,554 turns in each picture mode tested, screen and console. The Turn input reached the game once at frame 780 during the wave in Water.
+- **Presentation.** Direct3D 12 and Vulkan each reproduced all eight [gameplay and film images](../README.md#graphics-comparisons) pixel for pixel, including the 4K Bridge. The launcher passed keyboard remapping, conflict handling, preference and pack-source checks. Best match chose 24 of 428 cues from the cartridge.
+- **Optional players.** Both PS1 controller paths matched their own headless and SDL3 images at frame 5,020. The N64 replay reached combat at frame 2,100. Its movement replay matched video and stereo data at frame 1,540 and submitted 2,880 buffers to the dummy audio driver. All three players passed the MCP smoke test.
+
 ## Windows Preview 4 release checks
 
 We built the [Windows kit and complete source ZIP](https://github.com/CodaLilitari/OpenMKZero/releases/tag/v0.1.0-preview.4) from [59471af](https://github.com/CodaLilitari/OpenMKZero/commit/59471afc8447cef93aca64cc52325ef52fc6326d). All 63 tests passed from the extracted source. Both archives and the [checksum file](https://github.com/CodaLilitari/OpenMKZero/releases/download/v0.1.0-preview.4/OpenMKZero-v0.1.0-preview.4-SHA256SUMS.txt) matched their public downloads byte for byte. We checked the Windows ZIP against the committed files and the three pinned dependencies. The kit built all three players offline with system Python and Clang off the search path.
